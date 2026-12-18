@@ -1,0 +1,114 @@
+# DeskPet
+
+一个 macOS 桌面宠物：透明无边框、始终置顶、跨桌面空间、可拖拽、点击有反应，不占 Dock 图标。
+
+纯 Swift + AppKit 实现，无任何第三方依赖，全部内容用 `NSBezierPath` 程序绘制。
+
+## 功能
+
+- 无边框透明窗口，浮在其他窗口之上，跟随所有桌面空间
+- 按住拖动到任意位置，松手后记住位置；重启恢复
+- 单击跳一下 + 冒气泡，右键打开菜单
+- 大小五档：超小 50% / 小 70% / 标准 100% / 大 140% / 超大 180%
+- 情绪值体系（五档：超级快乐 / 快乐 / 平和 / 悲伤 / 非常悲伤），表情、动作、气泡文案随情绪变化
+- 每日自动情绪（默认开启）：按星期自动切档
+
+## 安装（下载即用）
+
+1. 到 [Releases](../../releases/latest) 下载 `DeskPet.dmg`（或 `DeskPet.zip`）
+2. 双击挂载，把 `DeskPet` 拖进「应用程序」
+3. 首次打开会被 Gatekeeper 拦截（应用为 ad-hoc 签名、未公证）：
+   - **macOS 15 Sequoia 及以上**：系统设置 → 隐私与安全性 → 滑到底部 → 点「仍要打开」→ 输入密码
+   - **macOS 14 及以下**：在「应用程序」里右键 DeskPet → 打开 → 再点「打开」
+   - 兜底：终端执行 `xattr -dr com.apple.quarantine /Applications/DeskPet.app`
+4. 放行一次后即可正常双击启动
+
+要求：macOS 13.0 及以上；通用二进制，Intel 与 Apple Silicon 均可运行。
+
+## 使用
+
+| 动作 | 效果 |
+|---|---|
+| 按住拖动 | 移动宠物，松手后记住位置 |
+| 单击 | 跳一下 + 冒气泡 |
+| 右键 | 菜单：心情 / 每日自动情绪 / 摸摸头 / 切换情绪（测试） / 大小 / 重置位置 / 退出 |
+
+### 大小与位置
+
+- 右键 → 大小：超小 50% / 小 70% / 标准 100% / 大 140% / 超大 180%，切换时以底部中心为锚点缩放
+- 位置拖动松手即存；重启恢复；若保存的位置不在任何屏幕可见区域则回到右下角
+- 右键 →「重置位置（右下角）」一键还原
+- 存储 key：`deskpet.window.scale`、`deskpet.window.origin.x/y`
+
+### 情绪值体系
+
+情绪值 0~100 映射为五档：
+
+| 档位 | 区间 | 表现 |
+|---|---|---|
+| 超级快乐 | 80~100 | 笑眼 `^ ^`、大微笑、浓腮红、头侧飘爱心、跳最高 |
+| 快乐 | 60~79 | 高光眼、ω 微笑 |
+| 平和 | 40~59 | 普通表情、腮红中等 |
+| 悲伤 | 20~39 | 眼神黯淡无高光、嘴角下弯、一滴泪、腮红很淡 |
+| 非常悲伤 | 0~19 | 闭眼、两滴泪、哭丧嘴、无腮红、跳很低、呼吸很慢 |
+
+- 手动模式：点击/摸摸头 +6（0.35s 冷却）；无人互动每 2 分钟 -1
+- 每日自动情绪（默认开启）按星期决定当天档位：
+
+| 星期 | 档位 |
+|---|---|
+| 周一 | 非常悲伤 |
+| 周二 | 悲伤 |
+| 周三 | 平和 |
+| 周四 | 快乐 |
+| 周五 | 超级快乐 |
+| 周六 | 超级快乐 |
+| 周日 | 快乐 |
+
+- 自动模式下点击不改数值（仍会跳 + 冒气泡），衰减暂停；过零点自动切换到新一天档位并冒气泡
+- 右键菜单勾选「每日自动情绪（按星期）」可关闭，切回手动模式；再勾上立刻回到当天档位
+
+## 隐私
+
+- **不联网**：无任何网络请求代码
+- **不读取本地文件**：不访问桌面、文档、下载等目录
+- **不申请任何系统权限**：不使用摄像头、麦克风、通讯录、辅助功能等
+- 唯一写入：`~/Library/Preferences/com.allenwei777.deskpet.plist`（保存大小、位置、情绪）
+- 无第三方依赖、无统计上报
+
+## 从源码构建
+
+要求：macOS 13+；已安装 Xcode 或 Command Line Tools；安装 [xcodegen](https://github.com/yonaskolb/XcodeGen)（`brew install xcodegen`）。
+
+```bash
+xcodegen generate      # 由 project.yml 生成 DeskPet.xcodeproj 和 Info.plist
+./build.sh             # 构建 build/DeskPet.app
+open build/DeskPet.app # 运行
+./package.sh           # 打分发版：dist/DeskPet.zip 与 dist/DeskPet.dmg（通用架构 + ad-hoc 签名）
+```
+
+- 装了完整 Xcode：`build.sh` 走 `xcodebuild`
+- 只有 Command Line Tools：自动回退为 `swiftc` 直接组装 `.app`
+- `package.sh` 会同时编译 arm64 + x86_64 并 `lipo` 合成通用二进制
+
+也可以直接用 Xcode 打开 `DeskPet.xcodeproj` 运行。
+
+## 目录结构
+
+```
+DeskPet/
+  Sources/
+    main.swift          程序入口
+    AppDelegate.swift   透明置顶窗口配置、窗口大小与位置持久化
+    PetView.swift       猫的绘制、动画、鼠标交互与右键菜单
+    Mood.swift          情绪档位、每周自动情绪与持久化
+  Info.plist            由 xcodegen 从 project.yml 生成
+DeskPet.xcodeproj       Xcode 工程（由 xcodegen 生成）
+project.yml             工程定义（改配置改这里）
+build.sh                本地构建脚本
+package.sh              分发包打包脚本
+```
+
+## 许可
+
+[MIT](LICENSE)
