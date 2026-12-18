@@ -1,0 +1,38 @@
+# Changelog
+
+All notable changes to this project are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- English `README.md` as the default landing page, with `README.zh-CN.md` kept for Chinese readers
+- Real application screenshot (`docs/assets/screenshot.png`) and weekly-mood demo GIF (`docs/assets/demo.gif`)
+- `CONTRIBUTING.md`, `ROADMAP.md`, and this `CHANGELOG.md`
+- Issue templates: bug report and feature request
+- GitHub Actions CI: build check on pull requests and pushes to `main`
+- GitHub Actions release workflow: pushing a `v*` tag packages `DeskPet.zip` and `DeskPet.dmg` and creates a GitHub Release with generated notes
+
+### Changed
+
+- PR template translated to English
+
+## [0.1.0] - 2026-12-18
+
+Initial public release.
+
+### Added
+
+- Native macOS desktop pet written in Swift + AppKit, drawn with `NSBezierPath`
+- Transparent borderless floating window, always on top, visible on all desktop spaces, no Dock icon
+- Drag to move anywhere; position persisted across launches; reset to bottom-right from the menu
+- Five sizes: Ultra Small 50%, Small 70%, Standard 100%, Large 140%, Ultra Large 180%
+- Five moods (Super Happy, Happy, Calm, Sad, Very Sad) with distinct facial expressions, motion, and speech bubbles
+- Manual mood mode: click for +6 mood (0.35s cooldown), decay by 1 every 2 minutes without interaction
+- Weekly automatic mood (default on): Monday Very Sad, Tuesday Sad, Wednesday Calm, Thursday Happy, Friday Super Happy, Saturday Super Happy, Sunday Happy
+- Universal binary (`arm64` + `x86_64`) for macOS 13+, packaged as `DeskPet.dmg` and `DeskPet.zip`, ad-hoc signed
+- Privacy-first: no network, no file access, no permissions, no dependencies, no tracking
+- Project landing page published on GitHub Pages: https://allenwei777.github.io/DeskPet/
+
+[Unreleased]: https://github.com/allenwei777/DeskPet/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/allenwei777/DeskPet/releases/tag/v0.1.0

@@ -1,27 +1,28 @@
-## 改动内容
+## What does this PR do?
 
-<!-- 简述这个 PR 做了什么、为什么做 -->
+<!-- Briefly describe what changed and why. Link related issues, e.g. "Closes #12". -->
 
-## 改动类型
+## Type of change
 
-- [ ] 新功能（feat）
-- [ ] 缺陷修复（fix）
-- [ ] 重构 / 代码整理（refactor）
-- [ ] 文档更新（docs）
-- [ ] 构建 / 打包脚本调整（chore）
+- [ ] New feature (feat)
+- [ ] Bug fix (fix)
+- [ ] Refactor / cleanup (refactor)
+- [ ] Documentation (docs)
+- [ ] Build / CI / scripts (chore, ci)
 
-## 如何验证
+## How to verify
 
-<!-- 写清别人怎么验证，比如：./build.sh 后运行 build/DeskPet.app，右键菜单做哪些操作，看到什么结果 -->
+<!-- Steps a reviewer can follow, e.g. ./build.sh, launch build/DeskPet.app, try these menu actions, and see this result. -->
 
 1.
 2.
 
-## 检查清单
+## Checklist
 
-- [ ] 本地已执行 `./build.sh` 且编译通过、App 能正常启动
-- [ ] 没有引入任何第三方依赖（本项目坚持纯原生 Swift + AppKit）
-- [ ] 没有新增网络请求 / 文件读取 / 系统权限申请
-- [ ] 没有包含个人或公司相关信息（团队名、bundle id、邮箱等）
-- [ ] 涉及界面或交互变化时，已更新 README 相应说明（如有）
-- [ ] 涉及设置项变化时，已考虑对旧版本保存数据（位置 / 大小 / 情绪）的兼容
+- [ ] `./build.sh` succeeds locally and the app launches
+- [ ] No third-party dependencies added (DeskPet stays pure Swift + AppKit)
+- [ ] No new network requests, file reads, or permission requests
+- [ ] No personal or company information in code, comments, or assets
+- [ ] Updated `README.md` / `README.zh-CN.md` when behavior or UI changed
+- [ ] Considered compatibility with existing saved preferences (position / size / mood)
+- [ ] Attached before/after screenshots for visual changes

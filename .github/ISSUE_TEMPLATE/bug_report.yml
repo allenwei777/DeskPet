@@ -1,0 +1,80 @@
+name: Bug report
+description: Report something that is broken or behaves unexpectedly
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Please fill in as much detail as you can.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly. What did you see, and what did you expect instead?
+      placeholder: "Example: the cat disappears after I switch desktop spaces..."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the exact steps so someone else can reproduce it.
+      placeholder: |
+        1. Launch DeskPet
+        2. Right-click the cat and choose ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: DeskPet version
+      description: Shown in the release tag or DMG name (e.g. v0.1.0).
+      placeholder: "v0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      description: e.g. macOS 15.2, macOS 14.6
+    validations:
+      required: true
+  - type: dropdown
+    id: chip
+    attributes:
+      label: Mac hardware
+      options:
+        - Apple Silicon
+        - Intel
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: displays
+    attributes:
+      label: Number of displays
+      options:
+        - Single display
+        - Multiple displays with same scaling
+        - Multiple displays with different scaling
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, screen recording, or extra context
+      description: If possible, drag in a screenshot or anything else that helps explain the problem.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and did not find a duplicate
+          required: true
+        - label: I am using the latest release
+          required: true

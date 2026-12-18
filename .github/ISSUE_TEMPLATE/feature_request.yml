@@ -1,0 +1,64 @@
+name: Feature request
+description: Suggest a new feature or an improvement
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! DeskPet has strict promises: no network, no file access, no system permissions, and no third-party dependencies. Please explain what you want below and, if it involves the system beyond the app window, how it respects those promises. For larger features, a short description is enough to start the discussion.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the use case or the annoyance you want to fix.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed feature
+      description: What should DeskPet do? How would it look or behave?
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Area
+      description: Which area does this mostly belong to?
+      options:
+        - Appearance / animation
+        - Desktop behavior (drag, edges, multi-display)
+        - Mood system
+        - Productivity helpers (Pomodoro, reminders)
+        - Performance / build / docs
+        - Other / not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: default
+    attributes:
+      label: Should it be enabled by default?
+      description: This project keeps behavior conservative — optional features usually start off.
+      options:
+        - Off by default, opt-in via the right-click menu
+        - On by default (well-defined existing behavior change)
+        - Not applicable
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any other ways to solve this, or existing apps that handle it well?
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and did not find a duplicate
+          required: true
+        - label: I would be willing to help implement or test this
+          required: false
