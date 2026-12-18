@@ -12,10 +12,14 @@ All notable changes to this project are documented in this file. The format foll
 - Issue templates: bug report and feature request
 - GitHub Actions CI: build check on pull requests and pushes to `main`
 - GitHub Actions release workflow: pushing a `v*` tag packages `DeskPet.zip` and `DeskPet.dmg` and creates a GitHub Release with generated notes
+- Opt-in **screen-edge sitting**: right-click menu toggle `Sit on Screen Edge (Bottom / Top)`, snap on release within 36 pt of the visible bottom/top edge, seated bottom pose and paws-on-edge top pose, drag-away release, edge anchoring on resize, persisted edge preference, multi-display visible-frame handling
+- `docs/assets/edge-sit.png` showing both edge poses
+- XCTest target `DeskPetTests` covering mood thresholds, weekly schedule, edge-snap geometry, and `WindowPrefs` persistence; Build workflow now runs `xcodebuild test`
 
 ### Changed
 
 - PR template translated to English
+- `README.md`, `README.zh-CN.md`, `ROADMAP.md`, and `CONTRIBUTING.md` updated for screen-edge sitting and the new test suite
 
 ## [0.1.0] - 2026-12-18
 

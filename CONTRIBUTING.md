@@ -26,6 +26,7 @@ xcodegen generate       # only needed after editing project.yml
 ./build.sh              # produces build/DeskPet.app
 open build/DeskPet.app  # run
 ./package.sh            # produces dist/DeskPet.zip and dist/DeskPet.dmg
+xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'  # requires full Xcode
 ```
 
 `DeskPet.xcodeproj` is generated from `project.yml`. If you add or remove source files, update `project.yml` and regenerate the project. Read more about the code in the [README](README.md).
@@ -40,10 +41,11 @@ open build/DeskPet.app  # run
    - `./build.sh` succeeds and `build/DeskPet.app` launches.
    - Smoke test the behavior you changed (drag, click, right-click menu, size, mood switching).
    - Check that saved preferences still work after the app quits and relaunches.
+   - Run `xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'` (requires full Xcode) and add tests for new pure logic in `DeskPetTests/`.
    - If you changed visuals, attach a before/after screenshot to the PR.
-6. Open the PR and fill in the template. The `Build` check must pass before merging.
+6. Open the PR and fill in the template. The `Build` check (including unit tests) must pass before merging.
 
-All PRs are reviewed by the maintainer. Since there is no test suite yet, describe clearly how you verified your change. Pure-logic unit tests are planned (see [ROADMAP.md](ROADMAP.md)); once they exist, add tests for new logic.
+All PRs are reviewed by the maintainer. Describe clearly how you verified your change, especially UI behavior that unit tests cannot cover. If you add or move source files, update `project.yml` and regenerate `DeskPet.xcodeproj`; commit both.
 
 ## Reporting bugs
 
