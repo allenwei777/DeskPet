@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DeskPet · 住在 Mac 桌面上的小猫</title>
+<meta name="description" content="DeskPet 是一只住在 macOS 桌面上的小猫：透明置顶、随便拖到任何角落、五档大小、五档情绪，还会跟着星期自动换心情。纯原生 Swift 手绘，不联网、不读文件、不要权限。开源免费下载。">
+<meta property="og:title" content="DeskPet · 住在 Mac 桌面上的小猫">
+<meta property="og:description" content="透明置顶、随便拖、五档情绪、每日自动心情。纯原生 Swift 手绘，开源免费。">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M20 42 L28 12 L44 32 Z' fill='%23FFF7ED' stroke='%234A3333' stroke-width='4'/%3E%3Cpath d='M80 42 L72 12 L56 32 Z' fill='%23FFF7ED' stroke='%234A3333' stroke-width='4'/%3E%3Cellipse cx='50' cy='58' rx='34' ry='30' fill='%23FFF7ED' stroke='%234A3333' stroke-width='4'/%3E%3Ccircle cx='38' cy='55' r='3.5' fill='%232A211F'/%3E%3Ccircle cx='62' cy='55' r='3.5' fill='%232A211F'/%3E%3Cpath d='M44 66 Q50 72 56 66' fill='none' stroke='%234A3333' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+/* ===== 基础 ===== */
+:root{
+  --bg:#FFF8F2;
+  --ink:#3F2E28;
+  --muted:#8A7168;
+  --accent:#F0657F;
+  --accent-dark:#D94F6C;
+  --card:#FFFFFF;
+  --line:#F1E1D7;
+  --soft:#FFF1E7;
+  --dark:#3F2E28;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  line-height:1.7;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:var(--accent-dark);text-decoration:none}
+a:hover{text-decoration:underline}
+.container{max-width:1080px;margin:0 auto;padding:0 24px}
+
+/* ===== 顶部导航（sticky） ===== */
+.nav{
+  position:sticky;top:0;z-index:100;
+  background:rgba(255,248,242,.86);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);
+}
+.nav-inner{max-width:1080px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:flex;align-items:center;gap:8px}
+.brand svg{width:34px;height:34px;display:block}
+.brand-name{font-weight:800;font-size:18px;letter-spacing:.2px}
+.nav-links{display:flex;align-items:center;gap:22px;font-size:14.5px}
+.nav-links a{color:var(--ink);font-weight:500}
+.nav-links a:hover{color:var(--accent-dark);text-decoration:none}
+.nav-cta{padding:7px 16px;border-radius:999px;background:var(--accent);color:#fff !important;font-weight:600}
+.nav-cta:hover{background:var(--accent-dark)}
+
+/* ===== 按钮 ===== */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 24px;border-radius:999px;font-weight:700;font-size:15.5px;transition:transform .15s ease,box-shadow .15s ease,background .15s ease}
+.btn:hover{text-decoration:none;transform:translateY(-1px)}
+.btn-primary{background:var(--accent);color:#fff;box-shadow:0 8px 22px rgba(240,101,127,.32)}
+.btn-primary:hover{background:var(--accent-dark)}
+.btn-ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent-dark)}
+
+/* ===== Hero ===== */
+.hero{padding:56px 0 44px}
+.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:36px;align-items:center}
+.eyebrow{display:inline-flex;align-items:center;gap:6px;background:var(--soft);color:var(--accent-dark);font-weight:600;font-size:13px;padding:5px 14px;border-radius:999px;margin-bottom:18px}
+.hero h1{font-size:clamp(34px,5vw,52px);line-height:1.22;margin:0 0 16px;letter-spacing:-.5px;font-weight:800}
+.hero h1 em{font-style:normal;color:var(--accent-dark);position:relative;white-space:nowrap}
+.hero-sub{font-size:17px;color:var(--muted);margin:0 0 22px;max-width:30em}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
+.tag{display:inline-flex;align-items:center;gap:5px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;color:var(--ink)}
+.hero-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.hero-note{margin-top:14px;font-size:13px;color:var(--muted)}
+
+/* 舞台 */
+.stage{position:relative;display:flex;align-items:center;justify-content:center;min-height:340px;cursor:pointer;user-select:none}
+.stage-bg{position:absolute;inset:8% 6%;background:radial-gradient(closest-side,rgba(255,214,224,.75),rgba(255,241,231,.4) 62%,transparent 100%);border-radius:50%;pointer-events:none}
+.stage .cat-wrap{position:relative;z-index:1;animation:bob 3.2s ease-in-out infinite;transition:transform .15s}
+.stage .cat-wrap svg{width:270px;height:270px;display:block;filter:drop-shadow(0 14px 18px rgba(120,70,60,.14))}
+.stage.hop .cat-wrap{animation:hop .48s ease-out}
+.stage.flip .cat-wrap{animation:hop .48s ease-out}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes hop{0%{transform:translateY(0)}35%{transform:translateY(-26px) scale(1.02)}70%{transform:translateY(2px)}100%{transform:translateY(0)}}
+.bubble{
+  position:absolute;top:12%;left:50%;transform:translateX(-50%);z-index:2;
+  background:#fff;border-radius:999px;padding:9px 20px;font-weight:700;font-size:16px;color:var(--ink);
+  box-shadow:0 8px 22px rgba(120,70,60,.14);white-space:nowrap;pointer-events:none;
+  animation:bubbleFloat 3s ease-in-out infinite;
+}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid #fff}
+@keyframes bubbleFloat{0%,100%{margin-top:0}50%{margin-top:-4px}}
+.heart{animation:heartFloat 2.6s ease-in-out infinite;transform-origin:center}
+@keyframes heartFloat{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.08)}}
+.stage-hint{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-size:12.5px;color:var(--muted);white-space:nowrap;opacity:.85}
+
+/* ===== 通用 section ===== */
+.section{padding:52px 0}
+.section-head{margin-bottom:28px}
+.section-head h2{font-size:clamp(24px,3.2vw,30px);margin:0 0 8px;font-weight:800;letter-spacing:-.3px}
+.section-head p{margin:0;color:var(--muted);font-size:15.5px}
+.kicker{font-size:13px;font-weight:700;color:var(--accent-dark);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px}
+
+/* ===== 功能 ===== */
+.features{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.feature{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 22px}
+.feature-icon{width:38px;height:38px;border-radius:12px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:19px}
+.feature h3{margin:12px 0 4px;font-size:16.5px;font-weight:700}
+.feature p{margin:0;color:var(--muted);font-size:14px;line-height:1.65}
+
+/* ===== 情绪卡 ===== */
+.moods{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:14px}
+.mood-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 12px 18px;text-align:center;transition:transform .15s ease,box-shadow .15s ease}
+.mood-card:hover{transform:translateY(-3px);box-shadow:0 12px 24px rgba(120,70,60,.1)}
+.mood-card svg{width:128px;height:128px;display:block;margin:0 auto}
+.mood-title{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:16px;margin-top:6px}
+.mood-dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.mood-range{font-size:12px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.mood-desc{font-size:13px;color:var(--muted);margin-top:8px;line-height:1.55}
+
+/* ===== 每周心情 ===== */
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin-top:18px}
+.day{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 6px;text-align:center}
+.day-name{font-size:13px;font-weight:700}
+.day-mood{display:flex;align-items:center;justify-content:center;gap:5px;font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4}
+.day-weekend{background:var(--soft)}
+
+/* ===== 安装 ===== */
+.install{display:grid;grid-template-columns:1.15fr .85fr;gap:24px;align-items:start}
+.install > *{min-width:0}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px;min-width:0}
+.step{display:flex;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;min-width:0}
+.step-num{flex:0 0 auto;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center}
+.step-body{flex:1;min-width:0}
+.step-body h4{margin:0 0 4px;font-size:15.5px}
+.step-body p{margin:0;font-size:14px;color:var(--muted);line-height:1.65}
+.code{max-width:100%;margin:10px 0 0;background:var(--dark);color:#FFE9DC;padding:10px 14px;border-radius:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;overflow-x:auto;white-space:nowrap}
+.code-inline{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+.install-aside{background:var(--soft);border-radius:20px;padding:22px 22px}
+.install-aside h3{margin:0 0 8px;font-size:16.5px}
+.install-aside ul{margin:0;padding-left:18px;font-size:13.5px;color:var(--muted);line-height:1.85}
+.install-aside .aside-cta{margin-top:16px}
+
+/* ===== 隐私 ===== */
+.privacy{background:var(--dark);color:#FFF3EA;border-radius:26px;padding:34px 34px 30px;margin-top:6px}
+.privacy h2{margin:0 0 6px;font-size:24px;font-weight:800}
+.privacy .privacy-sub{margin:0 0 22px;font-size:14.5px;color:#D9BFB2}
+.privacy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.privacy-item{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:16px 18px}
+.privacy-item .p-head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin-bottom:4px}
+.privacy-item p{margin:0;font-size:13px;color:#D9BFB2;line-height:1.65;word-break:break-all}
+.privacy-item code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:#FFD9C9}
+
+/* ===== Footer ===== */
+footer{padding:34px 0 46px;text-align:center;color:var(--muted);font-size:13.5px}
+footer .foot-line{margin:4px 0}
+
+/* ===== 小屏 ===== */
+@media (max-width:860px){
+  .hero-grid{grid-template-columns:1fr;gap:16px}
+  .stage{min-height:300px}
+  .stage .cat-wrap svg{width:225px;height:225px}
+  .nav-links a:not(.nav-cta){display:none}
+  .week{grid-template-columns:repeat(4,1fr)}
+  .install{grid-template-columns:1fr}
+}
+@media (max-width:480px){
+  .week{grid-template-columns:repeat(2,1fr)}
+  .privacy{padding:26px 20px}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== 顶部导航 ===== -->
+<header class="nav">
+  <div class="nav-inner">
+    <div class="brand">
+      <span data-cat="happy" aria-hidden="true"></span>
+      <span class="brand-name">DeskPet</span>
+    </div>
+    <nav class="nav-links">
+      <a href="#features">功能</a>
+      <a href="#moods">情绪</a>
+      <a href="#install">安装</a>
+      <a href="https://github.com/allenwei777/DeskPet" target="_blank" rel="noopener">GitHub</a>
+      <a class="nav-cta" href="#install">免费下载</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ===== Hero ===== -->
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <div class="eyebrow">🐱 macOS 桌面宠物 · 开源免费</div>
+      <h1>一只住在你桌面上、<br><em>随你摆布</em>的小猫</h1>
+      <p class="hero-sub">透明置顶、不抢焦点，想拖到哪就放到哪。五档大小、五档情绪，还会跟着今天是周几自动换心情。</p>
+      <div class="tags">
+        <span class="tag">🔒 不联网</span>
+        <span class="tag">📁 不读文件</span>
+        <span class="tag">🛡 不要权限</span>
+        <span class="tag">📦 不到 200 KB</span>
+        <span class="tag">🧩 无第三方依赖</span>
+      </div>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="https://github.com/allenwei777/DeskPet/releases/latest" target="_blank" rel="noopener">⬇ 下载 macOS 版</a>
+        <a class="btn btn-ghost" href="https://github.com/allenwei777/DeskPet" target="_blank" rel="noopener">查看源码</a>
+      </div>
+      <div class="hero-note">支持 Apple Silicon 与 Intel，macOS 13.0 及以上。</div>
+    </div>
+    <div class="stage" id="heroStage" title="点一下小猫试试">
+      <div class="stage-bg"></div>
+      <div class="bubble" id="heroBubble">喵~</div>
+      <div class="cat-wrap">
+        <span data-cat="happy"></span>
+      </div>
+      <div class="stage-hint">👆 点一下小猫，摸摸它</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 功能 ===== -->
+<section class="section" id="features">
+  <div class="container">
+    <div class="section-head">
+      <div class="kicker">Features</div>
+      <h2>不大，但该有的都有</h2>
+      <p>纯原生 Swift + AppKit 手绘，不依赖任何第三方库，安装包还不到一张照片大。</p>
+    </div>
+    <div class="features">
+      <div class="feature">
+        <div class="feature-icon">🖱</div>
+        <h3>随便拖，记住位置</h3>
+        <p>按住小猫拖到屏幕任何角落，松手就放在那里，下次打开还在原位。</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">📏</div>
+        <h3>五档大小随你挑</h3>
+        <p>超小 50% 到超大 180%，右键菜单切换，缩放时底部中心不动、不会乱跑。</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">😊</div>
+        <h3>五档情绪，表情会变</h3>
+        <p>超级快乐、快乐、平和、悲伤、非常悲伤——眼神、嘴巴、腮红、呼吸和气泡都不一样。</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">📅</div>
+        <h3>跟着星期换心情</h3>
+        <p>每天自动切换：周一是「非常悲伤」，周五、周六是「超级快乐」，跨天自动刷新。</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">✨</div>
+        <h3>摸一摸有反应</h3>
+        <p>左键点一下会蹦起来跟你说话。关掉自动模式后，每次摸摸头还能增加情绪值。</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🪶</div>
+        <h3>轻巧又不打扰</h3>
+        <p>不占 Dock 图标、不抢焦点、置顶飘在桌面最上层；右键菜单里点「退出」才退出。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 情绪系统 ===== -->
+<section class="section" id="moods">
+  <div class="container">
+    <div class="section-head">
+      <div class="kicker">Moods</div>
+      <h2>五种心情，一眼就能看出来</h2>
+      <p>情绪值 0–100 分成五档：分数越高越开心，表情、动作幅度、呼吸节奏跟着变。</p>
+    </div>
+    <div class="moods">
+      <div class="mood-card">
+        <span data-cat="superHappy"></span>
+        <div class="mood-title"><span class="mood-dot" style="background:#FF8FA3"></span><span>超级快乐</span></div>
+        <div class="mood-range">情绪值 80 – 100</div>
+        <div class="mood-desc">笑成两道月牙，头边飘着小爱心，蹦得最高。</div>
+      </div>
+      <div class="mood-card">
+        <span data-cat="happy"></span>
+        <div class="mood-title"><span class="mood-dot" style="background:#FFB36B"></span><span>快乐</span></div>
+        <div class="mood-range">情绪值 60 – 79</div>
+        <div class="mood-desc">嘴角是 ω 形的微笑，腮红明显，喜欢蹦跶。</div>
+      </div>
+      <div class="mood-card">
+        <span data-cat="calm"></span>
+        <div class="mood-title"><span class="mood-dot" style="background:#7BC9A6"></span><span>平和</span></div>
+        <div class="mood-range">情绪值 40 – 59</div>
+        <div class="mood-desc">安安静静地陪着你，轻轻呼吸、偶尔眨眼。</div>
+      </div>
+      <div class="mood-card">
+        <span data-cat="sad"></span>
+        <div class="mood-title"><span class="mood-dot" style="background:#7FA8E0"></span><span>悲伤</span></div>
+        <div class="mood-range">情绪值 20 – 39</div>
+        <div class="mood-desc">眼皮垂下来一点，悄悄挂着一颗泪珠。</div>
+      </div>
+      <div class="mood-card">
+        <span data-cat="verySad"></span>
+        <div class="mood-title"><span class="mood-dot" style="background:#9C8AD6"></span><span>非常悲伤</span></div>
+        <div class="mood-range">情绪值 0 – 19</div>
+        <div class="mood-desc">闭着眼哭，两滴眼泪挂不住，蹦也蹦不动。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 每周心情表 ===== -->
+<section class="section" id="weekly">
+  <div class="container">
+    <div class="section-head">
+      <div class="kicker">Weekly mood</div>
+      <h2>它替你过星期几</h2>
+      <p>默认开启「每日自动情绪」，按星期自动落到对应档位；右键菜单里可以随时切换或关掉改成手动模式。</p>
+    </div>
+    <div class="week">
+      <div class="day"><div class="day-name">周一</div><div class="day-mood"><span class="mood-dot" style="background:#9C8AD6"></span><span>非常悲伤</span></div></div>
+      <div class="day"><div class="day-name">周二</div><div class="day-mood"><span class="mood-dot" style="background:#7FA8E0"></span><span>悲伤</span></div></div>
+      <div class="day"><div class="day-name">周三</div><div class="day-mood"><span class="mood-dot" style="background:#7BC9A6"></span><span>平和</span></div></div>
+      <div class="day"><div class="day-name">周四</div><div class="day-mood"><span class="mood-dot" style="background:#FFB36B"></span><span>快乐</span></div></div>
+      <div class="day day-weekend"><div class="day-name">周五</div><div class="day-mood"><span class="mood-dot" style="background:#FF8FA3"></span><span>超级快乐</span></div></div>
+      <div class="day day-weekend"><div class="day-name">周六</div><div class="day-mood"><span class="mood-dot" style="background:#FF8FA3"></span><span>超级快乐</span></div></div>
+      <div class="day"><div class="day-name">周日</div><div class="day-mood"><span class="mood-dot" style="background:#FFB36B"></span><span>快乐</span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 安装 ===== -->
+<section class="section" id="install">
+  <div class="container">
+    <div class="section-head">
+      <div class="kicker">Install</div>
+      <h2>三步装到你的 Mac 上</h2>
+      <p>免费开源、无需 Apple 开发者账号。因为没走 App Store 公证，第一次打开需要手动放行一次。</p>
+    </div>
+    <div class="install">
+      <ol class="steps">
+        <li class="step">
+          <span class="step-num">1</span>
+          <div class="step-body">
+            <h4>下载并拖进「应用程序」</h4>
+            <p>从 GitHub Releases 下载 <span class="code-inline">DeskPet.dmg</span>（或 <span class="code-inline">DeskPet.zip</span>），双击打开后把 DeskPet 拖进「应用程序」文件夹。</p>
+          </div>
+        </li>
+        <li class="step">
+          <span class="step-num">2</span>
+          <div class="step-body">
+            <h4>第一次双击会提示「无法验证开发者」</h4>
+            <p>这是 macOS 的正常拦截，不是应用出了问题。点「取消」后去放行即可。</p>
+          </div>
+        </li>
+        <li class="step">
+          <span class="step-num">3</span>
+          <div class="step-body">
+            <h4>放行一次，之后就能正常打开</h4>
+            <p>macOS 15 及以上：打开 <b>系统设置 → 隐私与安全性</b>，往下翻到 DeskPet 的提示，点 <b>「仍要打开」</b>。<br>macOS 14 及更早：在「应用程序」里右键点 DeskPet 图标 → <b>「打开」</b> → 再点「打开」。<br>如果还是被拦，打开终端执行下面这行清掉隔离标记后再打开：</p>
+            <pre class="code">xattr -dr com.apple.quarantine /Applications/DeskPet.app</pre>
+          </div>
+        </li>
+      </ol>
+      <aside class="install-aside">
+        <h3>打开之后</h3>
+        <ul>
+          <li>小猫会直接出现在桌面右下角，Dock 里没有图标</li>
+          <li>按住左键拖动，放到哪就停在哪</li>
+          <li>左键点一下是摸摸头；<b>右键</b>打开菜单</li>
+          <li>右键菜单里可以改大小、切情绪、重置位置、退出</li>
+          <li>想卸载：把「应用程序」里的 DeskPet 拖进废纸篓即可</li>
+        </ul>
+        <div class="aside-cta">
+          <a class="btn btn-primary" href="https://github.com/allenwei777/DeskPet/releases/latest" target="_blank" rel="noopener">⬇ 去 Releases 下载</a>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 隐私 ===== -->
+<section class="section" id="privacy">
+  <div class="container">
+    <div class="privacy">
+      <h2>🔐 关于隐私，它什么都不碰</h2>
+      <p class="privacy-sub">这个项目没有服务器、没有统计、没有账号。代码全部开源，欢迎任何人审计。</p>
+      <div class="privacy-grid">
+        <div class="privacy-item">
+          <div class="p-head"><span>🔌</span><span>不联网</span></div>
+          <p>没有任何网络请求代码，断网也照常运行。</p>
+        </div>
+        <div class="privacy-item">
+          <div class="p-head"><span>📁</span><span>不读本地文件</span></div>
+          <p>不访问桌面、文档、下载等任何目录。</p>
+        </div>
+        <div class="privacy-item">
+          <div class="p-head"><span>🛡</span><span>不申请系统权限</span></div>
+          <p>不用摄像头、麦克风、通讯录、辅助功能、定位。</p>
+        </div>
+        <div class="privacy-item">
+          <div class="p-head"><span>📍</span><span>唯一记录：系统偏好</span></div>
+          <p>只把大小、位置、情绪保存在系统偏好 <code>~/Library/Preferences/com.allenwei777.deskpet.plist</code>，每个用户各存各的。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Footer ===== -->
+<footer>
+  <div class="container">
+    <div class="foot-line">DeskPet · 用 Swift + AppKit 手工绘制的小猫 🐱</div>
+    <div class="foot-line">MIT License · <a href="https://github.com/allenwei777/DeskPet" target="_blank" rel="noopener">源码托管在 GitHub</a></div>
+  </div>
+</footer>
+
+<script>
+/* ===== 小猫 SVG 生成器：按 AppKit 绘制坐标 200×200 复刻五种情绪 ===== */
+(function () {
+  var C = {
+    outline: '#4A3333',
+    fur: '#FFF7ED',
+    ink: '#2A211F',
+    earInner: '#FFC7D1',
+    nose: '#F28C99',
+    blush: '#FF94A3',
+    tear: '#73B8FF'
+  };
+
+  // 尾巴路径（y 轴已从 AppKit 的向上翻转为 SVG 的向下）
+  var TAIL = 'M146 152 C178 164 194 138 190 106';
+
+  function tear(x, cy, r) {
+    // 水滴形状：顶部尖，底部圆
+    return '<path d="M' + x + ' ' + (cy - r) +
+      ' C' + (x - 0.35 * r) + ' ' + (cy - 0.4 * r) + ' ' + (x - 0.62 * r) + ' ' + (cy + 0.05 * r) + ' ' + (x - 0.62 * r) + ' ' + (cy + 0.3 * r) +
+      ' C' + (x - 0.62 * r) + ' ' + (cy + 0.66 * r) + ' ' + (x + 0.62 * r) + ' ' + (cy + 0.66 * r) + ' ' + (x + 0.62 * r) + ' ' + (cy + 0.3 * r) +
+      ' C' + (x + 0.62 * r) + ' ' + (cy + 0.05 * r) + ' ' + (x + 0.35 * r) + ' ' + (cy - 0.4 * r) + ' ' + x + ' ' + (cy - r) + ' Z" fill="' + C.tear + '" fill-opacity=".92"/>';
+  }
+
+  function heart(x, y, s, delay) {
+    return '<text x="' + x + '" y="' + y + '" font-size="' + s + '" fill="#FF7388" text-anchor="middle" class="heart" style="animation-delay:' + delay + 's">♥</text>';
+  }
+
+  var MOOD_GEOM = {
+    superHappy: {
+      blush: 0.85, eyes: 'arcUp', mouth: 'M87 131 C93 147 107 147 113 131', mw: 2.4, hearts: true, tailWiggle: true
+    },
+    happy: {
+      blush: 0.60, eyes: 'normal', eyeH: 11, mouth: 'M91 132 C96 138 99 138 100 136 C101 138 104 138 109 132', mw: 2.2
+    },
+    calm: {
+      blush: 0.45, eyes: 'normal', eyeH: 11, mouth: 'M93 134 C97 138 103 138 107 134', mw: 2.2
+    },
+    sad: {
+      blush: 0.15, eyes: 'normal', eyeH: 8.6, eyeShift: 1.5, noHighlight: true, mouth: 'M92 136 C96 128 104 128 108 136', mw: 2.2,
+      tears: [{ x: 69, cy: 131, r: 6 }]
+    },
+    verySad: {
+      blush: 0, eyes: 'arcDown', mouth: 'M90 138 C95 126 105 126 110 138', mw: 2.4,
+      tears: [{ x: 75, cy: 132, r: 7 }, { x: 123, cy: 132, r: 7 }]
+    }
+  };
+
+  function catSVG(mood) {
+    var m = MOOD_GEOM[mood] || MOOD_GEOM.happy;
+    var s = '';
+    s += '<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + mood + '">';
+
+    // 尾巴
+    s += '<path d="' + TAIL + '" fill="none" stroke="' + C.outline + '" stroke-width="17" stroke-linecap="round"/>';
+    s += '<path d="' + TAIL + '" fill="none" stroke="' + C.fur + '" stroke-width="12" stroke-linecap="round"/>';
+
+    // 耳朵
+    s += '<path d="M56 50 L44 100 L82 80 Z" fill="' + C.fur + '" stroke="' + C.outline + '" stroke-width="3" stroke-linejoin="round"/>';
+    s += '<path d="M144 50 L156 100 L118 80 Z" fill="' + C.fur + '" stroke="' + C.outline + '" stroke-width="3" stroke-linejoin="round"/>';
+    // 内耳
+    s += '<path d="M54 88 L57 64 L70 78 Z" fill="' + C.earInner + '"/>';
+    s += '<path d="M146 88 L143 64 L130 78 Z" fill="' + C.earInner + '"/>';
+
+    // 身体
+    s += '<ellipse cx="100" cy="126" rx="60" ry="52" fill="' + C.fur + '" stroke="' + C.outline + '" stroke-width="3"/>';
+    // 肚皮
+    s += '<ellipse cx="100" cy="149" rx="30" ry="23" fill="#FFFFFF" fill-opacity=".75"/>';
+    // 腮红
+    if (m.blush > 0) {
+      s += '<ellipse cx="64.5" cy="129" rx="8.5" ry="5" fill="' + C.blush + '" fill-opacity="' + m.blush + '"/>';
+      s += '<ellipse cx="135.5" cy="129" rx="8.5" ry="5" fill="' + C.blush + '" fill-opacity="' + m.blush + '"/>';
+    }
+
+    // 眼睛
+    if (m.eyes === 'arcUp') {
+      s += '<path d="M68 118 C72 107 80 107 84 118" fill="none" stroke="' + C.ink + '" stroke-width="2.8" stroke-linecap="round"/>';
+      s += '<path d="M116 118 C120 107 128 107 132 118" fill="none" stroke="' + C.ink + '" stroke-width="2.8" stroke-linecap="round"/>';
+    } else if (m.eyes === 'arcDown') {
+      s += '<path d="M68 111 C72 121 80 121 84 111" fill="none" stroke="' + C.ink + '" stroke-width="2.6" stroke-linecap="round"/>';
+      s += '<path d="M116 111 C120 121 128 121 132 111" fill="none" stroke="' + C.ink + '" stroke-width="2.6" stroke-linecap="round"/>';
+    } else {
+      var ry = m.eyeH / 2;
+      var cy = 116 + (m.eyeShift || 0);
+      [76, 124].forEach(function (x) {
+        s += '<ellipse cx="' + x + '" cy="' + cy + '" rx="5.5" ry="' + ry + '" fill="' + C.ink + '"/>';
+        if (!m.noHighlight) {
+          s += '<circle cx="' + (x - 1.6) + '" cy="111.2" r="1.6" fill="#FFFFFF"/>';
+        }
+      });
+    }
+
+    // 鼻子
+    s += '<path d="M96 123 L104 123 L100 128 Z" fill="' + C.nose + '" stroke-linejoin="round"/>';
+    // 嘴巴
+    s += '<path d="' + m.mouth + '" fill="none" stroke="' + C.outline + '" stroke-width="' + m.mw + '" stroke-linecap="round"/>';
+
+    // 眼泪
+    if (m.tears) {
+      m.tears.forEach(function (t) { s += tear(t.x, t.cy, t.r); });
+    }
+
+    // 超级快乐的小爱心
+    if (m.hearts) {
+      s += heart(18, 62, 15, 0);
+      s += heart(184, 78, 12, .8);
+    }
+
+    s += '</svg>';
+    return s;
+  }
+
+  /* ===== 渲染页面里所有小猫 ===== */
+  var slots = document.querySelectorAll('[data-cat]');
+  Array.prototype.forEach.call(slots, function (el) {
+    var mood = el.getAttribute('data-cat');
+    el.innerHTML = catSVG(mood);
+    var svg = el.querySelector('svg');
+    if (svg && el.closest && el.closest('.brand')) {
+      svg.style.width = '34px';
+      svg.style.height = '34px';
+      svg.style.display = 'block';
+    }
+  });
+
+  /* ===== Hero 互动：点一下蹦起来换气泡 ===== */
+  var stage = document.getElementById('heroStage');
+  var bubble = document.getElementById('heroBubble');
+  var happyBubbles = ['喵~', '摸摸', '开心', '喵呜'];
+  var lastText = '喵~';
+  if (stage && bubble) {
+    stage.addEventListener('click', function () {
+      var t = lastText;
+      while (t === lastText && happyBubbles.length > 1) {
+        t = happyBubbles[Math.floor(Math.random() * happyBubbles.length)];
+      }
+      lastText = t;
+      bubble.textContent = t;
+      stage.classList.remove('hop');
+      void stage.offsetWidth; // 重启动画
+      stage.classList.add('hop');
+    });
+  }
+})();
+</script>
+</body>
+</html>

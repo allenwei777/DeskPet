@@ -4,6 +4,8 @@
 
 纯 Swift + AppKit 实现，无任何第三方依赖，全部内容用 `NSBezierPath` 程序绘制。
 
+🌐 **在线介绍页**：https://allenwei777.github.io/DeskPet/ （适合直接发给朋友）
+
 ## 功能
 
 - 无边框透明窗口，浮在其他窗口之上，跟随所有桌面空间
