@@ -11,12 +11,25 @@
 		380E1D54A81EC175D515718D /* PetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D18CA942A5A931CC9B2987A8 /* PetView.swift */; };
 		4C93A726843D95E726E4BFDA /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCF62829BE3C5F5B0FFF4A74 /* main.swift */; };
 		6E402DE1F1BEEECCD5D082A6 /* Mood.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67EC6C6003BF3AFD016B8D76 /* Mood.swift */; };
+		F26AC27CBB8B0CF3A35E3CCC /* DeskPetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8D09F7A431A22852FBB0733 /* DeskPetTests.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		5EF226E670F277711F6B7403 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B496CD8C724FA2D651636F62 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EF3C4B0685784502087B0D34;
+			remoteInfo = DeskPet;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
+		2344BA039564AEEBB9FD2F85 /* DeskPetTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DeskPetTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3D31ACA2303BE7E59920CC25 /* DeskPet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DeskPet.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		67EC6C6003BF3AFD016B8D76 /* Mood.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mood.swift; sourceTree = "<group>"; };
 		D18CA942A5A931CC9B2987A8 /* PetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PetView.swift; sourceTree = "<group>"; };
+		D8D09F7A431A22852FBB0733 /* DeskPetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskPetTests.swift; sourceTree = "<group>"; };
 		E9BE039E6BA2C9D38B2B2804 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		FCF62829BE3C5F5B0FFF4A74 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -26,8 +39,17 @@
 			isa = PBXGroup;
 			children = (
 				3D31ACA2303BE7E59920CC25 /* DeskPet.app */,
+				2344BA039564AEEBB9FD2F85 /* DeskPetTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		AF2CB25E50455D36F0DDBDF2 /* DeskPetTests */ = {
+			isa = PBXGroup;
+			children = (
+				D8D09F7A431A22852FBB0733 /* DeskPetTests.swift */,
+			);
+			path = DeskPetTests;
 			sourceTree = "<group>";
 		};
 		B10DE875BA47E1B38BD59B80 /* DeskPet */ = {
@@ -42,6 +64,7 @@
 			isa = PBXGroup;
 			children = (
 				B10DE875BA47E1B38BD59B80 /* DeskPet */,
+				AF2CB25E50455D36F0DDBDF2 /* DeskPetTests */,
 				20439168BDE32A62C0B93874 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -77,6 +100,24 @@
 			productReference = 3D31ACA2303BE7E59920CC25 /* DeskPet.app */;
 			productType = "com.apple.product-type.application";
 		};
+		F759CE4CC0123502CAADB691 /* DeskPetTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EBEC44ACBB1DC0E197D65F9B /* Build configuration list for PBXNativeTarget "DeskPetTests" */;
+			buildPhases = (
+				4678D58A06609D0A80878DC3 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7A2B92C59AD17654B082E0B8 /* PBXTargetDependency */,
+			);
+			name = DeskPetTests;
+			packageProductDependencies = (
+			);
+			productName = DeskPetTests;
+			productReference = 2344BA039564AEEBB9FD2F85 /* DeskPetTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -107,6 +148,7 @@
 			projectRoot = "";
 			targets = (
 				EF3C4B0685784502087B0D34 /* DeskPet */,
+				F759CE4CC0123502CAADB691 /* DeskPetTests */,
 			);
 		};
 /* End PBXProject section */
@@ -123,7 +165,23 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4678D58A06609D0A80878DC3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F26AC27CBB8B0CF3A35E3CCC /* DeskPetTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		7A2B92C59AD17654B082E0B8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EF3C4B0685784502087B0D34 /* DeskPet */;
+			targetProxy = 5EF226E670F277711F6B7403 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		09926A9127720E7831C98B6F /* Release */ = {
@@ -147,6 +205,23 @@
 			};
 			name = Release;
 		};
+		44026D39A08D02D186C21B74 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.allenwei777.deskpet.tests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DeskPet.app/Contents/MacOS/DeskPet";
+			};
+			name = Debug;
+		};
 		4D185ED0E9150805D5EAD84A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -167,6 +242,23 @@
 				SDKROOT = macosx;
 			};
 			name = Debug;
+		};
+		66EEF6DF37CFA18D11FF8674 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.allenwei777.deskpet.tests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DeskPet.app/Contents/MacOS/DeskPet";
+			};
+			name = Release;
 		};
 		E4771F91972241BF5B98C6D8 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -304,6 +396,15 @@
 			buildConfigurations = (
 				4D185ED0E9150805D5EAD84A /* Debug */,
 				09926A9127720E7831C98B6F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EBEC44ACBB1DC0E197D65F9B /* Build configuration list for PBXNativeTarget "DeskPetTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				44026D39A08D02D186C21B74 /* Debug */,
+				66EEF6DF37CFA18D11FF8674 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
