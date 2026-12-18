@@ -16,12 +16,12 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 
 ## Planned
 
-### v0.2.0 — More alive on the desktop
+### v0.2.0 — More alive on the desktop (in progress, unreleased)
 
-- **Screen-edge sitting**: the cat can settle on the top or bottom edge of the screen
-- **Edge climbing**: when moved near a screen edge, the cat walks/climbs along it
+- **Screen-edge sitting** — implemented on the release branch and awaiting acceptance: opt-in bottom-edge sitting and top-edge paw-gripping, snap threshold, drag-away release, multi-display visible frames, preference persistence
+- **Edge climbing** — planned: when moved near a screen edge, the cat walks/climbs along it
 - **Opt-in only**: disabled by default; enable from the right-click menu
-- Mind multi-display setups, the notch, and full-screen apps
+- Mind multi-display setups, the notch, and full-screen apps (visible-frame clamping is in place; notch/full-screen edge cases are still open for feedback)
 
 ### v0.3.0 — Small productivity helpers
 
@@ -31,8 +31,8 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 
 ### v0.4.0 — Quality and tests
 
-- Unit tests for pure logic: mood mapping, weekly schedule, decay, window position/scale persistence
-- Run tests in CI on pull requests
+- Unit tests for core logic — **started**: `Mood.from`, weekly schedule, edge-snap geometry, and `WindowPrefs` persistence are covered in `DeskPetTests` and run in CI; manual-interaction cooldown and decay-clock tests still need a testable clock
+- Run tests in CI on pull requests — done (Build workflow runs `xcodebuild test`)
 - More localized UI strings if needed
 
 ### Ongoing
