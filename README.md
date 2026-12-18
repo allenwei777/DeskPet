@@ -1,116 +1,132 @@
 # DeskPet
 
-一个 macOS 桌面宠物：透明无边框、始终置顶、跨桌面空间、可拖拽、点击有反应，不占 Dock 图标。
+[![Release](https://img.shields.io/github/v/release/allenwei777/DeskPet)](https://github.com/allenwei777/DeskPet/releases/latest)
+![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-lightgrey)
+![Swift](https://img.shields.io/badge/Swift-5.9-orange)
+![No dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-纯 Swift + AppKit 实现，无任何第三方依赖，全部内容用 `NSBezierPath` 程序绘制。
+**English** · [简体中文](README.zh-CN.md) · [项目介绍页 / Website](https://allenwei777.github.io/DeskPet/)
 
-🌐 **在线介绍页**：https://allenwei777.github.io/DeskPet/ （适合直接发给朋友）
+A tiny cat that lives on your macOS desktop. It is transparent, always on top, draggable anywhere, and its mood changes with the day of the week.
 
-## 功能
+![DeskPet screenshot](docs/assets/screenshot.png)
 
-- 无边框透明窗口，浮在其他窗口之上，跟随所有桌面空间
-- 按住拖动到任意位置，松手后记住位置；重启恢复
-- 单击跳一下 + 冒气泡，右键打开菜单
-- 大小五档：超小 50% / 小 70% / 标准 100% / 大 140% / 超大 180%
-- 情绪值体系（五档：超级快乐 / 快乐 / 平和 / 悲伤 / 非常悲伤），表情、动作、气泡文案随情绪变化
-- 每日自动情绪（默认开启）：按星期自动切档
+![DeskPet demo — the mood changes from Monday to Friday](docs/assets/demo.gif)
 
-## 安装（下载即用）
+## Features
 
-1. 到 [Releases](../../releases/latest) 下载 `DeskPet.dmg`（或 `DeskPet.zip`）
-2. 双击挂载，把 `DeskPet` 拖进「应用程序」
-3. 首次打开会被 Gatekeeper 拦截（应用为 ad-hoc 签名、未公证）：
-   - **macOS 15 Sequoia 及以上**：系统设置 → 隐私与安全性 → 滑到底部 → 点「仍要打开」→ 输入密码
-   - **macOS 14 及以下**：在「应用程序」里右键 DeskPet → 打开 → 再点「打开」
-   - 兜底：终端执行 `xattr -dr com.apple.quarantine /Applications/DeskPet.app`
-4. 放行一次后即可正常双击启动
+- **Transparent floating window**: borderless, always on top, and visible across every desktop space; no Dock icon.
+- **Drag anywhere**: grab the cat and drop it anywhere; the position is remembered across restarts. Reset it from the menu at any time.
+- **Five sizes**: 50% / 70% / 100% / 140% / 180%, scaling around the bottom center.
+- **Five moods**: Super Happy, Happy, Calm, Sad, Very Sad, each with its own face, motion, and speech bubbles.
+- **Weekly automatic mood** (on by default): the cat's mood follows the weekday, going from Monday's Very Sad to Friday's Super Happy.
+- **Purely native**: Swift + AppKit, drawn entirely with `NSBezierPath`. No third-party dependencies, no XIB, no images, less than 200 KB.
+- **Private by design**: no network code, no file access, no system permissions. The only file it writes is its own preferences plist.
 
-要求：macOS 13.0 及以上；通用二进制，Intel 与 Apple Silicon 均可运行。
+## Install
 
-## 使用
+1. Download `DeskPet.dmg` (or `DeskPet.zip`) from [Releases](https://github.com/allenwei777/DeskPet/releases/latest). Direct link: [DeskPet.dmg](https://github.com/allenwei777/DeskPet/releases/latest/download/DeskPet.dmg).
+2. Open the DMG and drag `DeskPet` into `Applications`.
+3. Because the app is ad-hoc signed and not notarized, Gatekeeper will block the first launch. Allow it once:
+   - **macOS 15 Sequoia and later**: System Settings → Privacy & Security → scroll down → click **Open Anyway** → enter your password.
+   - **macOS 14 and earlier**: right-click `DeskPet` in `Applications` → **Open** → click **Open** again.
+   - Fallback: `xattr -dr com.apple.quarantine /Applications/DeskPet.app`
+4. After allowing it once, you can launch it normally by double-clicking.
 
-| 动作 | 效果 |
+Requirements: macOS 13.0 or later. Universal binary for both Apple Silicon and Intel.
+
+## Usage
+
+| Action | Result |
 |---|---|
-| 按住拖动 | 移动宠物，松手后记住位置 |
-| 单击 | 跳一下 + 冒气泡 |
-| 右键 | 菜单：心情 / 每日自动情绪 / 摸摸头 / 切换情绪（测试） / 大小 / 重置位置 / 退出 |
+| Drag | Move the cat; the position is saved when you release |
+| Single click | Hop and show a speech bubble |
+| Right-click | Menu: mood, daily auto-mood, pet, switch mood (test), size, reset position, quit |
 
-### 大小与位置
+### Size and position
 
-- 右键 → 大小：超小 50% / 小 70% / 标准 100% / 大 140% / 超大 180%，切换时以底部中心为锚点缩放
-- 位置拖动松手即存；重启恢复；若保存的位置不在任何屏幕可见区域则回到右下角
-- 右键 →「重置位置（右下角）」一键还原
-- 存储 key：`deskpet.window.scale`、`deskpet.window.origin.x/y`
+- Right-click → Size: Ultra Small 50% / Small 70% / Standard 100% / Large 140% / Ultra Large 180%. The cat scales around the bottom center.
+- Drag to move; the position is saved on release and restored on the next launch. If the saved position is outside every screen, the cat returns to the bottom-right corner.
+- Right-click → **Reset Position (bottom-right)** restores the default position.
+- Storage keys: `deskpet.window.scale`, `deskpet.window.origin.x/y`.
 
-### 情绪值体系
+### Mood system
 
-情绪值 0~100 映射为五档：
+The mood value (0–100) maps to five levels:
 
-| 档位 | 区间 | 表现 |
+| Mood | Range | Appearance |
 |---|---|---|
-| 超级快乐 | 80~100 | 笑眼 `^ ^`、大微笑、浓腮红、头侧飘爱心、跳最高 |
-| 快乐 | 60~79 | 高光眼、ω 微笑 |
-| 平和 | 40~59 | 普通表情、腮红中等 |
-| 悲伤 | 20~39 | 眼神黯淡无高光、嘴角下弯、一滴泪、腮红很淡 |
-| 非常悲伤 | 0~19 | 闭眼、两滴泪、哭丧嘴、无腮红、跳很低、呼吸很慢 |
+| Super Happy | 80–100 | `^ ^` smiling eyes, big smile, rosy cheeks, hearts floating beside the head, highest hop |
+| Happy | 60–79 | Sparkling eyes, `ω` smile |
+| Calm | 40–59 | Neutral face, medium blush |
+| Sad | 20–39 | Dim eyes without highlights, down-turned mouth, one tear, faint blush |
+| Very Sad | 0–19 | Closed eyes, two tears, crying mouth, no blush, low hop, slowest breathing |
 
-- 手动模式：点击/摸摸头 +6（0.35s 冷却）；无人互动每 2 分钟 -1
-- 每日自动情绪（默认开启）按星期决定当天档位：
+- **Manual mode**: clicking gives +6 (0.35s cooldown); without interaction the value decays by 1 every 2 minutes.
+- **Daily auto-mood** (on by default) picks the mood by weekday:
 
-| 星期 | 档位 |
+| Weekday | Mood |
 |---|---|
-| 周一 | 非常悲伤 |
-| 周二 | 悲伤 |
-| 周三 | 平和 |
-| 周四 | 快乐 |
-| 周五 | 超级快乐 |
-| 周六 | 超级快乐 |
-| 周日 | 快乐 |
+| Monday | Very Sad |
+| Tuesday | Sad |
+| Wednesday | Calm |
+| Thursday | Happy |
+| Friday | Super Happy |
+| Saturday | Super Happy |
+| Sunday | Happy |
 
-- 自动模式下点击不改数值（仍会跳 + 冒气泡），衰减暂停；过零点自动切换到新一天档位并冒气泡
-- 右键菜单勾选「每日自动情绪（按星期）」可关闭，切回手动模式；再勾上立刻回到当天档位
+- In auto mode, clicking still makes the cat hop and bubble, but does not change the value; decay is paused. At midnight the cat switches to the new day's mood and shows a bubble.
+- Right-click → **Daily Auto-Mood (by weekday)** can be unchecked to return to manual mode; check it again to jump back to today's mood immediately.
 
-## 隐私
+## Privacy
 
-- **不联网**：无任何网络请求代码
-- **不读取本地文件**：不访问桌面、文档、下载等目录
-- **不申请任何系统权限**：不使用摄像头、麦克风、通讯录、辅助功能等
-- 唯一写入：`~/Library/Preferences/com.allenwei777.deskpet.plist`（保存大小、位置、情绪）
-- 无第三方依赖、无统计上报
+- **No network**: there is no networking code at all.
+- **No local files**: it does not read Desktop, Documents, Downloads, or any other folder.
+- **No system permissions**: no camera, microphone, contacts, accessibility, notifications, or anything else.
+- **Only local write**: `~/Library/Preferences/com.allenwei777.deskpet.plist` stores size, position, and mood.
+- **No third-party dependencies, no tracking.**
 
-## 从源码构建
+## Build from source
 
-要求：macOS 13+；已安装 Xcode 或 Command Line Tools；安装 [xcodegen](https://github.com/yonaskolb/XcodeGen)（`brew install xcodegen`）。
+Requires macOS 13+ with Xcode or the Command Line Tools. [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`) is only needed if you change `project.yml`.
 
 ```bash
-xcodegen generate      # 由 project.yml 生成 DeskPet.xcodeproj 和 Info.plist
-./build.sh             # 构建 build/DeskPet.app
-open build/DeskPet.app # 运行
-./package.sh           # 打分发版：dist/DeskPet.zip 与 dist/DeskPet.dmg（通用架构 + ad-hoc 签名）
+xcodegen generate      # regenerate DeskPet.xcodeproj and Info.plist from project.yml (optional)
+./build.sh             # build build/DeskPet.app
+open build/DeskPet.app # run
+./package.sh           # build dist/DeskPet.zip and dist/DeskPet.dmg (universal, ad-hoc signed)
 ```
 
-- 装了完整 Xcode：`build.sh` 走 `xcodebuild`
-- 只有 Command Line Tools：自动回退为 `swiftc` 直接组装 `.app`
-- `package.sh` 会同时编译 arm64 + x86_64 并 `lipo` 合成通用二进制
+- With a full Xcode installation, `build.sh` uses `xcodebuild`.
+- With only Command Line Tools, it falls back to compiling directly with `swiftc`.
+- `package.sh` compiles arm64 and x86_64 separately and merges them into a universal binary with `lipo`.
+- You can also open `DeskPet.xcodeproj` in Xcode and run it there.
 
-也可以直接用 Xcode 打开 `DeskPet.xcodeproj` 运行。
-
-## 目录结构
+## Project structure
 
 ```
 DeskPet/
-  Sources/
-    main.swift          程序入口
-    AppDelegate.swift   透明置顶窗口配置、窗口大小与位置持久化
-    PetView.swift       猫的绘制、动画、鼠标交互与右键菜单
-    Mood.swift          情绪档位、每周自动情绪与持久化
-  Info.plist            由 xcodegen 从 project.yml 生成
-DeskPet.xcodeproj       Xcode 工程（由 xcodegen 生成）
-project.yml             工程定义（改配置改这里）
-build.sh                本地构建脚本
-package.sh              分发包打包脚本
+  DeskPet/Sources/
+    main.swift           Entry point
+    AppDelegate.swift    Floating window setup, size and position persistence
+    PetView.swift        Cat drawing, animation, mouse interaction, context menu
+    Mood.swift           Mood levels, weekly auto-mood, persistence
+  DeskPet/Info.plist     Generated by xcodegen from project.yml
+  DeskPet.xcodeproj/     Xcode project (generated by xcodegen)
+  project.yml            Project definition
+  build.sh               Local build script
+  package.sh             Release packaging script
+  docs/                  GitHub Pages site and README assets
+  .github/workflows/     CI build and release automation
 ```
 
-## 许可
+## Contributing · Roadmap · Changelog
+
+- Want to help? Please read [CONTRIBUTING.md](CONTRIBUTING.md).
+- Planned features live in [ROADMAP.md](ROADMAP.md) and in the [Issues](https://github.com/allenwei777/DeskPet/issues).
+- Patch notes are in [CHANGELOG.md](CHANGELOG.md).
+
+## License
 
 [MIT](LICENSE)
