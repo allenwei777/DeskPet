@@ -53,7 +53,7 @@ final class WindowPrefsTests: XCTestCase {
     private let windowSize = NSSize(width: 200, height: 200)
 
     private func frame(x: CGFloat, y: CGFloat) -> NSRect {
-        NSRect(x: x, y: y, size: windowSize)
+        NSRect(x: x, y: y, width: windowSize.width, height: windowSize.height)
     }
 
     func testSnapToBottomWithinThreshold() {
