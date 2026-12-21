@@ -8,6 +8,8 @@ All notable changes to this project are documented in this file. The format foll
 
 - Opt-in **Pomodoro focus timer** (Issue #3): right-click `番茄钟` submenu with `开始专注（25 分钟）`, pause/continue, skip current phase, restart focus, and stop; remaining time shown in the menu title; focus completion automatically enters a 5-minute break with a bubble and a temporary Super Happy reaction, break completion returns to idle with a bubble and a temporary Happy reaction (saved mood and weekly auto-mood are untouched); state is in-memory only with no notifications, permissions, network, or dependencies
 - `Pomodoro.swift` pure-logic state machine and `PomodoroTests` covering initial state, countdown, pause/resume, focus→rest→idle transitions, large elapsed deltas, skip, restart/stop, and formatting
+- Opt-in **sitting / stretch reminder** (Issue #4): right-click `久坐提醒` submenu with an `开启久坐提醒` toggle, 30/45/60 (default)/90-minute `提醒间隔` presets, countdown in the top-level menu title, `暂缓 10 分钟` snooze, `重新计时` reset, and `立即提醒一次（测试）`; when due the cat bubbles `坐久啦，起来活动一下吧～` and hops once, then starts the next full interval (at most one reminder per interval even after a long sleep); clicking/petting or dragging the cat resets the timer; preferences persisted in `deskpet.reminder.enabled` (default `false`) and `deskpet.reminder.interval` (seconds, default 3600, clamped to 5–240 minutes, invalid values fall back to 60); no notifications, permissions, network, or dependencies
+- `SittingReminder.swift` pure-logic state machine and `SittingReminderTests` covering default-off behavior, countdown, single fire on large elapsed deltas, interval presets/clamping, snooze, reset, disabled/non-positive advances, plus `WindowPrefs` persistence tests
 
 ## [0.2.0] - 2026-12-21
 
