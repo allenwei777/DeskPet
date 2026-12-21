@@ -14,7 +14,9 @@ All notable changes to this project are documented in this file. The format foll
 - GitHub Actions release workflow: pushing a `v*` tag packages `DeskPet.zip` and `DeskPet.dmg` and creates a GitHub Release with generated notes
 - Opt-in **screen-edge resting**: right-click menu toggle `贴靠屏幕边缘（上 / 下 / 左 / 右）`, snap on release within 36 pt of any of the four visible edges (top / bottom / left / right); one seated pose rotated by edge (bottom 0°, top 180°, left/right ±90°), drag-away release, edge anchoring on resize, persisted edge preference, multi-display visible-frame handling, upright speech bubbles
 - `docs/assets/edge-sit.png` showing all four edge poses
-- XCTest target `DeskPetTests` covering mood thresholds, weekly schedule, edge-snap geometry, and `WindowPrefs` persistence; Build workflow now runs `xcodebuild test`
+- Opt-in **screen-edge crawling (climbing)**: right-click menu toggle `沿屏幕边缘蠕动`, inchworm-style stretch/contract animation along any of the four visible edges, slow pulsed movement with automatic reversal at the ends, drag cancels immediately, click reactions preserved, multi-display visible-frame handling, persisted `deskpet.window.edgeClimbing` preference
+- `docs/assets/edge-crawl.gif` showing bottom-edge and left-edge crawling
+- XCTest target `DeskPetTests` covering mood thresholds, weekly schedule, edge-snap geometry, crawl advance/reversal/clamping, and `WindowPrefs` persistence; Build workflow now runs `xcodebuild test`
 
 ### Fixed
 
@@ -23,7 +25,7 @@ All notable changes to this project are documented in this file. The format foll
 ### Changed
 
 - PR template translated to English
-- `README.md`, `README.zh-CN.md`, `ROADMAP.md`, and `CONTRIBUTING.md` updated for screen-edge sitting and the new test suite
+- `README.md`, `README.zh-CN.md`, `ROADMAP.md`, and `CONTRIBUTING.md` updated for screen-edge sitting, edge crawling, and the new test suite
 
 ## [0.1.0] - 2026-12-18
 
