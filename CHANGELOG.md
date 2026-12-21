@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format foll
 ### Fixed
 
 - Manual mood decay now restarts its 2-minute window on click / pet, matching the documented "decays by 1 every 2 minutes without interaction" behavior; setting a mood from the menu and switching from auto mode back to manual also restart the decay clock instead of deducting earlier time
+- Right-clicking the cat while it is crawling now pauses the crawl while the context menu is open (position, crawl phase, and corner-turn progress stay frozen) and resumes the original crawl from the same spot and phase after the menu closes; the `沿屏幕边缘蠕动` preference is unchanged, and turning it off or resetting the position from the menu still stops crawling as expected
 
 ### Changed
 

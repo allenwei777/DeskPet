@@ -71,6 +71,8 @@ final class PetView: NSView {
     private var dragStartOrigin = NSPoint.zero
     private var dragging = false
     private var mouseIsDown = false
+    /// 右键菜单展开期间临时暂停蠕动，菜单关闭后恢复原来的蠕动状态
+    private var contextMenuOpen = false
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -127,7 +129,7 @@ final class PetView: NSView {
                 celebrationMood = nil
             }
         }
-        if crawling && !mouseIsDown {
+        if crawling && !mouseIsDown && !contextMenuOpen {
             if crawlTurnProgress < 1 {
                 // 到达角落后原地停顿转向：顺时针再转 90°
                 crawlTurnProgress = min(1, crawlTurnProgress + dt / crawlTurnDuration)
@@ -350,7 +352,20 @@ final class PetView: NSView {
     }
 
     override func rightMouseDown(with event: NSEvent) {
+        // 右键菜单期间暂停蠕动，菜单关闭后自动恢复原来的蠕动状态（不改开关偏好）
+        pauseCrawlingForContextMenu()
+        defer { resumeCrawlingAfterContextMenu() }
         NSMenu.popUpContextMenu(makeContextMenu(), with: event, for: self)
+    }
+
+    /// 进入右键菜单暂停状态：冻结蠕动相位、位置与转向进度
+    func pauseCrawlingForContextMenu() {
+        contextMenuOpen = true
+    }
+
+    /// 退出右键菜单暂停状态：若蠕动仍开启且未被菜单操作停止，则从原位置/相位继续蠕动
+    func resumeCrawlingAfterContextMenu() {
+        contextMenuOpen = false
     }
 
     /// 构建右键菜单（独立出来便于测试与检查菜单状态）
