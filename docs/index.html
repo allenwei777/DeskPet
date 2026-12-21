@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DeskPet · 住在 Mac 桌面上的小猫</title>
-<meta name="description" content="DeskPet 是一只住在 macOS 桌面上的小猫：透明置顶、随便拖到任何角落、五档大小、五档情绪，还会跟着星期自动换心情。纯原生 Swift 手绘，不联网、不读文件、不要权限。开源免费下载。">
+<meta name="description" content="DeskPet 是一只住在 macOS 桌面上的小猫：透明置顶、随便拖到任何角落、五档大小、五档情绪，支持中英双语和五套毛色，还会跟着星期自动换心情。纯原生 Swift 手绘，不联网、不读文件、不要权限。开源免费下载。">
 <meta property="og:title" content="DeskPet · 住在 Mac 桌面上的小猫">
-<meta property="og:description" content="透明置顶、随便拖、五档情绪、每日自动心情。纯原生 Swift 手绘，开源免费。">
+<meta property="og:description" content="透明置顶、随便拖、五档情绪、中英双语、五套毛色、每日自动心情。纯原生 Swift 手绘，开源免费。">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M20 42 L28 12 L44 32 Z' fill='%23FFF7ED' stroke='%234A3333' stroke-width='4'/%3E%3Cpath d='M80 42 L72 12 L56 32 Z' fill='%23FFF7ED' stroke='%234A3333' stroke-width='4'/%3E%3Cellipse cx='50' cy='58' rx='34' ry='30' fill='%23FFF7ED' stroke='%234A3333' stroke-width='4'/%3E%3Ccircle cx='38' cy='55' r='3.5' fill='%232A211F'/%3E%3Ccircle cx='62' cy='55' r='3.5' fill='%232A211F'/%3E%3Cpath d='M44 66 Q50 72 56 66' fill='none' stroke='%234A3333' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
@@ -109,6 +109,12 @@ a:hover{text-decoration:underline}
 .feature h3{margin:12px 0 4px;font-size:16.5px;font-weight:700}
 .feature p{margin:0;color:var(--muted);font-size:14px;line-height:1.65}
 
+/* ===== 双语与毛色 ===== */
+.showcase{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.showcase-item{margin:0;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;overflow:hidden}
+.showcase-item img{width:100%;height:auto;display:block;border-radius:12px}
+.showcase-item figcaption{margin-top:10px;font-size:13.5px;color:var(--muted);line-height:1.6}
+
 /* ===== 情绪卡 ===== */
 .moods{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:14px}
 .mood-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 12px 18px;text-align:center;transition:transform .15s ease,box-shadow .15s ease}
@@ -164,6 +170,7 @@ footer .foot-line{margin:4px 0}
   .nav-links a:not(.nav-cta){display:none}
   .week{grid-template-columns:repeat(4,1fr)}
   .install{grid-template-columns:1fr}
+  .showcase{grid-template-columns:1fr}
 }
 @media (max-width:480px){
   .week{grid-template-columns:repeat(2,1fr)}
@@ -196,13 +203,15 @@ footer .foot-line{margin:4px 0}
     <div>
       <div class="eyebrow">🐱 macOS 桌面宠物 · 开源免费</div>
       <h1>一只住在你桌面上、<br><em>随你摆布</em>的小猫</h1>
-      <p class="hero-sub">透明置顶、不抢焦点，想拖到哪就放到哪。五档大小、五档情绪，还会跟着今天是周几自动换心情。</p>
+      <p class="hero-sub">透明置顶、不抢焦点，想拖到哪就放到哪。五档大小、五档情绪，支持中英双语和五套毛色，还会跟着今天是周几自动换心情。</p>
       <div class="tags">
         <span class="tag">🔒 不联网</span>
         <span class="tag">📁 不读文件</span>
         <span class="tag">🛡 不要权限</span>
         <span class="tag">📦 不到 200 KB</span>
         <span class="tag">🧩 无第三方依赖</span>
+        <span class="tag">🌐 中英双语</span>
+        <span class="tag">🎨 五套毛色</span>
       </div>
       <div class="hero-actions">
         <a class="btn btn-primary" href="https://github.com/allenwei777/DeskPet/releases/latest" target="_blank" rel="noopener">⬇ 下载 macOS 版</a>
@@ -241,6 +250,16 @@ footer .foot-line{margin:4px 0}
         <p>右键可选「贴靠屏幕边缘」，上、下、左、右都能坐；再开「沿屏幕边缘蠕动」，小猫会一伸一缩地沿屏幕四边顺时针转圈爬行，在角落平滑转向，速度还分四档可调。</p>
       </div>
       <div class="feature">
+        <div class="feature-icon">🌐</div>
+        <h3>中英双语界面</h3>
+        <p>默认跟随系统语言，右键「Language / 语言」一键切换简体中文或 English；菜单、气泡、倒计时标题即时生效并记住选择。</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🎨</div>
+        <h3>五套毛色主题</h3>
+        <p>右键「外观 → 毛色」可选奶油、橘猫、奶牛猫、黑猫、白猫五套纯矢量配色，只换颜色，情绪和动作完全不变。</p>
+      </div>
+      <div class="feature">
         <div class="feature-icon">🍅</div>
         <h3>番茄钟，陪你专注</h3>
         <p>右键开始 25 分钟专注，菜单直接显示剩余时间；专注后自动进入 5 分钟休息，结束时冒气泡、蹦一下，不打扰也不改情绪。</p>
@@ -275,6 +294,27 @@ footer .foot-line{margin:4px 0}
         <h3>轻巧又不打扰</h3>
         <p>不占 Dock 图标、不抢焦点、置顶飘在桌面最上层；右键菜单里点「退出」才退出。</p>
       </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 双语与毛色 ===== -->
+<section class="section" id="themes">
+  <div class="container">
+    <div class="section-head">
+      <div class="kicker">Language &amp; coats</div>
+      <h2>中英双语，五种毛色</h2>
+      <p>界面语言和毛色都能在右键菜单里即时切换，并保存在本机偏好中；不增加任何权限、网络请求或第三方依赖。</p>
+    </div>
+    <div class="showcase">
+      <figure class="showcase-item">
+        <img src="assets/i18n.png" alt="简体中文与 English 气泡界面对比" loading="lazy">
+        <figcaption>中英双语界面：右键菜单、气泡和倒计时标题同步切换，英文气泡自动缩短并缩放字号。</figcaption>
+      </figure>
+      <figure class="showcase-item">
+        <img src="assets/coats.png" alt="奶油、橘猫、奶牛猫、黑猫、白猫五套毛色主题" loading="lazy">
+        <figcaption>五套毛色主题：奶油（默认）、橘猫、奶牛猫、黑猫、白猫，只换纯矢量调色板。</figcaption>
+      </figure>
     </div>
   </div>
 </section>
@@ -381,7 +421,7 @@ footer .foot-line{margin:4px 0}
           <li>小猫会直接出现在桌面右下角，Dock 里没有图标</li>
           <li>按住左键拖动，放到哪就停在哪</li>
           <li>左键点一下是摸摸头；<b>右键</b>打开菜单</li>
-          <li>右键菜单里可以改大小、切情绪、重置位置、退出</li>
+          <li>右键菜单里可以切换语言、毛色、大小、情绪、重置位置、退出</li>
           <li>想卸载：把「应用程序」里的 DeskPet 拖进废纸篓即可</li>
         </ul>
         <div class="aside-cta">

@@ -4,6 +4,12 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 
 ## Released
 
+### v0.5.0 — Bilingual UI and coat themes (2026-12-21)
+
+- **Bilingual interface**: follows the system language by default (Simplified Chinese or English) and adds a `Language / 语言` right-click submenu with Follow System / 简体中文 / English; menus, speech bubbles, and status titles switch immediately and persist in `deskpet.ui.language`; long bubbles auto-shrink so English copy fits
+- **Five coat themes**: `Appearance → Coat` submenu with Cream (default), Orange, Tuxedo, Black, and White vector palettes, persisted in `deskpet.appearance.coat`; moods, motion, and behavior are unchanged
+- **Tests and assets**: `LocalizationTests` (7) and `CoatThemeTests` (5) bring the suite to 60 tests; new `docs/assets/i18n.png` and `docs/assets/coats.png` previews, bilingual READMEs, CHANGELOG, and landing page updates
+
 ### v0.4.0 — Quality and tests (2026-12-21)
 
 - **Testable mood state**: `MoodStore` now accepts an injected clock and `UserDefaults` (`MoodStore(defaults:now:)`), keeping the `+6` interaction boost, `0.35s` cooldown, 100 cap, and auto-mode behavior in one tested place
@@ -37,6 +43,18 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 - GitHub Pages landing page
 
 ## Planned
+
+### v0.6.0 — Companionship and interaction (planned)
+
+- **Nap / sleep mode**: after a period of inactivity the cat curls up or dozes off, then wakes on click, drag, or a timer
+- **Drag release bounce**: a small settle bounce when the cat is dropped, without changing saved position
+- **Idle power savings**: reduce animation tick rate when the cat has been idle for a while
+
+### v0.7.0 — Compatibility and accessibility (planned)
+
+- **Multi-display, notch, and full-screen edge corrections** for edge sitting and crawling
+- **Reduce Motion**: honor the system accessibility setting and tone down hop/breathing animation
+- **VoiceOver**: accessibility labels for the pet and key menu actions
 
 ### Ongoing
 
