@@ -1175,16 +1175,19 @@ final class SettleBounceTests: XCTestCase {
         XCTAssertEqual(SettleBounce.scales(progress: 2).y, 1, accuracy: 0.0001)
     }
 
-    func testStartsWithSquashAndRestoresInMiddle() {
+    func testStartsWithSquashThenReboundsAndSettles() {
         let start = SettleBounce.scales(progress: 0)
         XCTAssertGreaterThan(start.x, 1)
         XCTAssertLessThan(start.y, 1)
         XCTAssertEqual(start.x, 1 + SettleBounce.squashX, accuracy: 0.0001)
         XCTAssertEqual(start.y, 1 - SettleBounce.squashY, accuracy: 0.0001)
 
+        // 阻尼余弦在半程跨过零位，产生一次很小的反向回弹，而不是停在 1
         let middle = SettleBounce.scales(progress: 0.5)
-        XCTAssertEqual(middle.x, 1, accuracy: 0.001)
-        XCTAssertEqual(middle.y, 1, accuracy: 0.001)
+        XCTAssertLessThan(middle.x, 1)
+        XCTAssertGreaterThan(middle.y, 1)
+        XCTAssertEqual(middle.x, 1, accuracy: 0.01)
+        XCTAssertEqual(middle.y, 1, accuracy: 0.01)
 
         // 采样过程中缩放始终为正且有界，不会突然放大/缩小到极端值
         for i in 0...20 {
