@@ -4,7 +4,14 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 
 ## Released
 
-### v0.1.0 — A cat on your desktop
+### v0.2.0 — More alive on the desktop (2026-12-21)
+
+- **Screen-edge sitting**: opt-in snap within 36 pt of any of the four visible edges, one seated pose rotated to face inward, drag-away release, multi-display visible frames, preference persistence
+- **Edge crawling (climbing)**: opt-in inchworm-style crawl clockwise around all four screen edges (bottom → right → top → left → loop), smooth 90° pause-and-turn at each corner, slow pulsed movement with adjustable speed presets (慢 0.6× / 标准 1× / 快 1.5× / 飞快 2×), enabling from off-edge snaps to the nearest visible edge with a speech bubble, drag cancels immediately, separate persisted preferences
+- **Opt-in only**: disabled by default; enable from the right-click menu
+- **Known limitation**: multi-display setups, the notch, and full-screen apps rely on visible-frame clamping; notch and full-screen edge cases remain open to feedback
+
+### v0.1.0 — A cat on your desktop (2026-12-18)
 
 - Transparent, always-on-top window across all desktop spaces, no Dock icon
 - Drag anywhere with position remembered; reset position from the menu
@@ -15,13 +22,6 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 - GitHub Pages landing page
 
 ## Planned
-
-### v0.2.0 — More alive on the desktop (in progress, unreleased)
-
-- **Screen-edge sitting** — implemented and awaiting release: opt-in snap within 36 pt of any of the four visible edges, one seated pose rotated to face inward, drag-away release, multi-display visible frames, preference persistence
-- **Edge crawling (climbing)** — implemented in inchworm style: opt-in menu toggle, stretch-and-contract crawl clockwise around all four screen edges (bottom → right → top → left → loop), smooth 90° pause-and-turn at each corner, slow pulsed movement with adjustable speed presets (慢 0.6× / 标准 1× / 快 1.5× / 飞快 2×), enabling from off-edge snaps to the nearest visible edge with a speech bubble, drag cancels immediately, separate persisted preferences
-- **Opt-in only**: disabled by default; enable from the right-click menu
-- Mind multi-display setups, the notch, and full-screen apps (visible-frame clamping is in place; notch/full-screen edge cases are still open for feedback)
 
 ### v0.3.0 — Small productivity helpers
 
