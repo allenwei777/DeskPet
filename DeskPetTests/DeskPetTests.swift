@@ -262,6 +262,8 @@ final class WindowPrefsPersistenceTests: XCTestCase {
         "deskpet.window.edgeClimbing",
         "deskpet.window.seatEdge",
         "deskpet.window.crawlSpeedMultiplier",
+        "deskpet.reminder.enabled",
+        "deskpet.reminder.interval",
     ]
 
     private func snapshotDefaults() -> [String: Any?] {
@@ -354,6 +356,36 @@ final class WindowPrefsPersistenceTests: XCTestCase {
                        accuracy: 0.0001)
 
         XCTAssertEqual(WindowPrefs.crawlSpeedPresets.map(\.multiplier), [0.6, 1.0, 1.5, 2.0])
+    }
+
+    func testSittingReminderPreferencesDefaultOffAndClamping() {
+        let snap = snapshotDefaults()
+        defer { restoreDefaults(snap) }
+        UserDefaults.standard.removeObject(forKey: "deskpet.reminder.enabled")
+        UserDefaults.standard.removeObject(forKey: "deskpet.reminder.interval")
+        XCTAssertFalse(WindowPrefs.loadSittingReminderEnabled(), "sitting reminder must be opt-in and off by default")
+        XCTAssertEqual(WindowPrefs.loadSittingReminderInterval(), SittingReminderState.defaultInterval,
+                       accuracy: 0.0001)
+
+        WindowPrefs.saveSittingReminderEnabled(true)
+        XCTAssertTrue(WindowPrefs.loadSittingReminderEnabled())
+        WindowPrefs.saveSittingReminderEnabled(false)
+        XCTAssertFalse(WindowPrefs.loadSittingReminderEnabled())
+
+        WindowPrefs.saveSittingReminderInterval(45 * 60)
+        XCTAssertEqual(WindowPrefs.loadSittingReminderInterval(), 45 * 60, accuracy: 0.0001)
+
+        WindowPrefs.saveSittingReminderInterval(1)
+        XCTAssertEqual(WindowPrefs.loadSittingReminderInterval(), SittingReminderState.minInterval,
+                       accuracy: 0.0001)
+        WindowPrefs.saveSittingReminderInterval(99_999)
+        XCTAssertEqual(WindowPrefs.loadSittingReminderInterval(), SittingReminderState.maxInterval,
+                       accuracy: 0.0001)
+
+        // Out-of-range values written externally fall back to the safe default on load.
+        UserDefaults.standard.set(0.0, forKey: "deskpet.reminder.interval")
+        XCTAssertEqual(WindowPrefs.loadSittingReminderInterval(), SittingReminderState.defaultInterval,
+                       accuracy: 0.0001)
     }
 }
 
@@ -477,5 +509,100 @@ final class PomodoroTests: XCTestCase {
         XCTAssertEqual(PomodoroState.format(0.1), "00:01")
         XCTAssertEqual(PomodoroState.format(0), "00:00")
         XCTAssertEqual(PomodoroState.format(-10), "00:00")
+    }
+}
+
+
+final class SittingReminderTests: XCTestCase {
+    func testDefaultStateIsOffAndDoesNotAdvance() {
+        var state = SittingReminderState()
+        XCTAssertFalse(state.isEnabled)
+        XCTAssertEqual(state.interval, 60 * 60)
+        XCTAssertEqual(state.remaining, 60 * 60)
+        XCTAssertFalse(state.advance(by: 5000))
+        XCTAssertEqual(state.remaining, 60 * 60)
+        XCTAssertEqual(state.formattedRemaining, "60:00")
+        XCTAssertEqual(SittingReminderState.intervalPresets, [30 * 60, 45 * 60, 60 * 60, 90 * 60])
+    }
+
+    func testEnableAdvanceAndFireOncePerInterval() {
+        var state = SittingReminderState()
+        state.setEnabled(true)
+        XCTAssertTrue(state.isEnabled)
+        XCTAssertEqual(state.remaining, 60 * 60)
+
+        XCTAssertFalse(state.advance(by: 60))
+        XCTAssertEqual(state.remaining, 59 * 60)
+
+        XCTAssertTrue(state.advance(by: 59 * 60))
+        XCTAssertEqual(state.remaining, 60 * 60, "firing should restart a full interval")
+
+        // A huge elapsed delta fires only once and does not leave a negative countdown.
+        XCTAssertTrue(state.advance(by: 10 * 60 * 60))
+        XCTAssertEqual(state.remaining, 60 * 60)
+        XCTAssertTrue(state.advance(by: 60 * 60))
+
+        state.setEnabled(false)
+        XCTAssertFalse(state.advance(by: 5000))
+        XCTAssertEqual(state.remaining, 60 * 60)
+    }
+
+    func testIntervalPresetsAndClamping() {
+        var state = SittingReminderState()
+        state.setEnabled(true)
+        state.advance(by: 300)
+        state.setInterval(45 * 60)
+        XCTAssertEqual(state.interval, 45 * 60)
+        XCTAssertEqual(state.remaining, 45 * 60, "changing interval resets the countdown")
+
+        state.setInterval(1)
+        XCTAssertEqual(state.interval, SittingReminderState.minInterval)
+        XCTAssertEqual(state.remaining, SittingReminderState.minInterval)
+
+        state.setInterval(99_999)
+        XCTAssertEqual(state.interval, SittingReminderState.maxInterval)
+        XCTAssertEqual(state.remaining, SittingReminderState.maxInterval)
+
+        let clamped = SittingReminderState(isEnabled: true, interval: 10)
+        XCTAssertEqual(clamped.interval, SittingReminderState.minInterval)
+        XCTAssertEqual(clamped.remaining, SittingReminderState.minInterval)
+    }
+
+    func testSnoozeResetsToTenMinutesAndThenFires() {
+        var state = SittingReminderState()
+        state.setEnabled(true)
+        state.advance(by: 20 * 60)
+        state.snooze()
+        XCTAssertEqual(state.remaining, SittingReminderState.snoozeDuration)
+        XCTAssertEqual(state.formattedRemaining, "10:00")
+        XCTAssertFalse(state.advance(by: 9 * 60))
+        XCTAssertTrue(state.advance(by: 60))
+        XCTAssertEqual(state.remaining, 60 * 60)
+
+        state.snooze(900)
+        XCTAssertEqual(state.remaining, 900)
+        state.snooze(99_999)
+        XCTAssertEqual(state.remaining, state.interval, "snooze cannot exceed the current interval")
+
+        var shortState = SittingReminderState(isEnabled: true, interval: 5 * 60)
+        shortState.snooze()
+        XCTAssertEqual(shortState.remaining, 5 * 60)
+    }
+
+    func testResetRestartsFullInterval() {
+        var state = SittingReminderState()
+        state.setEnabled(true)
+        state.advance(by: 1234)
+        state.reset()
+        XCTAssertEqual(state.remaining, 60 * 60)
+    }
+
+    func testDisabledOrNonPositiveAdvanceIsIgnored() {
+        var state = SittingReminderState()
+        state.setEnabled(true)
+        state.advance(by: 30)
+        XCTAssertFalse(state.advance(by: 0))
+        XCTAssertFalse(state.advance(by: -20))
+        XCTAssertEqual(state.remaining, 60 * 60 - 30)
     }
 }
