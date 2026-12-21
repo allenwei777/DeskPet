@@ -8,27 +8,6 @@ enum Mood: Int, CaseIterable {
     case happy = 3        // 60 ~ 79
     case superHappy = 4   // 80 ~ 100
 
-    var title: String {
-        switch self {
-        case .verySad: return "非常悲伤"
-        case .sad: return "悲伤"
-        case .calm: return "平和"
-        case .happy: return "快乐"
-        case .superHappy: return "超级快乐"
-        }
-    }
-
-    /// 该档位下点击/互动时的气泡文案
-    var bubbles: [String] {
-        switch self {
-        case .verySad: return ["呜呜…", "好难过…", "别丢下我…", "喵……"]
-        case .sad: return ["有点难过…", "喵…", "摸摸我嘛", "陪陪我"]
-        case .calm: return ["喵~", "摸摸头", "呼噜呼噜", "嗯~"]
-        case .happy: return ["喵~", "摸摸", "开心", "喵呜"]
-        case .superHappy: return ["好开心！", "最喜欢你啦", "嘿嘿嘿", "太棒啦"]
-        }
-    }
-
     static func from(value: Double) -> Mood {
         if value >= 80 { return .superHappy }
         if value >= 60 { return .happy }

@@ -4,6 +4,23 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
+### Added
+
+- **Bilingual UI (Simplified Chinese / English)**: the app now follows the system language by default (a `zh*` system language shows Simplified Chinese, anything else falls back to English) and right-click → `Language / 语言` offers `Follow System / 跟随系统`, `简体中文`, and `English`; the context menu, speech bubbles, and status titles (mood, crawl speed, pomodoro, sitting reminder) switch immediately with a confirmation bubble and persist in `deskpet.ui.language` (`system` / `zh-Hans` / `en`, default `system`; invalid values fall back to `system`)
+- **Five coat themes**: right-click → `Appearance → Coat` (中文 `外观 → 毛色`) offers Cream (default), Orange, Tuxedo, Black, and White; only the vector palette changes, moods and behavior stay identical, and the choice persists in `deskpet.appearance.coat` (invalid values fall back to `cream`)
+- `DeskPet/Sources/Localization.swift`: `AppLanguage`, `ResolvedLanguage`, `LanguageStore` (injectable defaults and preferred languages), and centralized `Strings` for every menu/bubble/status string; no `.lproj` resource bundles are required, so the single-binary build stays unchanged
+- `DeskPet/Sources/CoatTheme.swift`: `CatPalette` and `CoatTheme` palette definitions plus `AppearancePrefs` load/save helpers
+- Speech bubbles now auto-shrink long text (15 pt semibold base, capped to the 170 pt max text width, never below 8 pt) so English strings fit inside the 200×200 design canvas
+- `LocalizationTests` (7 tests) and `CoatThemeTests` (5 tests) covering system language resolution, explicit override persistence, invalid-value fallback, Chinese/English string coverage, English menu strings avoiding Chinese characters, five coats with Cream default, palette completeness, tuxedo-only patches, and localized coat names; test suite is now 60 tests
+- Preview assets `docs/assets/i18n.png` (Chinese/English bubble comparison) and `docs/assets/coats.png` (five coat themes) plus bilingual README sections and updated landing page
+
+### Changed
+
+- Removed `Mood.title` / `Mood.bubbles`, `PomodoroPhase.title`, and `CrawlSpeedPreset.title`; those user-facing strings now come from `Strings` and `CrawlSpeedPreset` only carries its numeric `multiplier`
+- Project version bumped to `0.5.0` (build `5`) in `project.yml` and regenerated `DeskPet/Info.plist` / `DeskPet.xcodeproj`
+
 ## [0.4.0] - 2026-12-21
 
 ### Fixed
@@ -70,7 +87,8 @@ Initial public release.
 - Privacy-first: no network, no file access, no permissions, no dependencies, no tracking
 - Project landing page published on GitHub Pages: https://allenwei777.github.io/DeskPet/
 
-[Unreleased]: https://github.com/allenwei777/DeskPet/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/allenwei777/DeskPet/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/allenwei777/DeskPet/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/allenwei777/DeskPet/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/allenwei777/DeskPet/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/allenwei777/DeskPet/compare/v0.1.0...v0.2.0

@@ -17,6 +17,9 @@ final class PetView: NSView {
     // MARK: - 情绪
     private let moodStore = MoodStore.shared
 
+    /// 当前界面语言对应的全部文案
+    private var text: Strings { Strings.current }
+
     // MARK: - 番茄钟
     private var pomodoro = PomodoroState()
     private var lastPomodoroDate = Date()
@@ -38,6 +41,11 @@ final class PetView: NSView {
     // MARK: - 大小（1.0 = 标准 200×200 设计尺寸）
     var scale: CGFloat = 1.0
 
+    // MARK: - 毛色主题（默认奶油；右键「外观 → 毛色」切换）
+    var coatTheme: CoatTheme = AppearancePrefs.loadCoat() {
+        didSet { needsDisplay = true }
+    }
+
     /// 当前停靠的屏幕边缘；nil 表示自由悬浮
     var seatEdge: SeatEdge? {
         didSet { needsDisplay = true }
@@ -58,13 +66,7 @@ final class PetView: NSView {
     /// 蠕动速度倍率（默认 1×），可在右键「蠕动速度」子菜单调整
     private var crawlSpeedMultiplier: CGFloat = WindowPrefs.loadCrawlSpeedMultiplier()
 
-    private let scalePresets: [(title: String, scale: CGFloat)] = [
-        ("超小 50%", 0.5),
-        ("小 70%", 0.7),
-        ("标准 100%", 1.0),
-        ("大 140%", 1.4),
-        ("超大 180%", 1.8),
-    ]
+    private let scalePresets: [CGFloat] = [0.5, 0.7, 1.0, 1.4, 1.8]
 
     // MARK: - 拖拽状态
     private var dragStartMouse = NSPoint.zero
@@ -77,7 +79,9 @@ final class PetView: NSView {
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         moodStore.onMoodChange = { [weak self] _, newMood in
-            self?.showBubble(newMood.bubbles.randomElement() ?? newMood.title)
+            guard let self else { return }
+            let strings = Strings.current
+            self.showBubble(strings.moodBubbles(newMood).randomElement() ?? strings.meow)
         }
         startAnimation()
         scheduleBlink()
@@ -371,40 +375,43 @@ final class PetView: NSView {
     /// 构建右键菜单（独立出来便于测试与检查菜单状态）
     func makeContextMenu() -> NSMenu {
         let menu = NSMenu()
+        let t = text
 
         // 当前情绪展示（不可点击）
-        let autoTag = moodStore.weeklyScheduleEnabled ? "（每日自动）" : ""
-        let moodItem = NSMenuItem(title: "心情：\(moodStore.mood.title) · \(Int(moodStore.value.rounded()))/100\(autoTag)",
+        let moodItem = NSMenuItem(title: t.moodMenuTitle(mood: moodStore.mood,
+                                                         value: Int(moodStore.value.rounded()),
+                                                         auto: moodStore.weeklyScheduleEnabled),
                                   action: nil, keyEquivalent: "")
         moodItem.isEnabled = false
         menu.addItem(moodItem)
 
         // 每日自动情绪开关：按星期决定当天档位
-        let weeklyItem = NSMenuItem(title: "每日自动情绪（按星期）",
+        let weeklyItem = NSMenuItem(title: t.weeklySchedule,
                                     action: #selector(toggleWeeklySchedule(_:)), keyEquivalent: "")
         weeklyItem.target = self
         weeklyItem.state = moodStore.weeklyScheduleEnabled ? .on : .off
         menu.addItem(weeklyItem)
 
         // 贴靠屏幕边缘：默认关闭，主动开启后松手靠近屏幕上/下/左/右边缘才会吸附
-        let edgeItem = NSMenuItem(title: "贴靠屏幕边缘（上 / 下 / 左 / 右）",
+        let edgeItem = NSMenuItem(title: t.edgeSitting,
                                   action: #selector(toggleEdgeSitting(_:)), keyEquivalent: "")
         edgeItem.target = self
         edgeItem.state = WindowPrefs.loadEdgeSitting() ? .on : .off
         menu.addItem(edgeItem)
 
         // 沿屏幕边缘蠕动（边缘攀爬）：默认关闭，开启后靠近边缘松手会沿边缘蠕动前进
-        let climbItem = NSMenuItem(title: "沿屏幕边缘蠕动",
+        let climbItem = NSMenuItem(title: t.edgeClimbing,
                                    action: #selector(toggleEdgeClimbing(_:)), keyEquivalent: "")
         climbItem.target = self
         climbItem.state = WindowPrefs.loadEdgeClimbing() ? .on : .off
         menu.addItem(climbItem)
 
         // 蠕动速度子菜单：慢 / 标准 / 快 / 飞快，选中后立即生效并记住
-        let speedItem = NSMenuItem(title: "蠕动速度", action: nil, keyEquivalent: "")
+        let speedItem = NSMenuItem(title: t.crawlSpeed, action: nil, keyEquivalent: "")
         let speedMenu = NSMenu()
         for preset in WindowPrefs.crawlSpeedPresets {
-            let item = NSMenuItem(title: preset.title, action: #selector(changeCrawlSpeed(_:)), keyEquivalent: "")
+            let item = NSMenuItem(title: t.crawlSpeedPresetTitle(preset.multiplier),
+                                  action: #selector(changeCrawlSpeed(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = Double(preset.multiplier)
             item.state = abs(preset.multiplier - crawlSpeedMultiplier) < 0.001 ? .on : .off
@@ -418,25 +425,24 @@ final class PetView: NSView {
         let pomodoroMenu = NSMenu()
         let focusMinutes = Int(PomodoroState.focusDuration / 60)
         if pomodoro.isActive {
-            let toggleTitle = pomodoro.isPaused
-                ? "继续（剩余 \(pomodoro.formattedRemaining)）"
-                : "暂停（剩余 \(pomodoro.formattedRemaining)）"
+            let toggleTitle = t.pomodoroToggleTitle(isPaused: pomodoro.isPaused,
+                                                    remaining: pomodoro.formattedRemaining)
             let pauseItem = NSMenuItem(title: toggleTitle, action: #selector(togglePomodoroPause(_:)), keyEquivalent: "")
             pauseItem.target = self
             pomodoroMenu.addItem(pauseItem)
-            let skipTitle = pomodoro.phase == .focus ? "跳过专注（直接休息）" : "跳过休息"
-            let skipItem = NSMenuItem(title: skipTitle, action: #selector(skipPomodoro(_:)), keyEquivalent: "")
+            let skipItem = NSMenuItem(title: t.pomodoroSkipTitle(phase: pomodoro.phase),
+                                      action: #selector(skipPomodoro(_:)), keyEquivalent: "")
             skipItem.target = self
             pomodoroMenu.addItem(skipItem)
-            let restartItem = NSMenuItem(title: "重新开始专注（\(focusMinutes) 分钟）",
+            let restartItem = NSMenuItem(title: t.pomodoroRestartTitle(focusMinutes: focusMinutes),
                                          action: #selector(restartPomodoro(_:)), keyEquivalent: "")
             restartItem.target = self
             pomodoroMenu.addItem(restartItem)
-            let stopItem = NSMenuItem(title: "停止番茄钟", action: #selector(stopPomodoro(_:)), keyEquivalent: "")
+            let stopItem = NSMenuItem(title: t.pomodoroStop, action: #selector(stopPomodoro(_:)), keyEquivalent: "")
             stopItem.target = self
             pomodoroMenu.addItem(stopItem)
         } else {
-            let startItem = NSMenuItem(title: "开始专注（\(focusMinutes) 分钟）",
+            let startItem = NSMenuItem(title: t.pomodoroStartTitle(focusMinutes: focusMinutes),
                                        action: #selector(startPomodoro(_:)), keyEquivalent: "")
             startItem.target = self
             pomodoroMenu.addItem(startItem)
@@ -447,18 +453,17 @@ final class PetView: NSView {
         // 久坐提醒子菜单：默认关闭，只有开启后才会按间隔冒气泡 + 跳一下
         let reminderItem = NSMenuItem(title: sittingReminderMenuTitle(), action: nil, keyEquivalent: "")
         let reminderMenu = NSMenu()
-        let reminderToggle = NSMenuItem(title: "开启久坐提醒",
+        let reminderToggle = NSMenuItem(title: t.sittingReminderEnable,
                                         action: #selector(toggleSittingReminder(_:)), keyEquivalent: "")
         reminderToggle.target = self
         reminderToggle.state = sittingReminder.isEnabled ? .on : .off
         reminderMenu.addItem(reminderToggle)
 
-        let intervalItem = NSMenuItem(title: "提醒间隔", action: nil, keyEquivalent: "")
+        let intervalItem = NSMenuItem(title: t.sittingReminderInterval, action: nil, keyEquivalent: "")
         let intervalMenu = NSMenu()
         for preset in SittingReminderState.intervalPresets {
-            let minutes = Int(preset / 60)
-            let suffix = abs(preset - SittingReminderState.defaultInterval) < 0.001 ? "（默认）" : ""
-            let item = NSMenuItem(title: "\(minutes) 分钟\(suffix)",
+            let isDefault = abs(preset - SittingReminderState.defaultInterval) < 0.001
+            let item = NSMenuItem(title: t.sittingReminderPresetTitle(seconds: preset, isDefault: isDefault),
                                   action: #selector(changeSittingReminderInterval(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = Double(preset)
@@ -469,19 +474,20 @@ final class PetView: NSView {
         reminderMenu.addItem(intervalItem)
         reminderMenu.addItem(.separator())
 
-        let snoozeItem = NSMenuItem(title: "暂缓 10 分钟",
+        let snoozeMinutes = Int(SittingReminderState.snoozeDuration / 60)
+        let snoozeItem = NSMenuItem(title: t.sittingReminderSnoozeTitle(minutes: snoozeMinutes),
                                     action: #selector(snoozeSittingReminder(_:)), keyEquivalent: "")
         snoozeItem.target = self
         snoozeItem.isEnabled = sittingReminder.isEnabled
         reminderMenu.addItem(snoozeItem)
 
-        let resetReminderItem = NSMenuItem(title: "重新计时",
+        let resetReminderItem = NSMenuItem(title: t.sittingReminderReset,
                                            action: #selector(resetSittingReminder(_:)), keyEquivalent: "")
         resetReminderItem.target = self
         resetReminderItem.isEnabled = sittingReminder.isEnabled
         reminderMenu.addItem(resetReminderItem)
 
-        let testReminderItem = NSMenuItem(title: "立即提醒一次（测试）",
+        let testReminderItem = NSMenuItem(title: t.sittingReminderTest,
                                           action: #selector(testSittingReminder(_:)), keyEquivalent: "")
         testReminderItem.target = self
         testReminderItem.isEnabled = sittingReminder.isEnabled
@@ -491,15 +497,15 @@ final class PetView: NSView {
         menu.addItem(reminderItem)
         menu.addItem(.separator())
 
-        let petItem = NSMenuItem(title: "摸摸头", action: #selector(react), keyEquivalent: "")
+        let petItem = NSMenuItem(title: t.patHead, action: #selector(react), keyEquivalent: "")
         petItem.target = self
         menu.addItem(petItem)
 
         // 调试：直接切五档，方便验收各档表情
-        let debugItem = NSMenuItem(title: "切换情绪（测试）", action: nil, keyEquivalent: "")
+        let debugItem = NSMenuItem(title: t.setMoodTest, action: nil, keyEquivalent: "")
         let submenu = NSMenu()
         for m in Mood.allCases.reversed() {   // 从超级快乐到非常悲伤
-            let item = NSMenuItem(title: m.title, action: #selector(debugSetMood(_:)), keyEquivalent: "")
+            let item = NSMenuItem(title: t.moodTitle(m), action: #selector(debugSetMood(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = m.rawValue
             item.state = (m == moodStore.mood) ? .on : .off
@@ -508,26 +514,57 @@ final class PetView: NSView {
         debugItem.submenu = submenu
         menu.addItem(debugItem)
 
+        // 外观 → 毛色子菜单：切换整套矢量配色，默认奶油
+        let appearanceItem = NSMenuItem(title: t.appearance, action: nil, keyEquivalent: "")
+        let appearanceMenu = NSMenu()
+        let coatItem = NSMenuItem(title: t.coat, action: nil, keyEquivalent: "")
+        let coatMenu = NSMenu()
+        for coat in CoatTheme.allCases {
+            let item = NSMenuItem(title: t.coatName(coat), action: #selector(changeCoat(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = coat.rawValue
+            item.state = (coat == coatTheme) ? .on : .off
+            coatMenu.addItem(item)
+        }
+        coatItem.submenu = coatMenu
+        appearanceMenu.addItem(coatItem)
+        appearanceItem.submenu = appearanceMenu
+        menu.addItem(appearanceItem)
+
         // 大小子菜单
-        let sizeItem = NSMenuItem(title: "大小", action: nil, keyEquivalent: "")
+        let sizeItem = NSMenuItem(title: t.size, action: nil, keyEquivalent: "")
         let sizeMenu = NSMenu()
         for preset in scalePresets {
-            let item = NSMenuItem(title: preset.title, action: #selector(changeScale(_:)), keyEquivalent: "")
+            let item = NSMenuItem(title: t.scaleTitle(preset), action: #selector(changeScale(_:)), keyEquivalent: "")
             item.target = self
-            item.representedObject = Double(preset.scale)
-            item.state = abs(preset.scale - scale) < 0.001 ? .on : .off
+            item.representedObject = Double(preset)
+            item.state = abs(preset - scale) < 0.001 ? .on : .off
             sizeMenu.addItem(item)
         }
         sizeItem.submenu = sizeMenu
         menu.addItem(sizeItem)
 
-        let resetItem = NSMenuItem(title: "重置位置（右下角）", action: #selector(resetPosition), keyEquivalent: "")
+        // 语言子菜单：跟随系统 / 简体中文 / English，切换后立即生效并记住
+        let languageItem = NSMenuItem(title: t.languageMenuTitle, action: nil, keyEquivalent: "")
+        let languageMenu = NSMenu()
+        for language in AppLanguage.allCases {
+            let item = NSMenuItem(title: t.languageOptionTitle(language),
+                                  action: #selector(changeLanguage(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = language.rawValue
+            item.state = LanguageStore.shared.setting == language ? .on : .off
+            languageMenu.addItem(item)
+        }
+        languageItem.submenu = languageMenu
+        menu.addItem(languageItem)
+
+        let resetItem = NSMenuItem(title: t.resetPosition, action: #selector(resetPosition), keyEquivalent: "")
         resetItem.target = self
         menu.addItem(resetItem)
 
         menu.addItem(.separator())
 
-        let quitItem = NSMenuItem(title: "退出", action: #selector(quit), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: t.quit, action: #selector(quit), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
 
@@ -554,7 +591,7 @@ final class PetView: NSView {
         }
         // 档位刚变化时，onMoodChange 已经冒过气泡，不再覆盖
         if after == before {
-            showBubble(after.bubbles.randomElement() ?? "喵~")
+            showBubble(text.moodBubbles(after).randomElement() ?? text.meow)
         }
     }
 
@@ -595,7 +632,7 @@ final class PetView: NSView {
                 snapToEdgeIfNeeded(forceNearest: true)
             }
             if seatEdge != nil {
-                showBubble("出发～")
+                showBubble(text.readyToGo)
             }
         } else {
             stopCrawling()
@@ -613,13 +650,9 @@ final class PetView: NSView {
     // MARK: - 番茄钟控制
 
     private func pomodoroMenuTitle() -> String {
-        switch pomodoro.phase {
-        case .idle:
-            return "番茄钟"
-        case .focus, .rest:
-            let state = pomodoro.isPaused ? "已暂停" : "\(pomodoro.phase.title)中"
-            return "番茄钟：\(state) \(pomodoro.formattedRemaining)"
-        }
+        text.pomodoroMenuTitle(phase: pomodoro.phase,
+                               isPaused: pomodoro.isPaused,
+                               remaining: pomodoro.formattedRemaining)
     }
 
     private func advancePomodoro() {
@@ -635,9 +668,9 @@ final class PetView: NSView {
     private func handlePomodoroEvent(_ event: PomodoroEvent) {
         switch event {
         case .focusFinished:
-            celebratePomodoro(mood: .superHappy, bubble: "专注完成！休息 5 分钟吧～")
+            celebratePomodoro(mood: .superHappy, bubble: text.focusFinishedBubble)
         case .restFinished:
-            celebratePomodoro(mood: .happy, bubble: "休息结束，准备再次专注吗？")
+            celebratePomodoro(mood: .happy, bubble: text.restFinishedBubble)
         }
     }
 
@@ -658,7 +691,7 @@ final class PetView: NSView {
         celebrationRemaining = 0
         celebrationMood = nil
         let minutes = Int(PomodoroState.focusDuration / 60)
-        showBubble("开始专注，\(minutes) 分钟后见～")
+        showBubble(text.pomodoroStartedBubble(minutes: minutes))
     }
 
     @objc private func togglePomodoroPause(_ sender: NSMenuItem) {
@@ -666,10 +699,10 @@ final class PetView: NSView {
         if pomodoro.isPaused {
             pomodoro.resume()
             lastPomodoroDate = Date()
-            showBubble("继续\(pomodoro.phase.title)")
+            showBubble(text.pomodoroResumedBubble(phase: pomodoro.phase))
         } else {
             pomodoro.pause()
-            showBubble("已暂停，休息一下～")
+            showBubble(text.pomodoroPausedBubble)
         }
     }
 
@@ -685,22 +718,21 @@ final class PetView: NSView {
         celebrationRemaining = 0
         celebrationMood = nil
         let minutes = Int(PomodoroState.focusDuration / 60)
-        showBubble("重新开始专注，\(minutes) 分钟后见～")
+        showBubble(text.pomodoroRestartedBubble(minutes: minutes))
     }
 
     @objc private func stopPomodoro(_ sender: NSMenuItem) {
         pomodoro.stop()
         celebrationRemaining = 0
         celebrationMood = nil
-        showBubble("番茄钟已停止")
+        showBubble(text.pomodoroStoppedBubble)
     }
 
     // MARK: - 久坐提醒控制
 
     private func sittingReminderMenuTitle() -> String {
-        sittingReminder.isEnabled
-            ? "久坐提醒：\(sittingReminder.formattedRemaining)"
-            : "久坐提醒"
+        text.sittingReminderMenuTitle(isEnabled: sittingReminder.isEnabled,
+                                      remaining: sittingReminder.formattedRemaining)
     }
 
     private func advanceSittingReminder() {
@@ -714,7 +746,7 @@ final class PetView: NSView {
     }
 
     private func notifySittingReminder() {
-        showBubble("坐久啦，起来活动一下吧～")
+        showBubble(text.sittingReminderDueBubble)
         if !jumping {
             jumping = true
             jumpVel = 4.6
@@ -735,9 +767,9 @@ final class PetView: NSView {
         lastSittingReminderDate = Date()
         if enabled {
             let minutes = Int(sittingReminder.interval / 60)
-            showBubble("久坐提醒已开启，每 \(minutes) 分钟提醒一次～")
+            showBubble(text.sittingReminderEnabledBubble(minutes: minutes))
         } else {
-            showBubble("久坐提醒已关闭")
+            showBubble(text.sittingReminderDisabledBubble)
         }
     }
 
@@ -747,7 +779,7 @@ final class PetView: NSView {
         WindowPrefs.saveSittingReminderInterval(sittingReminder.interval)
         lastSittingReminderDate = Date()
         let minutes = Int(sittingReminder.interval / 60)
-        showBubble("久坐提醒间隔：\(minutes) 分钟")
+        showBubble(text.sittingReminderIntervalBubble(minutes: minutes))
     }
 
     @objc private func snoozeSittingReminder(_ sender: NSMenuItem) {
@@ -755,7 +787,7 @@ final class PetView: NSView {
         sittingReminder.snooze()
         lastSittingReminderDate = Date()
         let minutes = Int(SittingReminderState.snoozeDuration / 60)
-        showBubble("好，\(minutes) 分钟后再提醒你～")
+        showBubble(text.sittingReminderSnoozeBubble(minutes: minutes))
     }
 
     @objc private func resetSittingReminder(_ sender: NSMenuItem) {
@@ -763,7 +795,7 @@ final class PetView: NSView {
         sittingReminder.reset()
         lastSittingReminderDate = Date()
         let minutes = Int(sittingReminder.interval / 60)
-        showBubble("已重新计时，\(minutes) 分钟后提醒～")
+        showBubble(text.sittingReminderResetBubble(minutes: minutes))
     }
 
     @objc private func testSittingReminder(_ sender: NSMenuItem) {
@@ -777,13 +809,27 @@ final class PetView: NSView {
         guard let raw = sender.representedObject as? Double else { return }
         crawlSpeedMultiplier = CGFloat(raw)
         WindowPrefs.saveCrawlSpeedMultiplier(crawlSpeedMultiplier)
-        let shortTitle = sender.title.components(separatedBy: "（").first ?? sender.title
-        showBubble("速度：\(shortTitle)")
+        showBubble(text.speedBubble(crawlSpeedMultiplier))
     }
 
     @objc private func changeScale(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? Double else { return }
         setScale(CGFloat(raw))
+    }
+
+    @objc private func changeCoat(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let coat = CoatTheme(rawValue: raw) else { return }
+        coatTheme = coat
+        AppearancePrefs.saveCoat(coat)
+        showBubble(text.coatChangedBubble(coat))
+    }
+
+    @objc private func changeLanguage(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let language = AppLanguage(rawValue: raw) else { return }
+        LanguageStore.shared.set(language)
+        showBubble(text.languageChangedBubble(language))
     }
 
     /// 切换大小：保持底部中心不动，整体缩放窗口
@@ -841,6 +887,7 @@ final class PetView: NSView {
         let centerY = WindowPrefs.designSize.height / 2
         let seated = seatEdge != nil
         let baseY: CGFloat = (seated ? 10 : 22) + jumpY
+        let palette = coatTheme.palette
 
         // 情绪影响呼吸节奏：开心时快些，难过时慢些；番茄钟完成时用短暂庆祝表情覆盖显示
         let currentMood = displayedMood
@@ -882,11 +929,11 @@ final class PetView: NSView {
         ctx.cgContext.translateBy(x: cx, y: baseY)
         ctx.cgContext.scaleBy(x: 1, y: breathe)
         ctx.cgContext.translateBy(x: -cx, y: -baseY)
-        drawCat(centerX: cx, baseY: baseY, seated: seated, mood: currentMood)
+        drawCat(centerX: cx, baseY: baseY, seated: seated, mood: currentMood, palette: palette)
         if currentMood == .superHappy {
             // 超级快乐：头两侧飘小爱心（随坐姿一起旋转）
-            drawHeart(at: NSPoint(x: cx - 86, y: baseY + 112 + sin(time * 3) * 5), size: 14)
-            drawHeart(at: NSPoint(x: cx + 80, y: baseY + 98 + cos(time * 2.6) * 5), size: 11)
+            drawHeart(at: NSPoint(x: cx - 86, y: baseY + 112 + sin(time * 3) * 5), size: 14, color: palette.heart)
+            drawHeart(at: NSPoint(x: cx + 80, y: baseY + 98 + cos(time * 2.6) * 5), size: 11, color: palette.heart)
         }
         ctx.restoreGraphicsState()
 
@@ -903,15 +950,15 @@ final class PetView: NSView {
         }
     }
 
-    private func drawHeart(at point: NSPoint, size: CGFloat) {
+    private func drawHeart(at point: NSPoint, size: CGFloat, color: NSColor) {
         let attrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: size),
-            .foregroundColor: NSColor(calibratedRed: 1.0, green: 0.45, blue: 0.55, alpha: 0.9)
+            .foregroundColor: color
         ]
         NSAttributedString(string: "♥", attributes: attrs).draw(at: point)
     }
 
-    private func drawTear(center: NSPoint, size: CGFloat) {
+    private func drawTear(center: NSPoint, size: CGFloat, color: NSColor) {
         let r = size
         let p = NSBezierPath()
         p.move(to: NSPoint(x: center.x, y: center.y + r))
@@ -925,15 +972,16 @@ final class PetView: NSView {
                 controlPoint1: NSPoint(x: center.x + r * 0.62, y: center.y + r * 0.05),
                 controlPoint2: NSPoint(x: center.x + r * 0.35, y: center.y + r * 0.35))
         p.close()
-        NSColor(calibratedRed: 0.45, green: 0.72, blue: 1.0, alpha: 0.92).setFill()
+        color.setFill()
         p.fill()
     }
 
-    private func drawCat(centerX cx: CGFloat, baseY: CGFloat, seated: Bool = false, mood: Mood) {
-        let outline = NSColor(calibratedRed: 0.29, green: 0.22, blue: 0.20, alpha: 1)
-        let fur = NSColor(calibratedRed: 1.0, green: 0.97, blue: 0.93, alpha: 1)
-        let earInner = NSColor(calibratedRed: 1.0, green: 0.78, blue: 0.82, alpha: 1)
-        let ink = NSColor(calibratedRed: 0.16, green: 0.13, blue: 0.12, alpha: 1)
+    private func drawCat(centerX cx: CGFloat, baseY: CGFloat, seated: Bool = false,
+                         mood: Mood, palette: CatPalette) {
+        let outline = palette.outline
+        let fur = palette.fur
+        let earInner = palette.earInner
+        let ink = palette.ink
 
         // 尾巴（先画，压在身体后面）；坐姿时收拢在身体右下角
         let tail = NSBezierPath()
@@ -952,7 +1000,7 @@ final class PetView: NSView {
         outline.setStroke()
         tail.stroke()
         tail.lineWidth = 12
-        fur.setStroke()
+        palette.tail.setStroke()
         tail.stroke()
 
         // 耳朵（先画，再被身体压住底部）
@@ -967,8 +1015,9 @@ final class PetView: NSView {
         }
         let leftEar = ear(tipX: cx - 44, outerX: cx - 56, innerX: cx - 18)
         let rightEar = ear(tipX: cx + 44, outerX: cx + 56, innerX: cx + 18)
+        let earFill = palette.patch ?? fur
         for e in [leftEar, rightEar] {
-            fur.setFill()
+            earFill.setFill()
             e.fill()
             outline.setStroke()
             e.lineWidth = 3
@@ -997,13 +1046,22 @@ final class PetView: NSView {
         let body = NSBezierPath(ovalIn: bodyRect)
         fur.setFill()
         body.fill()
+        // 可选斑纹（奶牛猫）：在身体轮廓内叠加两块深色斑块
+        if let patch = palette.patch {
+            NSGraphicsContext.saveGraphicsState()
+            body.addClip()
+            patch.setFill()
+            NSBezierPath(ovalIn: NSRect(x: cx - 62, y: baseY + 66, width: 54, height: 52)).fill()
+            NSBezierPath(ovalIn: NSRect(x: cx + 34, y: baseY + 20, width: 34, height: 26)).fill()
+            NSGraphicsContext.restoreGraphicsState()
+        }
         outline.setStroke()
         body.lineWidth = 3
         body.stroke()
 
         // 肚皮浅色块
         let belly = NSBezierPath(ovalIn: NSRect(x: cx - 30, y: baseY + 6, width: 60, height: 46))
-        NSColor(calibratedWhite: 1.0, alpha: 0.75).setFill()
+        palette.belly.setFill()
         belly.fill()
 
         // 坐姿的前爪：两只并拢搭在身体前下方（倒挂时变成抓住顶部边缘的爪子）
@@ -1039,7 +1097,7 @@ final class PetView: NSView {
         case .verySad: blushAlpha = 0
         }
         if blushAlpha > 0 {
-            NSColor(calibratedRed: 1.0, green: 0.58, blue: 0.64, alpha: blushAlpha).setFill()
+            palette.blush.withAlphaComponent(blushAlpha).setFill()
             NSBezierPath(ovalIn: NSRect(x: cx - 44, y: baseY + 44, width: 17, height: 10)).fill()
             NSBezierPath(ovalIn: NSRect(x: cx + 27, y: baseY + 44, width: 17, height: 10)).fill()
         }
@@ -1071,7 +1129,7 @@ final class PetView: NSView {
                 arc.lineCapStyle = .round
                 ink.setStroke()
                 arc.stroke()
-                drawTear(center: NSPoint(x: cx + sx - 1, y: baseY + 46), size: 7)
+                drawTear(center: NSPoint(x: cx + sx - 1, y: baseY + 46), size: 7, color: palette.tear)
             }
         default:
             // 普通椭圆眼（会眨）；悲伤时眼神黯淡、眼睑略低
@@ -1091,7 +1149,7 @@ final class PetView: NSView {
                 }
             }
             if mood == .sad {
-                drawTear(center: NSPoint(x: cx - 31, y: baseY + 47), size: 6)
+                drawTear(center: NSPoint(x: cx - 31, y: baseY + 47), size: 6, color: palette.tear)
             }
         }
 
@@ -1102,7 +1160,7 @@ final class PetView: NSView {
         nose.line(to: NSPoint(x: cx, y: baseY + 50))
         nose.close()
         nose.lineJoinStyle = .round
-        NSColor(calibratedRed: 0.95, green: 0.55, blue: 0.60, alpha: 1).setFill()
+        palette.nose.setFill()
         nose.fill()
 
         // 嘴巴：随情绪变弧度
@@ -1148,15 +1206,30 @@ final class PetView: NSView {
             mouth.lineWidth = 2.4
         }
         mouth.lineCapStyle = .round
-        outline.setStroke()
+        ink.setStroke()
         mouth.stroke()
     }
 
     private func drawBubble(text: String, alpha: CGFloat, centerX cx: CGFloat, bottomY: CGFloat, tailUp: Bool = false) {
-        let font = NSFont.systemFont(ofSize: 15, weight: .semibold)
+        let baseFontSize: CGFloat = 15
+        let maxTextWidth: CGFloat = 170
+        let textColor = NSColor(calibratedRed: 0.29, green: 0.22, blue: 0.20, alpha: alpha)
+
+        // 英文或较长提示自动缩小字号，保证气泡不超出 200×200 设计画布
+        func measuredWidth(at size: CGFloat) -> CGFloat {
+            let font = NSFont.systemFont(ofSize: size, weight: .semibold)
+            return NSAttributedString(string: text, attributes: [.font: font]).size().width
+        }
+        var fontSize = baseFontSize
+        let widthAtBase = measuredWidth(at: fontSize)
+        if widthAtBase > maxTextWidth {
+            fontSize = max(8, baseFontSize * maxTextWidth / widthAtBase)
+        }
+
+        let font = NSFont.systemFont(ofSize: fontSize, weight: .semibold)
         let attrs: [NSAttributedString.Key: Any] = [
             .font: font,
-            .foregroundColor: NSColor(calibratedRed: 0.29, green: 0.22, blue: 0.20, alpha: alpha)
+            .foregroundColor: textColor
         ]
         let str = NSAttributedString(string: text, attributes: attrs)
         let textSize = str.size()

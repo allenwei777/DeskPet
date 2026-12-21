@@ -8,15 +8,19 @@
 
 **English** · [简体中文](README.zh-CN.md) · [项目介绍页 / Website](https://allenwei777.github.io/DeskPet/)
 
-A tiny cat that lives on your macOS desktop. It is transparent, always on top, draggable anywhere, can optionally sit on — or slowly inch along — the edge of your screen, and its mood changes with the day of the week.
+A tiny cat that lives on your macOS desktop. It is transparent, always on top, draggable anywhere, can optionally sit on — or slowly inch along — the edge of your screen, speaks English or Simplified Chinese, comes in five coat colors, and its mood changes with the day of the week.
 
 ![DeskPet screenshot](docs/assets/screenshot.png)
 
 ![DeskPet demo — the mood changes from Monday to Friday](docs/assets/demo.gif)
 
+![Chinese and English speech bubbles](docs/assets/i18n.png)
+
 ## Features
 
 - **Transparent floating window**: borderless, always on top, and visible across every desktop space; no Dock icon.
+- **Bilingual UI (Simplified Chinese / English)**: follows your system language by default and switches instantly from the right-click menu; menus, bubbles, and status titles are all localized, and the choice is remembered.
+- **Five coat themes**: Cream (default), Orange, Tuxedo, Black, and White — pure vector palettes that keep the same moods and animations.
 - **Drag anywhere**: grab the cat and drop it anywhere; the position is remembered across restarts. Reset it from the menu at any time.
 - **Five sizes**: 50% / 70% / 100% / 140% / 180%, scaling around the bottom center.
 - **Optional screen-edge resting** (off by default): release the cat near any of the four edges of a display and it settles there — the same seated pose is rotated to face inward from the bottom, top, left, or right edge. Drag it away to float freely again.
@@ -46,7 +50,15 @@ Requirements: macOS 13.0 or later. Universal binary for both Apple Silicon and I
 |---|---|
 | Drag | Move the cat; the position is saved when you release |
 | Single click | Hop and show a speech bubble |
-| Right-click | Menu: mood, daily auto-mood, screen-edge sitting, screen-edge crawling, crawl speed, pomodoro, sitting reminder, pet, switch mood (test), size, reset position, quit |
+| Right-click | Menu: language, appearance → coat, mood, daily auto-mood, screen-edge sitting, screen-edge crawling, crawl speed, pomodoro, sitting reminder, pet, set mood (test), size, reset position, quit |
+
+### Language and coat themes
+
+The interface follows your system language by default: a Simplified Chinese system shows Chinese, any other system shows English. Right-click → **Language / 语言** lets you pick **Follow System / 跟随系统**, **简体中文**, or **English**. The context menu, speech bubbles, and status titles update immediately with a short confirmation bubble, and the choice is saved in `deskpet.ui.language` (`system` / `zh-Hans` / `en`, default `system`; invalid values fall back to `system`). No `.lproj` bundles are needed, so the single-binary build stays unchanged; English bubbles are shorter and auto-shrink to fit the bubble.
+
+Right-click → **Appearance → Coat** offers five vector coats: **Cream** (default), **Orange**, **Tuxedo**, **Black**, and **White**. Only the color palette changes — moods, motion, and behavior stay identical. Switching applies immediately, shows a short bubble, and is saved in `deskpet.appearance.coat` (invalid values fall back to Cream).
+
+![Five coat themes: Cream, Orange, Tuxedo, Black, White](docs/assets/coats.png)
 
 ### Size and position
 
@@ -57,7 +69,7 @@ Requirements: macOS 13.0 or later. Universal binary for both Apple Silicon and I
 
 ### Screen-edge resting (off by default)
 
-Turn it on from the right-click menu: **贴靠屏幕边缘（上 / 下 / 左 / 右）** (rest on screen edge: top / bottom / left / right).
+Turn it on from the right-click menu: **Snap to screen edge (top / bottom / left / right)**.
 
 ![Screen-edge resting: bottom, top, left and right poses](docs/assets/edge-sit.png)
 
@@ -69,16 +81,16 @@ Turn it on from the right-click menu: **贴靠屏幕边缘（上 / 下 / 左 / �
 
 ### Screen-edge crawling (off by default)
 
-Turn it on from the right-click menu: **沿屏幕边缘蠕动** (crawl along the screen edge). It is a separate opt-in toggle and can be used alone or together with screen-edge resting.
+Turn it on from the right-click menu: **Crawl along screen edges**. It is a separate opt-in toggle and can be used alone or together with screen-edge resting.
 
 ![Screen-edge crawling: bottom edge and left edge](docs/assets/edge-crawl.gif)
 
 - With the toggle on, release the cat within 36 pt of any visible screen edge and it starts an inchworm-style crawl along that edge: the body stretches and narrows, then bunches up and widens, creeping forward in pulses at roughly 15 pt per second instead of using paw-step animations.
-- If the cat is not near any edge when you turn the toggle on, it **snaps to the nearest visible edge immediately** and starts crawling (with a short `出发～` speech bubble), so enabling the toggle never appears to do nothing.
+- If the cat is not near any edge when you turn the toggle on, it **snaps to the nearest visible edge immediately** and starts crawling (with a short `Off we go~` speech bubble), so enabling the toggle never appears to do nothing.
 - It crawls **clockwise all the way around the screen perimeter**: bottom edge → right edge → top edge → left edge → bottom edge, and keeps looping. At each corner it pauses briefly (about 0.24 s) and smoothly rotates 90° to the next edge instead of reversing on one edge. Edges use the screen's visible frame, so the cat does not crawl underneath the Dock, the menu bar, or the notch.
-- **Adjustable speed**: right-click → **蠕动速度** lets you choose 慢（0.6×）/ 标准（1×）/ 快（1.5×）/ 飞快（2×） (slow / standard / fast / very fast). The change takes effect immediately with a short bubble and is saved in `deskpet.window.crawlSpeedMultiplier`.
+- **Adjustable speed**: right-click → **Crawl speed** lets you choose **Slow (0.6×)** / **Normal (1×)** / **Fast (1.5×)** / **Very fast (2×)**. The change takes effect immediately with a short bubble and is saved in `deskpet.window.crawlSpeedMultiplier`.
 - **Dragging always wins**: as soon as you drag the cat it stops crawling and returns to normal floating; dropping it near an edge again starts the crawl anew. Clicking still triggers the usual hop and speech bubble.
-- **Right-click pauses crawling**: right-clicking the cat while it is crawling pauses it (frozen in place, including phase and corner turning) while the context menu is open, then resumes the original crawl from the same spot and phase as soon as the menu closes. The **沿屏幕边缘蠕动** toggle is not changed; if you turn it off or reset the position from the menu, that action naturally stops the crawl.
+- **Right-click pauses crawling**: right-clicking the cat while it is crawling pauses it (frozen in place, including phase and corner turning) while the context menu is open, then resumes the original crawl from the same spot and phase as soon as the menu closes. The **Crawl along screen edges** toggle is not changed; if you turn it off or reset the position from the menu, that action naturally stops the crawl.
 - If both edge toggles are on, releasing near an edge starts crawling; turning crawling off leaves the cat resting in place. If only crawling is on, turning it off releases the cat to float freely.
 - Changing the size or multi-display setups keep the cat on the correct edge. **Reset Position** releases it. The toggle is stored in `deskpet.window.edgeClimbing` (default `false`), together with `deskpet.window.seatEdge`.
 
@@ -86,10 +98,10 @@ Turn it on from the right-click menu: **沿屏幕边缘蠕动** (crawl along the
 
 A small focus helper that lives in the right-click menu; it only runs after you start it.
 
-- Right-click → **番茄钟** → **开始专注（25 分钟）** starts a 25-minute focus timer.
-- While active, the top-level menu title shows the phase and remaining time, e.g. `番茄钟：专注中 24:31`, `番茄钟：休息中 04:59`, or `番茄钟：已暂停 24:31` when paused.
-- Submenu actions: **暂停 / 继续** (also shows remaining time), **跳过专注 / 跳过休息** (jump straight to the next phase, handy for quick checks), **重新开始专注（25 分钟）**, and **停止番茄钟**.
-- When focus finishes, the cat automatically enters a 5-minute break, bubbles `专注完成！休息 5 分钟吧～`, briefly shows a Super Happy face, and hops. When the break finishes, it returns to idle, bubbles `休息结束，准备再次专注吗？`, and briefly shows a Happy face.
+- Right-click → **Pomodoro** → **Start focus (25 min)** starts a 25-minute focus timer.
+- While active, the top-level menu title shows the phase and remaining time, e.g. `Pomodoro: Focus 24:31`, `Pomodoro: Break 04:59`, or `Pomodoro: Paused 24:31` when paused.
+- Submenu actions: **Pause / Resume** (also shows remaining time), **Skip focus / Skip break** (jump straight to the next phase, handy for quick checks), **Restart focus (25 min)**, and **Stop pomodoro**.
+- When focus finishes, the cat automatically enters a 5-minute break, bubbles `Focus done! 5 min break~`, briefly shows a Super Happy face, and hops. When the break finishes, it returns to idle, bubbles `Break over! Ready?`, and briefly shows a Happy face.
 - The celebration expression is temporary and **does not change `MoodStore`** or the weekly automatic mood value.
 - Timer state is kept in memory only (not restored after quitting), and uses no system notifications, permissions, network calls, or third-party dependencies.
 
@@ -97,11 +109,11 @@ A small focus helper that lives in the right-click menu; it only runs after you 
 
 A gentle periodic nudge to get up and move; it stays completely inside the app and does nothing until you enable it.
 
-- Right-click → **久坐提醒** → **开启久坐提醒** enables it. While enabled, the top-level menu title shows the next reminder countdown, e.g. `久坐提醒：59:12`.
-- **提醒间隔** offers 30 / 45 / 60 (default) / 90 minutes. Changing the interval restarts the countdown.
-- Submenu actions: **暂缓 10 分钟** (snooze for 10 minutes), **重新计时** (restart the full interval), and **立即提醒一次（测试）** (fire a reminder immediately so you can check the bubble and hop without waiting).
-- When the timer is due, the cat bubbles `坐久啦，起来活动一下吧～` and hops once, then starts the next full interval. Even after a long sleep it fires at most one reminder per interval, so it never spams.
-- Clicking, petting (**摸摸头**), or dragging the cat resets the countdown to the full interval; snoozing sets it to 10 minutes.
+- Right-click → **Sitting reminder** → **Enable sitting reminder** enables it. While enabled, the top-level menu title shows the next reminder countdown, e.g. `Sitting reminder: 59:12`.
+- **Reminder interval** offers 30 / 45 / 60 min (default) / 90 min. Changing the interval restarts the countdown.
+- Submenu actions: **Snooze 10 min**, **Restart timer**, and **Remind me now (test)** (fire a reminder immediately so you can check the bubble and hop without waiting).
+- When the timer is due, the cat bubbles `Time to stretch~` and hops once, then starts the next full interval. Even after a long sleep it fires at most one reminder per interval, so it never spams.
+- Clicking, petting (**Pat head**), or dragging the cat resets the countdown to the full interval; snoozing sets it to 10 minutes.
 - Settings persist in `deskpet.reminder.enabled` (default `false`) and `deskpet.reminder.interval` (seconds, default 3600; allowed 5–240 minutes, out-of-range values fall back to 60). No system notifications, permissions, network calls, or third-party dependencies.
 
 ### Mood system
@@ -130,14 +142,14 @@ The mood value (0–100) maps to five levels:
 | Sunday | Happy |
 
 - In auto mode, clicking still makes the cat hop and bubble, but does not change the value; decay is paused. At midnight the cat switches to the new day's mood and shows a bubble.
-- Right-click → **Daily Auto-Mood (by weekday)** can be unchecked to return to manual mode; check it again to jump back to today's mood immediately.
+- Right-click → **Daily auto mood (by weekday)** can be unchecked to return to manual mode; check it again to jump back to today's mood immediately.
 
 ## Privacy
 
 - **No network**: there is no networking code at all.
 - **No local files**: it does not read Desktop, Documents, Downloads, or any other folder.
 - **No system permissions**: no camera, microphone, contacts, accessibility, notifications, or anything else.
-- **Only local write**: `~/Library/Preferences/com.allenwei777.deskpet.plist` stores size, position, mood, and edge/crawl preferences.
+- **Only local write**: `~/Library/Preferences/com.allenwei777.deskpet.plist` stores size, position, mood, language, coat, and edge/crawl/reminder preferences.
 - **No third-party dependencies, no tracking.**
 
 ## Build from source
@@ -155,7 +167,7 @@ open build/DeskPet.app # run
 - With only Command Line Tools, it falls back to compiling directly with `swiftc`.
 - `package.sh` compiles arm64 and x86_64 separately and merges them into a universal binary with `lipo`.
 - You can also open `DeskPet.xcodeproj` in Xcode and run it there.
-- Run the unit tests (requires full Xcode): `xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`. Pull requests run them automatically in CI.
+- Run the unit tests (requires full Xcode): `xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`. The suite currently has 60 tests covering mood logic, edge snapping/crawling, crawl speed, pomodoro, sitting reminder, language resolution/localized strings, and coat themes; pull requests run them automatically in CI.
 
 ## Project structure
 
@@ -166,6 +178,8 @@ DeskPet/
     AppDelegate.swift    Floating window setup, size and position persistence
     PetView.swift        Cat drawing, animation, mouse interaction, context menu
     Mood.swift           Mood levels, weekly auto-mood, persistence
+    Localization.swift   Language preference, system-language resolution, bilingual strings
+    CoatTheme.swift      Five vector coat palettes and coat preference persistence
     Pomodoro.swift       Pomodoro timer state machine
     SittingReminder.swift Sitting reminder state machine
   DeskPet/Info.plist     Generated by xcodegen from project.yml

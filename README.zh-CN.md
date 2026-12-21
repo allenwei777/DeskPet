@@ -2,11 +2,13 @@
 
 **简体中文** · [English](README.md) · [项目介绍页](https://allenwei777.github.io/DeskPet/)
 
-一个 macOS 桌面宠物：透明无边框、始终置顶、跨桌面空间、可拖拽、点击有反应，不占 Dock 图标。可选坐在屏幕边缘、沿边缘蠕动攀爬，情绪会随星期自动变化。
+一个 macOS 桌面宠物：透明无边框、始终置顶、跨桌面空间、可拖拽、点击有反应，不占 Dock 图标。支持中英双语界面与五套毛色，可选坐在屏幕边缘、沿边缘蠕动攀爬，情绪会随星期自动变化。
 
 ![DeskPet 截图](docs/assets/screenshot.png)
 
 ![DeskPet 演示 —— 周一至周五情绪自动切换](docs/assets/demo.gif)
+
+![中英文气泡界面](docs/assets/i18n.png)
 
 纯 Swift + AppKit 实现，无任何第三方依赖，全部内容用 `NSBezierPath` 程序绘制。
 
@@ -14,6 +16,8 @@
 
 - 无边框透明窗口，浮在其他窗口之上，跟随所有桌面空间
 - 按住拖动到任意位置，松手后记住位置；重启恢复
+- 中英双语界面（简体中文 / English）：默认跟随系统语言，右键菜单可即时切换；菜单、气泡、倒计时标题同步切换并记住选择
+- 五套毛色主题：奶油（默认）/ 橘猫 / 奶牛猫 / 黑猫 / 白猫，只换纯矢量调色板，情绪和动作不变
 - 单击跳一下 + 冒气泡，右键打开菜单
 - 大小五档：超小 50% / 小 70% / 标准 100% / 大 140% / 超大 180%
 - 可选屏幕边缘贴靠（默认关闭）：松手在屏幕任意一边附近，猫咪会贴靠过去，四边都用同一套坐姿按方向旋转；拖走即恢复悬浮
@@ -41,7 +45,15 @@
 |---|---|
 | 按住拖动 | 移动宠物，松手后记住位置 |
 | 单击 | 跳一下 + 冒气泡 |
-| 右键 | 菜单：心情 / 每日自动情绪 / 贴靠屏幕边缘 / 沿屏幕边缘蠕动 / 蠕动速度 / 番茄钟 / 久坐提醒 / 摸摸头 / 切换情绪（测试） / 大小 / 重置位置 / 退出 |
+| 右键 | 菜单：语言 / 外观 → 毛色 / 心情 / 每日自动情绪 / 贴靠屏幕边缘 / 沿屏幕边缘蠕动 / 蠕动速度 / 番茄钟 / 久坐提醒 / 摸摸头 / 切换情绪（测试） / 大小 / 重置位置 / 退出 |
+
+### 语言与毛色主题
+
+界面默认跟随系统语言：中文系统显示简体中文，其他系统回退 English。右键 → **Language / 语言** 可切换 **跟随系统 / Follow System**、**简体中文** 或 **English**；右键菜单、气泡和倒计时标题会立即切换并冒一个确认气泡，选择保存在 `deskpet.ui.language`（`system` / `zh-Hans` / `en`，默认 `system`，非法值回退 `system`）。不需要 `.lproj` 资源包，单二进制构建方式保持不变；英文气泡改用短文案并会自动缩小字号以适配气泡。
+
+右键 → **外观 → 毛色** 提供五套纯矢量毛色：**奶油**（默认）、**橘猫**、**奶牛猫**、**黑猫**、**白猫**。只更换调色板，情绪、动作与行为完全一致；切换立即生效并冒提示气泡，偏好保存在 `deskpet.appearance.coat`（非法值回退奶油）。
+
+![五套毛色主题：奶油、橘猫、奶牛猫、黑猫、白猫](docs/assets/coats.png)
 
 ### 大小与位置
 
@@ -132,7 +144,7 @@
 - **不联网**：无任何网络请求代码
 - **不读取本地文件**：不访问桌面、文档、下载等目录
 - **不申请任何系统权限**：不使用摄像头、麦克风、通讯录、辅助功能等
-- 唯一写入：`~/Library/Preferences/com.allenwei777.deskpet.plist`（保存大小、位置、情绪）
+- 唯一写入：`~/Library/Preferences/com.allenwei777.deskpet.plist`（保存大小、位置、情绪、界面语言、毛色及贴边 / 蠕动 / 久坐提醒偏好）
 - 无第三方依赖、无统计上报
 
 ## 从源码构建
@@ -152,7 +164,7 @@ open build/DeskPet.app # 运行
 
 也可以直接用 Xcode 打开 `DeskPet.xcodeproj` 运行。
 
-单元测试（需要完整 Xcode）：`xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`；提交 PR 时 CI 会自动运行。
+单元测试（需要完整 Xcode）：`xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`；当前共 60 个测试，覆盖情绪逻辑、贴边吸附与蠕动、蠕动速度、番茄钟、久坐提醒、语言解析与双语文案、毛色主题；提交 PR 时 CI 会自动运行。
 
 ## 目录结构
 
@@ -163,6 +175,8 @@ DeskPet/
     AppDelegate.swift   透明置顶窗口配置、窗口大小与位置持久化
     PetView.swift       猫的绘制、动画、鼠标交互与右键菜单
     Mood.swift          情绪档位、每周自动情绪与持久化
+    Localization.swift  语言偏好、系统语言解析与双语文案
+    CoatTheme.swift     五套毛色调色板与毛色偏好持久化
     Pomodoro.swift      番茄钟状态机（纯逻辑）
     SittingReminder.swift 久坐提醒状态机（纯逻辑）
   DeskPet/Info.plist    由 xcodegen 从 project.yml 生成

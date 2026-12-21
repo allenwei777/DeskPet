@@ -1,0 +1,326 @@
+import Foundation
+
+/// 界面语言偏好：跟随系统 / 简体中文 / English
+enum AppLanguage: String, CaseIterable {
+    case system = "system"
+    case simplifiedChinese = "zh-Hans"
+    case english = "en"
+
+    static let defaultsKey = "deskpet.ui.language"
+    static let defaultLanguage: AppLanguage = .system
+
+    static func load(from defaults: UserDefaults = .standard) -> AppLanguage {
+        guard let raw = defaults.string(forKey: defaultsKey),
+              let value = AppLanguage(rawValue: raw) else {
+            return defaultLanguage
+        }
+        return value
+    }
+}
+
+/// 实际解析后的界面语言
+enum ResolvedLanguage: String {
+    case simplifiedChinese
+    case english
+}
+
+/// 语言偏好的读取、保存与系统语言解析（可注入 UserDefaults 与偏好语言列表便于测试）
+final class LanguageStore {
+    static let shared = LanguageStore()
+
+    private let defaults: UserDefaults
+    private let preferredLanguages: () -> [String]
+    private(set) var setting: AppLanguage
+
+    init(defaults: UserDefaults = .standard,
+         preferredLanguages: @escaping () -> [String] = { Locale.preferredLanguages }) {
+        self.defaults = defaults
+        self.preferredLanguages = preferredLanguages
+        self.setting = AppLanguage.load(from: defaults)
+    }
+
+    var resolved: ResolvedLanguage {
+        switch setting {
+        case .system: return Self.resolve(preferredLanguages())
+        case .simplifiedChinese: return .simplifiedChinese
+        case .english: return .english
+        }
+    }
+
+    func set(_ newSetting: AppLanguage) {
+        setting = newSetting
+        defaults.set(newSetting.rawValue, forKey: AppLanguage.defaultsKey)
+    }
+
+    /// 中文系统（zh / zh-Hans / zh-Hant 等）显示简体中文，其余语言回退英文
+    static func resolve(_ preferredLanguages: [String]) -> ResolvedLanguage {
+        guard let first = preferredLanguages.first?.lowercased(), !first.isEmpty else {
+            return .english
+        }
+        return first.hasPrefix("zh") ? .simplifiedChinese : .english
+    }
+}
+
+/// 集中管理所有界面文案；每次访问 current 都会按最新语言偏好解析
+struct Strings {
+    let language: ResolvedLanguage
+
+    static var current: Strings {
+        Strings(language: LanguageStore.shared.resolved)
+    }
+
+    init(language: ResolvedLanguage) {
+        self.language = language
+    }
+
+    private func pick(_ zh: String, _ en: String) -> String {
+        language == .simplifiedChinese ? zh : en
+    }
+
+    // MARK: - 通用
+
+    var meow: String { pick("喵~", "Meow~") }
+    var readyToGo: String { pick("出发～", "Off we go~") }
+
+    // MARK: - 语言菜单
+
+    var languageMenuTitle: String { "Language / 语言" }
+
+    func languageOptionTitle(_ setting: AppLanguage) -> String {
+        switch setting {
+        case .system: return language == .simplifiedChinese ? "跟随系统 / Follow System" : "Follow System / 跟随系统"
+        case .simplifiedChinese: return "简体中文"
+        case .english: return "English"
+        }
+    }
+
+    func languageChangedBubble(_ setting: AppLanguage) -> String {
+        switch setting {
+        case .system:
+            return pick("界面语言：跟随系统", "Language: Follow System")
+        case .simplifiedChinese:
+            return pick("已切换为简体中文", "Switched to 简体中文")
+        case .english:
+            return pick("已切换为 English", "Switched to English")
+        }
+    }
+
+    // MARK: - 右键菜单：互动与外观
+
+    func moodTitle(_ mood: Mood) -> String {
+        switch mood {
+        case .verySad: return pick("非常悲伤", "Very Sad")
+        case .sad: return pick("悲伤", "Sad")
+        case .calm: return pick("平和", "Calm")
+        case .happy: return pick("快乐", "Happy")
+        case .superHappy: return pick("超级快乐", "Super Happy")
+        }
+    }
+
+    func moodBubbles(_ mood: Mood) -> [String] {
+        switch mood {
+        case .verySad:
+            return language == .simplifiedChinese
+                ? ["呜呜…", "好难过…", "别丢下我…", "喵……"]
+                : ["Sniff...", "So sad...", "Don't leave me", "Meow..."]
+        case .sad:
+            return language == .simplifiedChinese
+                ? ["有点难过…", "喵…", "摸摸我嘛", "陪陪我"]
+                : ["A bit sad...", "Meow...", "Pat me?", "Stay with me"]
+        case .calm:
+            return language == .simplifiedChinese
+                ? ["喵~", "摸摸头", "呼噜呼噜", "嗯~"]
+                : ["Meow~", "Head pat", "Purr purr", "Mm~"]
+        case .happy:
+            return language == .simplifiedChinese
+                ? ["喵~", "摸摸", "开心", "喵呜"]
+                : ["Meow~", "Pat pat", "Happy!", "Purr meow"]
+        case .superHappy:
+            return language == .simplifiedChinese
+                ? ["好开心！", "最喜欢你啦", "嘿嘿嘿", "太棒啦"]
+                : ["So happy!", "Love you!", "Hehe~", "Yay!"]
+        }
+    }
+
+    func moodMenuTitle(mood: Mood, value: Int, auto: Bool) -> String {
+        let autoSuffix = auto ? pick("（每日自动）", " (auto)") : ""
+        return pick("心情：\(moodTitle(mood)) · \(value)/100\(autoSuffix)",
+                    "Mood: \(moodTitle(mood)) · \(value)/100\(autoSuffix)")
+    }
+
+    var weeklySchedule: String { pick("每日自动情绪（按星期）", "Daily auto mood (by weekday)") }
+    var edgeSitting: String { pick("贴靠屏幕边缘（上 / 下 / 左 / 右）", "Snap to screen edge (top / bottom / left / right)") }
+    var edgeClimbing: String { pick("沿屏幕边缘蠕动", "Crawl along screen edges") }
+    var crawlSpeed: String { pick("蠕动速度", "Crawl speed") }
+
+    /// 速度短名称，用于气泡提示
+    func crawlSpeedName(_ multiplier: CGFloat) -> String {
+        switch multiplier {
+        case 0.6: return pick("慢", "Slow")
+        case 1.5: return pick("快", "Fast")
+        case 2.0: return pick("飞快", "Very fast")
+        default: return pick("标准", "Normal")
+        }
+    }
+
+    /// 速度菜单项标题，带倍率
+    func crawlSpeedPresetTitle(_ multiplier: CGFloat) -> String {
+        let name = crawlSpeedName(multiplier)
+        let factor: String
+        if multiplier == floor(multiplier) {
+            factor = "\(Int(multiplier))×"
+        } else {
+            factor = "\(multiplier)×"
+        }
+        return pick("\(name)（\(factor)）", "\(name) (\(factor))")
+    }
+
+    func speedBubble(_ multiplier: CGFloat) -> String {
+        pick("速度：\(crawlSpeedName(multiplier))", "Speed: \(crawlSpeedName(multiplier))")
+    }
+
+    var patHead: String { pick("摸摸头", "Pat head") }
+    var setMoodTest: String { pick("切换情绪（测试）", "Set mood (test)") }
+    var appearance: String { pick("外观", "Appearance") }
+    var coat: String { pick("毛色", "Coat") }
+
+    func coatName(_ coat: CoatTheme) -> String {
+        switch coat {
+        case .cream: return pick("奶油", "Cream")
+        case .orange: return pick("橘猫", "Orange")
+        case .tuxedo: return pick("奶牛猫", "Tuxedo")
+        case .black: return pick("黑猫", "Black")
+        case .white: return pick("白猫", "White")
+        }
+    }
+
+    func coatChangedBubble(_ coat: CoatTheme) -> String {
+        pick("毛色：\(coatName(coat))", "Coat: \(coatName(coat))")
+    }
+
+    var size: String { pick("大小", "Size") }
+
+    func scaleTitle(_ scale: CGFloat) -> String {
+        switch scale {
+        case 0.5: return pick("超小 50%", "Tiny 50%")
+        case 0.7: return pick("小 70%", "Small 70%")
+        case 1.4: return pick("大 140%", "Large 140%")
+        case 1.8: return pick("超大 180%", "Extra large 180%")
+        default: return pick("标准 100%", "Standard 100%")
+        }
+    }
+
+    var resetPosition: String { pick("重置位置（右下角）", "Reset position (bottom-right)") }
+    var quit: String { pick("退出", "Quit") }
+
+    // MARK: - 番茄钟
+
+    func pomodoroPhase(_ phase: PomodoroPhase) -> String {
+        switch phase {
+        case .idle: return pick("空闲", "Idle")
+        case .focus: return pick("专注", "Focus")
+        case .rest: return pick("休息", "Break")
+        }
+    }
+
+    func pomodoroMenuTitle(phase: PomodoroPhase, isPaused: Bool, remaining: String) -> String {
+        switch phase {
+        case .idle:
+            return pick("番茄钟", "Pomodoro")
+        case .focus, .rest:
+            if isPaused {
+                return pick("番茄钟：已暂停 \(remaining)", "Pomodoro: Paused \(remaining)")
+            }
+            return pick("番茄钟：\(pomodoroPhase(phase))中 \(remaining)",
+                        "Pomodoro: \(pomodoroPhase(phase)) \(remaining)")
+        }
+    }
+
+    func pomodoroToggleTitle(isPaused: Bool, remaining: String) -> String {
+        isPaused
+            ? pick("继续（剩余 \(remaining)）", "Resume (\(remaining) left)")
+            : pick("暂停（剩余 \(remaining)）", "Pause (\(remaining) left)")
+    }
+
+    func pomodoroSkipTitle(phase: PomodoroPhase) -> String {
+        phase == .focus
+            ? pick("跳过专注（直接休息）", "Skip focus (go to break)")
+            : pick("跳过休息", "Skip break")
+    }
+
+    func pomodoroStartTitle(focusMinutes: Int) -> String {
+        pick("开始专注（\(focusMinutes) 分钟）", "Start focus (\(focusMinutes) min)")
+    }
+
+    func pomodoroRestartTitle(focusMinutes: Int) -> String {
+        pick("重新开始专注（\(focusMinutes) 分钟）", "Restart focus (\(focusMinutes) min)")
+    }
+
+    var pomodoroStop: String { pick("停止番茄钟", "Stop pomodoro") }
+    var focusFinishedBubble: String { pick("专注完成！休息 5 分钟吧～", "Focus done! 5 min break~") }
+    var restFinishedBubble: String { pick("休息结束，准备再次专注吗？", "Break over! Ready?") }
+
+    func pomodoroStartedBubble(minutes: Int) -> String {
+        pick("开始专注，\(minutes) 分钟后见～", "Focusing for \(minutes) min~")
+    }
+
+    func pomodoroRestartedBubble(minutes: Int) -> String {
+        pick("重新开始专注，\(minutes) 分钟后见～", "Restarted! \(minutes) min~")
+    }
+
+    func pomodoroResumedBubble(phase: PomodoroPhase) -> String {
+        switch phase {
+        case .focus: return pick("继续专注", "Back to focus~")
+        case .rest: return pick("继续休息", "Back to break~")
+        case .idle: return pick("继续", "Resumed")
+        }
+    }
+
+    var pomodoroPausedBubble: String { pick("已暂停，休息一下～", "Paused. Breathe~") }
+    var pomodoroStoppedBubble: String { pick("番茄钟已停止", "Pomodoro stopped") }
+
+    // MARK: - 久坐提醒
+
+    func sittingReminderMenuTitle(isEnabled: Bool, remaining: String) -> String {
+        isEnabled
+            ? pick("久坐提醒：\(remaining)", "Sitting reminder: \(remaining)")
+            : pick("久坐提醒", "Sitting reminder")
+    }
+
+    var sittingReminderEnable: String { pick("开启久坐提醒", "Enable sitting reminder") }
+    var sittingReminderInterval: String { pick("提醒间隔", "Reminder interval") }
+
+    func sittingReminderPresetTitle(seconds: TimeInterval, isDefault: Bool) -> String {
+        let minutes = Int(seconds / 60)
+        if isDefault {
+            return pick("\(minutes) 分钟（默认）", "\(minutes) min (default)")
+        }
+        return pick("\(minutes) 分钟", "\(minutes) min")
+    }
+
+    func sittingReminderSnoozeTitle(minutes: Int) -> String {
+        pick("暂缓 \(minutes) 分钟", "Snooze \(minutes) min")
+    }
+
+    var sittingReminderReset: String { pick("重新计时", "Restart timer") }
+    var sittingReminderTest: String { pick("立即提醒一次（测试）", "Remind me now (test)") }
+    var sittingReminderDueBubble: String { pick("坐久啦，起来活动一下吧～", "Time to stretch~") }
+
+    func sittingReminderEnabledBubble(minutes: Int) -> String {
+        pick("久坐提醒已开启，每 \(minutes) 分钟提醒一次～", "Reminder on: every \(minutes) min~")
+    }
+
+    var sittingReminderDisabledBubble: String { pick("久坐提醒已关闭", "Reminder off") }
+
+    func sittingReminderIntervalBubble(minutes: Int) -> String {
+        pick("久坐提醒间隔：\(minutes) 分钟", "Interval: \(minutes) min")
+    }
+
+    func sittingReminderSnoozeBubble(minutes: Int) -> String {
+        pick("好，\(minutes) 分钟后再提醒你～", "OK, back in \(minutes) min~")
+    }
+
+    func sittingReminderResetBubble(minutes: Int) -> String {
+        pick("已重新计时，\(minutes) 分钟后提醒～", "Restarted: \(minutes) min~")
+    }
+}

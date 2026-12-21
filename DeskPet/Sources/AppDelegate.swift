@@ -14,9 +14,8 @@ enum SeatEdge: String {
     case right
 }
 
-/// 蠕动速度档位
+/// 蠕动速度档位（显示文案由 Strings 按当前语言生成）
 struct CrawlSpeedPreset {
-    let title: String
     let multiplier: CGFloat
 }
 
@@ -45,10 +44,10 @@ enum WindowPrefs {
     static let maxCrawlSpeedMultiplier: CGFloat = 3.0
     /// 右键菜单提供的速度档位
     static let crawlSpeedPresets: [CrawlSpeedPreset] = [
-        CrawlSpeedPreset(title: "慢（0.6×）", multiplier: 0.6),
-        CrawlSpeedPreset(title: "标准（1×）", multiplier: 1.0),
-        CrawlSpeedPreset(title: "快（1.5×）", multiplier: 1.5),
-        CrawlSpeedPreset(title: "飞快（2×）", multiplier: 2.0),
+        CrawlSpeedPreset(multiplier: 0.6),
+        CrawlSpeedPreset(multiplier: 1.0),
+        CrawlSpeedPreset(multiplier: 1.5),
+        CrawlSpeedPreset(multiplier: 2.0),
     ]
 
     static func loadScale() -> CGFloat {
