@@ -29,6 +29,13 @@ final class PetView: NSView {
         celebrationRemaining > 0 ? (celebrationMood ?? moodStore.mood) : moodStore.mood
     }
 
+    // MARK: - 久坐提醒
+    private var sittingReminder = SittingReminderState(
+        isEnabled: WindowPrefs.loadSittingReminderEnabled(),
+        interval: WindowPrefs.loadSittingReminderInterval()
+    )
+    private var lastSittingReminderDate = Date()
+
     // MARK: - 大小（1.0 = 标准 200×200 设计尺寸）
     var scale: CGFloat = 1.0
 
@@ -114,6 +121,7 @@ final class PetView: NSView {
             moodStore.tickDecay()
         }
         advancePomodoro()
+        advanceSittingReminder()
         if celebrationRemaining > 0 {
             celebrationRemaining = max(0, celebrationRemaining - dt)
             if celebrationRemaining == 0 {
@@ -197,6 +205,7 @@ final class PetView: NSView {
                     WindowPrefs.saveOrigin(origin)
                 }
             }
+            noteSittingReminderInteraction()
         } else {
             react()
         }
@@ -420,6 +429,52 @@ final class PetView: NSView {
         }
         pomodoroItem.submenu = pomodoroMenu
         menu.addItem(pomodoroItem)
+
+        // 久坐提醒子菜单：默认关闭，只有开启后才会按间隔冒气泡 + 跳一下
+        let reminderItem = NSMenuItem(title: sittingReminderMenuTitle(), action: nil, keyEquivalent: "")
+        let reminderMenu = NSMenu()
+        let reminderToggle = NSMenuItem(title: "开启久坐提醒",
+                                        action: #selector(toggleSittingReminder(_:)), keyEquivalent: "")
+        reminderToggle.target = self
+        reminderToggle.state = sittingReminder.isEnabled ? .on : .off
+        reminderMenu.addItem(reminderToggle)
+
+        let intervalItem = NSMenuItem(title: "提醒间隔", action: nil, keyEquivalent: "")
+        let intervalMenu = NSMenu()
+        for preset in SittingReminderState.intervalPresets {
+            let minutes = Int(preset / 60)
+            let suffix = abs(preset - SittingReminderState.defaultInterval) < 0.001 ? "（默认）" : ""
+            let item = NSMenuItem(title: "\(minutes) 分钟\(suffix)",
+                                  action: #selector(changeSittingReminderInterval(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = Double(preset)
+            item.state = abs(preset - sittingReminder.interval) < 0.001 ? .on : .off
+            intervalMenu.addItem(item)
+        }
+        intervalItem.submenu = intervalMenu
+        reminderMenu.addItem(intervalItem)
+        reminderMenu.addItem(.separator())
+
+        let snoozeItem = NSMenuItem(title: "暂缓 10 分钟",
+                                    action: #selector(snoozeSittingReminder(_:)), keyEquivalent: "")
+        snoozeItem.target = self
+        snoozeItem.isEnabled = sittingReminder.isEnabled
+        reminderMenu.addItem(snoozeItem)
+
+        let resetReminderItem = NSMenuItem(title: "重新计时",
+                                           action: #selector(resetSittingReminder(_:)), keyEquivalent: "")
+        resetReminderItem.target = self
+        resetReminderItem.isEnabled = sittingReminder.isEnabled
+        reminderMenu.addItem(resetReminderItem)
+
+        let testReminderItem = NSMenuItem(title: "立即提醒一次（测试）",
+                                          action: #selector(testSittingReminder(_:)), keyEquivalent: "")
+        testReminderItem.target = self
+        testReminderItem.isEnabled = sittingReminder.isEnabled
+        reminderMenu.addItem(testReminderItem)
+
+        reminderItem.submenu = reminderMenu
+        menu.addItem(reminderItem)
         menu.addItem(.separator())
 
         let petItem = NSMenuItem(title: "摸摸头", action: #selector(react), keyEquivalent: "")
@@ -466,6 +521,8 @@ final class PetView: NSView {
     }
 
     @objc private func react() {
+        // 用户点击 / 摸摸头都视为互动，重置久坐计时
+        noteSittingReminderInteraction()
         // 0.35s 冷却，防连点刷情绪
         let now = Date().timeIntervalSinceReferenceDate
         guard now - lastReactAt >= 0.35 else { return }
@@ -626,6 +683,84 @@ final class PetView: NSView {
         celebrationRemaining = 0
         celebrationMood = nil
         showBubble("番茄钟已停止")
+    }
+
+    // MARK: - 久坐提醒控制
+
+    private func sittingReminderMenuTitle() -> String {
+        sittingReminder.isEnabled
+            ? "久坐提醒：\(sittingReminder.formattedRemaining)"
+            : "久坐提醒"
+    }
+
+    private func advanceSittingReminder() {
+        let now = Date()
+        let elapsed = now.timeIntervalSince(lastSittingReminderDate)
+        lastSittingReminderDate = now
+        guard elapsed > 0 else { return }
+        if sittingReminder.advance(by: elapsed) {
+            notifySittingReminder()
+        }
+    }
+
+    private func notifySittingReminder() {
+        showBubble("坐久啦，起来活动一下吧～")
+        if !jumping {
+            jumping = true
+            jumpVel = 4.6
+        }
+    }
+
+    /// 点击 / 摸摸头 / 拖动宠物后重置久坐计时（关闭状态下无操作）
+    private func noteSittingReminderInteraction() {
+        guard sittingReminder.isEnabled else { return }
+        sittingReminder.reset()
+        lastSittingReminderDate = Date()
+    }
+
+    @objc private func toggleSittingReminder(_ sender: NSMenuItem) {
+        let enabled = !sittingReminder.isEnabled
+        sittingReminder.setEnabled(enabled)
+        WindowPrefs.saveSittingReminderEnabled(enabled)
+        lastSittingReminderDate = Date()
+        if enabled {
+            let minutes = Int(sittingReminder.interval / 60)
+            showBubble("久坐提醒已开启，每 \(minutes) 分钟提醒一次～")
+        } else {
+            showBubble("久坐提醒已关闭")
+        }
+    }
+
+    @objc private func changeSittingReminderInterval(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? Double else { return }
+        sittingReminder.setInterval(TimeInterval(raw))
+        WindowPrefs.saveSittingReminderInterval(sittingReminder.interval)
+        lastSittingReminderDate = Date()
+        let minutes = Int(sittingReminder.interval / 60)
+        showBubble("久坐提醒间隔：\(minutes) 分钟")
+    }
+
+    @objc private func snoozeSittingReminder(_ sender: NSMenuItem) {
+        guard sittingReminder.isEnabled else { return }
+        sittingReminder.snooze()
+        lastSittingReminderDate = Date()
+        let minutes = Int(SittingReminderState.snoozeDuration / 60)
+        showBubble("好，\(minutes) 分钟后再提醒你～")
+    }
+
+    @objc private func resetSittingReminder(_ sender: NSMenuItem) {
+        guard sittingReminder.isEnabled else { return }
+        sittingReminder.reset()
+        lastSittingReminderDate = Date()
+        let minutes = Int(sittingReminder.interval / 60)
+        showBubble("已重新计时，\(minutes) 分钟后提醒～")
+    }
+
+    @objc private func testSittingReminder(_ sender: NSMenuItem) {
+        guard sittingReminder.isEnabled else { return }
+        sittingReminder.reset()
+        lastSittingReminderDate = Date()
+        notifySittingReminder()
     }
 
     @objc private func changeCrawlSpeed(_ sender: NSMenuItem) {

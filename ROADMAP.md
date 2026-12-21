@@ -26,12 +26,12 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 ### v0.3.0 — Small productivity helpers
 
 - **Pomodoro timer** — implemented, awaiting release: right-click `番茄钟` submenu to start a 25-minute focus session, remaining time in the menu title, automatic 5-minute break, pause/resume, skip phase, restart, stop; bubbles and a temporary happy reaction at phase transitions without changing saved mood; pure-logic state machine with tests
-- **Sitting reminder** — next: a gentle periodic nudge to stand up and move
-- Kept **off by default**, using only an in-app timer and speech bubbles — no system notifications, no extra permissions
+- **Sitting reminder** — implemented, awaiting release: opt-in right-click `久坐提醒` submenu with an enable toggle, 30/45/60 (default)/90-minute interval presets, countdown in the menu title, `暂缓 10 分钟` snooze, `重新计时` reset, and `立即提醒一次（测试）`; when due, one bubble plus a brief hop, with at most one reminder per interval even after a long sleep; clicking/petting/dragging resets the timer; preferences persisted; pure-logic state machine with tests
+- Both helpers are kept **off by default**, using only an in-app timer and speech bubbles — no system notifications, no extra permissions
 
 ### v0.4.0 — Quality and tests
 
-- Unit tests for core logic — **started**: `Mood.from`, weekly schedule, edge-snap geometry, clockwise perimeter crawl/corner turns/clamping and nearest-edge snapping, Pomodoro countdown/phase transitions/pause/skip/formatting, and `WindowPrefs` persistence are covered in `DeskPetTests` and run in CI; manual-interaction cooldown and decay-clock tests still need a testable clock
+- Unit tests for core logic — **started**: `Mood.from`, weekly schedule, edge-snap geometry, clockwise perimeter crawl/corner turns/clamping and nearest-edge snapping, Pomodoro countdown/phase transitions/pause/skip/formatting, sitting-reminder countdown/single-fire/snooze/interval clamping, and `WindowPrefs` persistence are covered in `DeskPetTests` and run in CI; manual-interaction cooldown and decay-clock tests still need a testable clock
 - Run tests in CI on pull requests — done (Build workflow runs `xcodebuild test`)
 - More localized UI strings if needed
 

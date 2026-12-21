@@ -33,6 +33,8 @@ enum WindowPrefs {
     private static let edgeClimbingKey = "deskpet.window.edgeClimbing"
     private static let seatEdgeKey = "deskpet.window.seatEdge"
     private static let crawlSpeedMultiplierKey = "deskpet.window.crawlSpeedMultiplier"
+    private static let sittingReminderEnabledKey = "deskpet.reminder.enabled"
+    private static let sittingReminderIntervalKey = "deskpet.reminder.interval"
 
     /// 停靠边缘的吸附阈值（单位：屏幕点）
     static let snapThreshold: CGFloat = 36
@@ -124,6 +126,34 @@ enum WindowPrefs {
     static func saveCrawlSpeedMultiplier(_ multiplier: CGFloat) {
         let clamped = min(max(multiplier, minCrawlSpeedMultiplier), maxCrawlSpeedMultiplier)
         UserDefaults.standard.set(Double(clamped), forKey: crawlSpeedMultiplierKey)
+    }
+
+    /// 久坐提醒：默认关闭，需用户在右键菜单主动开启
+    static func loadSittingReminderEnabled() -> Bool {
+        UserDefaults.standard.bool(forKey: sittingReminderEnabledKey)
+    }
+
+    static func saveSittingReminderEnabled(_ enabled: Bool) {
+        UserDefaults.standard.set(enabled, forKey: sittingReminderEnabledKey)
+    }
+
+    /// 久坐提醒间隔（秒）：默认 60 分钟；越界值回退默认，保存时夹取到允许范围
+    static func loadSittingReminderInterval() -> TimeInterval {
+        let d = UserDefaults.standard
+        guard d.object(forKey: sittingReminderIntervalKey) != nil else {
+            return SittingReminderState.defaultInterval
+        }
+        let seconds = d.double(forKey: sittingReminderIntervalKey)
+        guard seconds >= SittingReminderState.minInterval,
+              seconds <= SittingReminderState.maxInterval else {
+            return SittingReminderState.defaultInterval
+        }
+        return seconds
+    }
+
+    static func saveSittingReminderInterval(_ seconds: TimeInterval) {
+        let clamped = SittingReminderState.clampInterval(seconds)
+        UserDefaults.standard.set(Double(clamped), forKey: sittingReminderIntervalKey)
     }
 
     /// 让窗口贴到指定屏幕边缘（另一个方向夹在可见区域内），返回吸附后的窗口坐标
