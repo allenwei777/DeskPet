@@ -4,6 +4,23 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-21
+
+### Added
+
+- **Reduce Motion accessibility support** (Issue #18): reads `NSWorkspace.shared.accessibilityDisplayShouldReduceMotion` and observes `NSWorkspace.accessibilityDisplayOptionsDidChangeNotification`, so toggling the system setting applies without relaunching. When enabled, decorative hops, breathing scale, crawl stretch/squash shape changes, the corner-turn tween, drag-release settle bounce, floating hearts, and floating dozing `z`s are skipped or frozen, while movement, edge snapping, perimeter crawling, waking, bubbles, and every menu action keep working
+- `DeskPet/Sources/MotionPolicy.swift`: pure motion-policy helper for breathing scale, crawl creep scale, hop velocity, settle bounce, corner-turn progress/easing, and decorative float offsets
+- **VoiceOver support**: `PetView` is an accessibility button with localized label, role description, help text, live coat/mood/dozing value, and a press action that pats the cat; value-changed notifications fire after mood, coat, language, or dozing transitions. Standard `NSMenuItem` controls keep their localized titles
+- **Display-change recovery**: `AppDelegate` observes `NSApplication.didChangeScreenParametersNotification`; seated and crawling cats re-anchor to the same edge on the remaining visible screen, free-floating cats off-screen are clamped back via the new `WindowPrefs.clampedOrigin(origin:size:visibleFrame:)`. Notch, menu bar, and Dock avoidance continue to use each display's `visibleFrame`, and the window keeps `.fullScreenAuxiliary` for full-screen apps
+- **Coat-switching demo GIF** (Issue #20): `docs/assets/coat-switch.gif` (720×420, 10 frames, ~95 KB, loops cleanly) composited from real `PetView` renders with all five coat names in English and Chinese; linked in both READMEs and the landing-page gallery while keeping `coats.png`
+- **Tests**: `MotionPolicyTests` (7), `AccessibilityStringsTests` (1), and `ScreenRecoveryGeometryTests` (3) add 11 tests; the suite is now 86 tests
+- Bilingual accessibility strings in `Strings`, updated English/Chinese READMEs, ROADMAP, and landing page feature cards/gallery
+
+### Changed
+
+- Project version bumped to `0.7.0` (build `7`) in `project.yml` and regenerated `DeskPet/Info.plist` / `DeskPet.xcodeproj`
+- Fixed CHANGELOG comparison links (`Unreleased` now targets `v0.7.0...HEAD` and added the missing `0.6.0` / `0.7.0` compare links)
+
 ## [0.6.0] - 2026-12-21
 
 ### Added
@@ -102,7 +119,9 @@ Initial public release.
 - Privacy-first: no network, no file access, no permissions, no dependencies, no tracking
 - Project landing page published on GitHub Pages: https://allenwei777.github.io/DeskPet/
 
-[Unreleased]: https://github.com/allenwei777/DeskPet/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/allenwei777/DeskPet/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/allenwei777/DeskPet/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/allenwei777/DeskPet/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/allenwei777/DeskPet/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/allenwei777/DeskPet/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/allenwei777/DeskPet/compare/v0.2.0...v0.3.0

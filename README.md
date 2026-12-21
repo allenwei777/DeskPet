@@ -8,7 +8,7 @@
 
 **English** · [简体中文](README.zh-CN.md) · [项目介绍页 / Website](https://allenwei777.github.io/DeskPet/)
 
-A tiny cat that lives on your macOS desktop. It is transparent, always on top, draggable anywhere, can optionally sit on — or slowly inch along — the edge of your screen, speaks English or Simplified Chinese, comes in five coat colors, and its mood changes with the day of the week.
+A tiny cat that lives on your macOS desktop. It is transparent, always on top, draggable anywhere, can optionally sit on — or slowly inch along — the edge of your screen, speaks English or Simplified Chinese, comes in five coat colors, respects macOS Reduce Motion, works with VoiceOver, and its mood changes with the day of the week.
 
 ![DeskPet screenshot](docs/assets/screenshot.png)
 
@@ -29,6 +29,7 @@ A tiny cat that lives on your macOS desktop. It is transparent, always on top, d
 - **Sitting / stretch reminder** (off by default): opt in from the right-click menu and the cat bubbles a short stretch reminder with a quick hop every N minutes (default 60); clicking, petting, or snoozing resets the timer.
 - **Optional idle dozing** (off by default): after 5 / 10 (default) / 15 / 30 minutes without interaction, the cat closes its eyes with floating `z`s and slows its breathing; clicking, dragging, right-clicking, or a pomodoro/sitting-reminder event wakes it with a short bubble.
 - **Gentle motion and idle power savings**: releasing a drag adds a brief squash-and-settle bounce without changing saved position; when no jump, crawl, bubble, celebration, bounce, or blink is animating, the loop drops from 30 fps to 10 fps.
+- **Accessible by default**: honors the macOS **Reduce Motion** setting live (no relaunch needed) by disabling hops, breathing, crawl wriggle shape changes, corner tweens, settle bounce, and decorative floating while keeping movement, snapping, crawling, bubbles, and menus intact; **VoiceOver** announces the pet with localized coat/mood/dozing state and a press action to pat it.
 - **Five moods**: Super Happy, Happy, Calm, Sad, Very Sad, each with its own face, motion, and speech bubbles.
 - **Weekly automatic mood** (on by default): the cat's mood follows the weekday, going from Monday's Very Sad to Friday's Super Happy.
 - **Purely native**: Swift + AppKit, drawn entirely with `NSBezierPath`. No third-party dependencies, no XIB, no images, less than 200 KB.
@@ -62,6 +63,8 @@ Right-click → **Appearance → Coat** offers five vector coats: **Cream** (def
 
 ![Five coat themes: Cream, Orange, Tuxedo, Black, White](docs/assets/coats.png)
 
+![Coat-switching demo GIF](docs/assets/coat-switch.gif)
+
 ### Size and position
 
 - Right-click → Size: Ultra Small 50% / Small 70% / Standard 100% / Large 140% / Ultra Large 180%. The cat scales around the bottom center.
@@ -76,7 +79,7 @@ Turn it on from the right-click menu: **Snap to screen edge (top / bottom / left
 ![Screen-edge resting: bottom, top, left and right poses](docs/assets/edge-sit.png)
 
 - With the toggle on, release the cat within 36 pt of the top, bottom, left, or right edge of the **visible** screen area. It snaps to the nearest edge and uses the same seated pose rotated to face inward: 0° at the bottom, 180° at the top, ±90° at the left and right edges.
-- **Dragging it away releases it** back to the normal floating pose. Edges follow the current display; on multi-display setups the cat snaps to the edge of the screen it is on.
+- **Dragging it away releases it** back to the normal floating pose. Edges follow the current display; on multi-display setups the cat snaps to the edge of the screen it is on. When a display is unplugged or the resolution / menu bar / Dock height changes, the cat re-anchors to the same edge on the remaining visible screen; a free-floating cat stranded off-screen is clamped back into the current visible area.
 - The target is the screen's visible area, so it never hides under the Dock, the menu bar, or the notch area. If no edge is close enough, it simply stays where you dropped it.
 - Changing the size while seated keeps the cat anchored to the same edge. **Reset Position** also releases it from the edge. Speech bubbles stay upright regardless of the pet's rotation.
 - The setting and the current edge are remembered across launches (`deskpet.window.edgeSitting`, `deskpet.window.seatEdge`). Existing users stay in free-floating mode until they enable it.
@@ -94,7 +97,7 @@ Turn it on from the right-click menu: **Crawl along screen edges**. It is a sepa
 - **Dragging always wins**: as soon as you drag the cat it stops crawling and returns to normal floating; dropping it near an edge again starts the crawl anew. Clicking still triggers the usual hop and speech bubble.
 - **Right-click pauses crawling**: right-clicking the cat while it is crawling pauses it (frozen in place, including phase and corner turning) while the context menu is open, then resumes the original crawl from the same spot and phase as soon as the menu closes. The **Crawl along screen edges** toggle is not changed; if you turn it off or reset the position from the menu, that action naturally stops the crawl.
 - If both edge toggles are on, releasing near an edge starts crawling; turning crawling off leaves the cat resting in place. If only crawling is on, turning it off releases the cat to float freely.
-- Changing the size or multi-display setups keep the cat on the correct edge. **Reset Position** releases it. The toggle is stored in `deskpet.window.edgeClimbing` (default `false`), together with `deskpet.window.seatEdge`.
+- Changing the size or multi-display setups keep the cat on the correct edge. Display changes re-anchor the crawling cat to the same edge and resync its crawl position and angle; **Reset Position** releases it. The toggle is stored in `deskpet.window.edgeClimbing` (default `false`), together with `deskpet.window.seatEdge`.
 
 ### Pomodoro focus timer (off by default)
 
@@ -131,6 +134,15 @@ A quiet companion state that only runs after you opt in; it never changes your s
 
 - Dropping the cat away from an edge plays a 0.28s squash-and-settle bounce around its bottom center; the saved window origin is unchanged, and snapping to an edge / starting a crawl skips the bounce.
 - The animation timer runs at 30 fps while jumping, crawling, blinking, fading a bubble, celebrating, or bouncing; a quiet floating or dozing cat drops to 10 fps. Time-based mood decay, crawl position saves, and bubble fades stay accurate at either rate.
+
+### Accessibility and display changes
+
+- **Reduce Motion**: DeskPet reads `NSWorkspace.shared.accessibilityDisplayShouldReduceMotion` and observes changes while running, so toggling **System Settings → Accessibility → Display → Reduce motion** applies immediately without relaunching.
+  - When enabled, decorative hops, breathing scale, crawl stretch/squash shape changes, the 0.24s corner-turn tween, drag-release settle bounce, floating hearts, and floating dozing `z`s are skipped or frozen. The cat still moves, snaps, crawls around the perimeter, wakes from dozing, shows speech bubbles, and keeps every menu action working.
+  - The pure decision logic lives in `MotionPolicy` (`DeskPet/Sources/MotionPolicy.swift`) and is unit-tested.
+- **VoiceOver**: the pet is exposed as an accessibility button with a localized label, role description, help text, and a live value such as `Coat: Cream, Mood: Happy` (or `Dozing` while resting). Pressing the VoiceOver action pats the cat (`react()`), and value changes are announced after mood, coat, language, or dozing transitions. Context-menu items remain standard `NSMenuItem`s so VoiceOver reads their localized titles.
+- **Displays, notch, and full screen**: all edge geometry uses each screen's `visibleFrame`, so the cat stays clear of the menu bar, Dock, and notch cutout. The pet window keeps `.canJoinAllSpaces`, `.stationary`, and `.fullScreenAuxiliary` so it can float over full-screen apps. On connect/disconnect or resolution changes, seated and crawling states re-anchor to the same edge and floating positions are clamped back on-screen.
+- No network access, extra file access, additional permissions, or third-party dependencies are added for either feature.
 
 ### Mood system
 
@@ -183,7 +195,7 @@ open build/DeskPet.app # run
 - With only Command Line Tools, it falls back to compiling directly with `swiftc`.
 - `package.sh` compiles arm64 and x86_64 separately and merges them into a universal binary with `lipo`.
 - You can also open `DeskPet.xcodeproj` in Xcode and run it there.
-- Run the unit tests (requires full Xcode): `xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`. The suite currently has 75 tests covering mood logic, edge snapping/crawling, crawl speed, pomodoro, sitting reminder, nap state/preferences, settle bounce math, animation cadence, language resolution/localized strings, and coat themes; pull requests run them automatically in CI.
+- Run the unit tests (requires full Xcode): `xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`. The suite currently has 86 tests covering mood logic, edge snapping/crawling, crawl speed, display-change recovery geometry, pomodoro, sitting reminder, nap state/preferences, settle bounce math, animation cadence, Reduce Motion policy, language resolution/localized strings, accessibility strings, and coat themes; pull requests run them automatically in CI.
 
 ## Project structure
 
@@ -200,6 +212,7 @@ DeskPet/
     SittingReminder.swift Sitting reminder state machine
     NapState.swift       Idle dozing state machine and preference persistence
     CompanionMotion.swift Settle bounce math and animation cadence policy
+    MotionPolicy.swift   Reduce Motion animation policy
   DeskPet/Info.plist     Generated by xcodegen from project.yml
   DeskPetTests/          XCTest unit tests for core logic
   DeskPet.xcodeproj/     Xcode project (generated by xcodegen)
