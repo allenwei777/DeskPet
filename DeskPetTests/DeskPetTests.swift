@@ -99,11 +99,38 @@ final class WindowPrefsTests: XCTestCase {
         XCTAssertNil(WindowPrefs.snapPosition(frame: frame(x: 300, y: -220), visibleFrame: visible))
     }
 
-    func testHorizontalClampingWhenSnapped() {
-        let left = WindowPrefs.snapPosition(frame: frame(x: -120, y: 70), visibleFrame: visible)
-        XCTAssertEqual(left?.origin.x, 0)
-        let right = WindowPrefs.snapPosition(frame: frame(x: 1380, y: 70), visibleFrame: visible)
-        XCTAssertEqual(right?.origin.x, 1240)
+    func testHorizontalClampingForBottomSnap() {
+        let left = WindowPrefs.originFor(edge: .bottom, frame: frame(x: -120, y: 70), visibleFrame: visible)
+        XCTAssertEqual(left, NSPoint(x: 0, y: 64))
+        let right = WindowPrefs.originFor(edge: .bottom, frame: frame(x: 1380, y: 70), visibleFrame: visible)
+        XCTAssertEqual(right, NSPoint(x: 1240, y: 64))
+    }
+
+    func testSnapToLeftEdge() {
+        let near = WindowPrefs.snapPosition(frame: frame(x: visible.minX + 20, y: 300), visibleFrame: visible)
+        XCTAssertEqual(near?.edge, .left)
+        XCTAssertEqual(near?.origin, NSPoint(x: 0, y: 300))
+        // Dragged past the left edge
+        let past = WindowPrefs.snapPosition(frame: frame(x: -40, y: 300), visibleFrame: visible)
+        XCTAssertEqual(past?.edge, .left)
+        XCTAssertEqual(past?.origin, NSPoint(x: 0, y: 300))
+    }
+
+    func testSnapToRightEdge() {
+        let near = WindowPrefs.snapPosition(frame: frame(x: visible.maxX - 200 - 20, y: 300), visibleFrame: visible)
+        XCTAssertEqual(near?.edge, .right)
+        XCTAssertEqual(near?.origin, NSPoint(x: 1240, y: 300))
+        // Dragged past the right edge
+        let past = WindowPrefs.snapPosition(frame: frame(x: 1420, y: 300), visibleFrame: visible)
+        XCTAssertEqual(past?.edge, .right)
+        XCTAssertEqual(past?.origin, NSPoint(x: 1240, y: 300))
+    }
+
+    func testVerticalClampingForSideEdges() {
+        let left = WindowPrefs.originFor(edge: .left, frame: frame(x: 10, y: 700), visibleFrame: visible)
+        XCTAssertEqual(left, NSPoint(x: 0, y: 664))
+        let right = WindowPrefs.originFor(edge: .right, frame: frame(x: 10, y: -50), visibleFrame: visible)
+        XCTAssertEqual(right, NSPoint(x: 1240, y: 64))
     }
 
     func testOriginForEdgeUsesSecondDisplayCoordinates() {
@@ -112,6 +139,10 @@ final class WindowPrefsTests: XCTestCase {
         XCTAssertEqual(bottom, NSPoint(x: 2800, y: 128))
         let top = WindowPrefs.originFor(edge: .top, frame: frame(x: 4200, y: 1100), visibleFrame: second)
         XCTAssertEqual(top, NSPoint(x: 4088, y: 1013))
+        let left = WindowPrefs.originFor(edge: .left, frame: frame(x: 2600, y: 500), visibleFrame: second)
+        XCTAssertEqual(left, NSPoint(x: 2560, y: 500))
+        let right = WindowPrefs.originFor(edge: .right, frame: frame(x: 4200, y: 500), visibleFrame: second)
+        XCTAssertEqual(right, NSPoint(x: 4088, y: 500))
     }
 }
 

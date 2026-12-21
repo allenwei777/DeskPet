@@ -143,7 +143,7 @@ final class PetView: NSView {
         }
     }
 
-    /// 靠近当前屏幕可见区域的底部或顶部边缘时吸附并切换坐姿
+    /// 靠近当前屏幕可见区域的上/下/左/右边缘时吸附并切换坐姿
     @discardableResult
     private func snapToEdgeIfNeeded() -> Bool {
         guard WindowPrefs.loadEdgeSitting(), let window = window else { return false }
@@ -213,8 +213,8 @@ final class PetView: NSView {
         weeklyItem.state = moodStore.weeklyScheduleEnabled ? .on : .off
         menu.addItem(weeklyItem)
 
-        // 坐屏幕边缘：默认关闭，主动开启后松手靠近屏幕底/顶部才会吸附
-        let edgeItem = NSMenuItem(title: "坐屏幕边缘（底部 / 顶部）",
+        // 贴靠屏幕边缘：默认关闭，主动开启后松手靠近屏幕上/下/左/右边缘才会吸附
+        let edgeItem = NSMenuItem(title: "贴靠屏幕边缘（上 / 下 / 左 / 右）",
                                   action: #selector(toggleEdgeSitting(_:)), keyEquivalent: "")
         edgeItem.target = self
         edgeItem.state = WindowPrefs.loadEdgeSitting() ? .on : .off
@@ -371,9 +371,9 @@ final class PetView: NSView {
         ctx.cgContext.scaleBy(x: scale, y: scale)
 
         let cx = WindowPrefs.designSize.width / 2
-        let hangingTop = seatEdge == .top
-        let seatedBottom = seatEdge == .bottom
-        let baseY: CGFloat = (seatedBottom ? 10 : 22) + jumpY
+        let centerY = WindowPrefs.designSize.height / 2
+        let seated = seatEdge != nil
+        let baseY: CGFloat = (seated ? 10 : 22) + jumpY
 
         // 情绪影响呼吸节奏：开心时快些，难过时慢些
         let breatheSpeed: CGFloat
@@ -386,36 +386,40 @@ final class PetView: NSView {
         }
         let breathe = 1.0 + sin(time * breatheSpeed) * 0.013
 
-        if hangingTop {
-            // 顶部边缘：猫用两只前爪扒住屏幕顶部边缘，身体自然垂在下方，表情保持正向可读
-            let hangBaseY: CGFloat = 36
-            ctx.saveGraphicsState()
-            ctx.cgContext.translateBy(x: cx, y: hangBaseY)
-            ctx.cgContext.scaleBy(x: 1, y: breathe)
-            ctx.cgContext.translateBy(x: -cx, y: -hangBaseY)
-            drawCat(centerX: cx, baseY: hangBaseY, seated: false, hanging: true)
-            ctx.restoreGraphicsState()
-        } else {
-            ctx.saveGraphicsState()
-            // 以底部中心为锚点做呼吸缩放
-            ctx.cgContext.translateBy(x: cx, y: baseY)
-            ctx.cgContext.scaleBy(x: 1, y: breathe)
-            ctx.cgContext.translateBy(x: -cx, y: -baseY)
-            drawCat(centerX: cx, baseY: baseY, seated: seatedBottom)
-            if moodStore.mood == .superHappy {
-                // 超级快乐：头两侧飘小爱心
-                drawHeart(at: NSPoint(x: cx - 86, y: baseY + 112 + sin(time * 3) * 5), size: 14)
-                drawHeart(at: NSPoint(x: cx + 80, y: baseY + 98 + cos(time * 2.6) * 5), size: 11)
+        ctx.saveGraphicsState()
+        if let edge = seatEdge {
+            // 四边停靠都用同一套底部坐姿，以窗口中心为轴按吸附方向旋转：
+            // 底边 0°，顶边 180°，左边 -90°，右边 +90°
+            ctx.cgContext.translateBy(x: cx, y: centerY)
+            switch edge {
+            case .bottom: break
+            case .top: ctx.cgContext.rotate(by: .pi)
+            case .left: ctx.cgContext.rotate(by: -.pi / 2)
+            case .right: ctx.cgContext.rotate(by: .pi / 2)
             }
-            ctx.restoreGraphicsState()
+            ctx.cgContext.translateBy(x: -cx, y: -centerY)
         }
+        // 以底部中心为锚点做呼吸缩放
+        ctx.cgContext.translateBy(x: cx, y: baseY)
+        ctx.cgContext.scaleBy(x: 1, y: breathe)
+        ctx.cgContext.translateBy(x: -cx, y: -baseY)
+        drawCat(centerX: cx, baseY: baseY, seated: seated)
+        if moodStore.mood == .superHappy {
+            // 超级快乐：头两侧飘小爱心（随坐姿一起旋转）
+            drawHeart(at: NSPoint(x: cx - 86, y: baseY + 112 + sin(time * 3) * 5), size: 14)
+            drawHeart(at: NSPoint(x: cx + 80, y: baseY + 98 + cos(time * 2.6) * 5), size: 11)
+        }
+        ctx.restoreGraphicsState()
 
         if bubbleAlpha > 0 {
-            if hangingTop {
-                // 扒在顶部时气泡放在猫下方，尖角朝上
-                drawBubble(text: bubbleText, alpha: bubbleAlpha, centerX: cx, bottomY: 2, tailUp: true)
-            } else {
+            // 气泡保持正向可读：底边在上方，顶边在下方，左边放上方，右边放下方，尽量不挡住猫
+            switch seatEdge {
+            case .none, .bottom:
                 drawBubble(text: bubbleText, alpha: bubbleAlpha, centerX: cx, bottomY: baseY + 146)
+            case .top, .right:
+                drawBubble(text: bubbleText, alpha: bubbleAlpha, centerX: cx, bottomY: 2, tailUp: true)
+            case .left:
+                drawBubble(text: bubbleText, alpha: bubbleAlpha, centerX: cx, bottomY: 158)
             }
         }
     }
@@ -446,52 +450,12 @@ final class PetView: NSView {
         p.fill()
     }
 
-    private func drawCat(centerX cx: CGFloat, baseY: CGFloat, seated: Bool = false, hanging: Bool = false) {
+    private func drawCat(centerX cx: CGFloat, baseY: CGFloat, seated: Bool = false) {
         let mood = moodStore.mood
         let outline = NSColor(calibratedRed: 0.29, green: 0.22, blue: 0.20, alpha: 1)
         let fur = NSColor(calibratedRed: 1.0, green: 0.97, blue: 0.93, alpha: 1)
         let earInner = NSColor(calibratedRed: 1.0, green: 0.78, blue: 0.82, alpha: 1)
         let ink = NSColor(calibratedRed: 0.16, green: 0.13, blue: 0.12, alpha: 1)
-
-        // 顶部停靠：两只小爪子扒在窗口顶部（屏幕边缘），短手臂藏在耳朵后面
-        if hanging {
-            for side: CGFloat in [-1, 1] {
-                // 短手臂：从肩膀向上伸到顶部，尽量藏在耳朵和身体后面
-                let arm = NSBezierPath()
-                arm.move(to: NSPoint(x: cx + side * 44, y: baseY + 96))
-                arm.curve(to: NSPoint(x: cx + side * 42, y: 182),
-                          controlPoint1: NSPoint(x: cx + side * 62, y: baseY + 126),
-                          controlPoint2: NSPoint(x: cx + side * 56, y: 166))
-                arm.lineWidth = 16
-                arm.lineCapStyle = .round
-                outline.setStroke()
-                arm.stroke()
-                arm.lineWidth = 11
-                fur.setStroke()
-                arm.stroke()
-
-                // 搭在顶部边缘的爪子：位置在耳朵外侧上方，圆润一点
-                let pawW: CGFloat = 30
-                let pawH: CGFloat = 16
-                let pawX: CGFloat = side < 0 ? cx - 60 : cx + 30
-                let pawRect = NSRect(x: pawX, y: 180, width: pawW, height: pawH)
-                let paw = NSBezierPath(roundedRect: pawRect, xRadius: 8, yRadius: 8)
-                fur.setFill()
-                paw.fill()
-                outline.setStroke()
-                paw.lineWidth = 2.6
-                paw.stroke()
-                let toe = NSBezierPath()
-                toe.move(to: NSPoint(x: pawX + 10, y: 183))
-                toe.line(to: NSPoint(x: pawX + 10, y: 189))
-                toe.move(to: NSPoint(x: pawX + 20, y: 183))
-                toe.line(to: NSPoint(x: pawX + 20, y: 189))
-                toe.lineWidth = 2
-                toe.lineCapStyle = .round
-                outline.setStroke()
-                toe.stroke()
-            }
-        }
 
         // 尾巴（先画，压在身体后面）；坐姿时收拢在身体右下角
         let tail = NSBezierPath()

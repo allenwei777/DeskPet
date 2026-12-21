@@ -12,14 +12,13 @@ All notable changes to this project are documented in this file. The format foll
 - Issue templates: bug report and feature request
 - GitHub Actions CI: build check on pull requests and pushes to `main`
 - GitHub Actions release workflow: pushing a `v*` tag packages `DeskPet.zip` and `DeskPet.dmg` and creates a GitHub Release with generated notes
-- Opt-in **screen-edge sitting**: right-click menu toggle `Sit on Screen Edge (Bottom / Top)`, snap on release within 36 pt of the visible bottom/top edge, seated bottom pose and paws-on-edge top pose, drag-away release, edge anchoring on resize, persisted edge preference, multi-display visible-frame handling
-- `docs/assets/edge-sit.png` showing both edge poses
+- Opt-in **screen-edge resting**: right-click menu toggle `贴靠屏幕边缘（上 / 下 / 左 / 右）`, snap on release within 36 pt of any of the four visible edges (top / bottom / left / right); one seated pose rotated by edge (bottom 0°, top 180°, left/right ±90°), drag-away release, edge anchoring on resize, persisted edge preference, multi-display visible-frame handling, upright speech bubbles
+- `docs/assets/edge-sit.png` showing all four edge poses
 - XCTest target `DeskPetTests` covering mood thresholds, weekly schedule, edge-snap geometry, and `WindowPrefs` persistence; Build workflow now runs `xcodebuild test`
 
 ### Fixed
 
 - Screen-edge snapping no longer requires releasing exactly at the visible-area boundary: dragging the cat past the bottom/top edge (for example over the Dock or menu bar) now snaps to that edge instead of silently failing
-- Redesigned the top-edge pose with short arms and paws resting over the edge, replacing the long looping arms
 
 ### Changed
 

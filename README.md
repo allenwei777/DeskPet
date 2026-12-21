@@ -19,7 +19,7 @@ A tiny cat that lives on your macOS desktop. It is transparent, always on top, d
 - **Transparent floating window**: borderless, always on top, and visible across every desktop space; no Dock icon.
 - **Drag anywhere**: grab the cat and drop it anywhere; the position is remembered across restarts. Reset it from the menu at any time.
 - **Five sizes**: 50% / 70% / 100% / 140% / 180%, scaling around the bottom center.
-- **Optional screen-edge sitting** (off by default): release the cat near the bottom or top of a display and it settles onto that edge — sitting at the bottom or gripping the top with its paws. Drag it away to float freely again.
+- **Optional screen-edge resting** (off by default): release the cat near any of the four edges of a display and it settles there — the same seated pose is rotated to face inward from the bottom, top, left, or right edge. Drag it away to float freely again.
 - **Five moods**: Super Happy, Happy, Calm, Sad, Very Sad, each with its own face, motion, and speech bubbles.
 - **Weekly automatic mood** (on by default): the cat's mood follows the weekday, going from Monday's Very Sad to Friday's Super Happy.
 - **Purely native**: Swift + AppKit, drawn entirely with `NSBezierPath`. No third-party dependencies, no XIB, no images, less than 200 KB.
@@ -52,16 +52,16 @@ Requirements: macOS 13.0 or later. Universal binary for both Apple Silicon and I
 - Right-click → **Reset Position (bottom-right)** restores the default position.
 - Storage keys: `deskpet.window.scale`, `deskpet.window.origin.x/y`.
 
-### Screen-edge sitting (off by default)
+### Screen-edge resting (off by default)
 
-Turn it on from the right-click menu: **Sit on Screen Edge (Bottom / Top)**.
+Turn it on from the right-click menu: **贴靠屏幕边缘（上 / 下 / 左 / 右）** (rest on screen edge: top / bottom / left / right).
 
-![Screen-edge sitting: top edge and bottom edge poses](docs/assets/edge-sit.png)
+![Screen-edge resting: bottom, top, left and right poses](docs/assets/edge-sit.png)
 
-- With the toggle on, release the cat within 36 pt of the bottom or top of the **visible** screen area. It snaps to that edge and switches pose: a seated cat with tucked paws and a curled tail on the bottom edge, or a cat holding the top edge with both paws on top.
+- With the toggle on, release the cat within 36 pt of the top, bottom, left, or right edge of the **visible** screen area. It snaps to the nearest edge and uses the same seated pose rotated to face inward: 0° at the bottom, 180° at the top, ±90° at the left and right edges.
 - **Dragging it away releases it** back to the normal floating pose. Edges follow the current display; on multi-display setups the cat snaps to the edge of the screen it is on.
-- The target is the screen's visible area, so it never hides under the Dock or the menu bar. If neither edge is close enough, it simply stays where you dropped it.
-- Changing the size while seated keeps the cat anchored to the same edge. **Reset Position** also releases it from the edge.
+- The target is the screen's visible area, so it never hides under the Dock, the menu bar, or the notch area. If no edge is close enough, it simply stays where you dropped it.
+- Changing the size while seated keeps the cat anchored to the same edge. **Reset Position** also releases it from the edge. Speech bubbles stay upright regardless of the pet's rotation.
 - The setting and the current edge are remembered across launches (`deskpet.window.edgeSitting`, `deskpet.window.seatEdge`). Existing users stay in free-floating mode until they enable it.
 
 ### Mood system
