@@ -38,6 +38,8 @@ final class PetView: NSView {
     private var crawlTurnFromAngle: CGFloat = 0
     private var crawlTurnProgress: CGFloat = 1
     private let crawlTurnDuration: CGFloat = 0.24
+    /// 蠕动速度倍率（默认 1×），可在右键「蠕动速度」子菜单调整
+    private var crawlSpeedMultiplier: CGFloat = WindowPrefs.loadCrawlSpeedMultiplier()
 
     private let scalePresets: [(title: String, scale: CGFloat)] = [
         ("超小 50%", 0.5),
@@ -262,7 +264,7 @@ final class PetView: NSView {
         guard crawling, let edge = seatEdge, let window = window,
               let screen = screenContaining(window.frame) else { return }
         let pulse = 0.5 + 0.5 * sin(crawlPhase)   // 0 ~ 1：伸展阶段走得快，收缩阶段走得慢
-        let step = WindowPrefs.crawlSpeed * dt * (0.4 + 0.6 * pulse)
+        let step = WindowPrefs.crawlBaseSpeed * crawlSpeedMultiplier * dt * (0.4 + 0.6 * pulse)
         let next = WindowPrefs.advanceAroundPerimeter(origin: crawlOrigin, edge: edge,
                                                       distance: step,
                                                       size: window.frame.size,
@@ -351,6 +353,19 @@ final class PetView: NSView {
         climbItem.target = self
         climbItem.state = WindowPrefs.loadEdgeClimbing() ? .on : .off
         menu.addItem(climbItem)
+
+        // 蠕动速度子菜单：慢 / 标准 / 快 / 飞快，选中后立即生效并记住
+        let speedItem = NSMenuItem(title: "蠕动速度", action: nil, keyEquivalent: "")
+        let speedMenu = NSMenu()
+        for preset in WindowPrefs.crawlSpeedPresets {
+            let item = NSMenuItem(title: preset.title, action: #selector(changeCrawlSpeed(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = Double(preset.multiplier)
+            item.state = abs(preset.multiplier - crawlSpeedMultiplier) < 0.001 ? .on : .off
+            speedMenu.addItem(item)
+        }
+        speedItem.submenu = speedMenu
+        menu.addItem(speedItem)
         menu.addItem(.separator())
 
         let petItem = NSMenuItem(title: "摸摸头", action: #selector(react), keyEquivalent: "")
@@ -472,6 +487,14 @@ final class PetView: NSView {
                 }
             }
         }
+    }
+
+    @objc private func changeCrawlSpeed(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? Double else { return }
+        crawlSpeedMultiplier = CGFloat(raw)
+        WindowPrefs.saveCrawlSpeedMultiplier(crawlSpeedMultiplier)
+        let shortTitle = sender.title.components(separatedBy: "（").first ?? sender.title
+        showBubble("速度：\(shortTitle)")
     }
 
     @objc private func changeScale(_ sender: NSMenuItem) {

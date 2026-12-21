@@ -14,6 +14,12 @@ enum SeatEdge: String {
     case right
 }
 
+/// 蠕动速度档位
+struct CrawlSpeedPreset {
+    let title: String
+    let multiplier: CGFloat
+}
+
 /// 窗口大小与位置的持久化
 enum WindowPrefs {
     /// 绘制用的设计坐标系：所有绘制都基于 200×200，窗口大小 = 200 × scale
@@ -26,11 +32,22 @@ enum WindowPrefs {
     private static let edgeSittingKey = "deskpet.window.edgeSitting"
     private static let edgeClimbingKey = "deskpet.window.edgeClimbing"
     private static let seatEdgeKey = "deskpet.window.seatEdge"
+    private static let crawlSpeedMultiplierKey = "deskpet.window.crawlSpeedMultiplier"
 
     /// 停靠边缘的吸附阈值（单位：屏幕点）
     static let snapThreshold: CGFloat = 36
-    /// 沿边缘蠕动攀爬的速度上限（单位：屏幕点/秒）
-    static let crawlSpeed: CGFloat = 22
+    /// 沿边缘蠕动攀爬的标准基准速度上限（单位：屏幕点/秒），实际速度 = 基准 × 倍率
+    static let crawlBaseSpeed: CGFloat = 22
+    static let defaultCrawlSpeedMultiplier: CGFloat = 1.0
+    static let minCrawlSpeedMultiplier: CGFloat = 0.3
+    static let maxCrawlSpeedMultiplier: CGFloat = 3.0
+    /// 右键菜单提供的速度档位
+    static let crawlSpeedPresets: [CrawlSpeedPreset] = [
+        CrawlSpeedPreset(title: "慢（0.6×）", multiplier: 0.6),
+        CrawlSpeedPreset(title: "标准（1×）", multiplier: 1.0),
+        CrawlSpeedPreset(title: "快（1.5×）", multiplier: 1.5),
+        CrawlSpeedPreset(title: "飞快（2×）", multiplier: 2.0),
+    ]
 
     static func loadScale() -> CGFloat {
         let d = UserDefaults.standard
@@ -93,6 +110,20 @@ enum WindowPrefs {
 
     static func saveEdgeClimbing(_ enabled: Bool) {
         UserDefaults.standard.set(enabled, forKey: edgeClimbingKey)
+    }
+
+    /// 蠕动速度倍率：默认 1×，持久化并限制在 0.3×～3× 之间
+    static func loadCrawlSpeedMultiplier() -> CGFloat {
+        let d = UserDefaults.standard
+        guard d.object(forKey: crawlSpeedMultiplierKey) != nil else { return defaultCrawlSpeedMultiplier }
+        let m = CGFloat(d.double(forKey: crawlSpeedMultiplierKey))
+        guard m >= minCrawlSpeedMultiplier && m <= maxCrawlSpeedMultiplier else { return defaultCrawlSpeedMultiplier }
+        return m
+    }
+
+    static func saveCrawlSpeedMultiplier(_ multiplier: CGFloat) {
+        let clamped = min(max(multiplier, minCrawlSpeedMultiplier), maxCrawlSpeedMultiplier)
+        UserDefaults.standard.set(Double(clamped), forKey: crawlSpeedMultiplierKey)
     }
 
     /// 让窗口贴到指定屏幕边缘（另一个方向夹在可见区域内），返回吸附后的窗口坐标
