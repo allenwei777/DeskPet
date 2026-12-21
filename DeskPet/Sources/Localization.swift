@@ -323,4 +323,31 @@ struct Strings {
     func sittingReminderResetBubble(minutes: Int) -> String {
         pick("已重新计时，\(minutes) 分钟后提醒～", "Restarted: \(minutes) min~")
     }
+
+    // MARK: - 空闲打盹
+
+    var napMenu: String { pick("空闲打盹", "Doze when idle") }
+    var napEnable: String { pick("开启空闲打盹", "Enable doze when idle") }
+    var napDelay: String { pick("打盹等待时间", "Idle delay") }
+
+    func napDelayPresetTitle(seconds: TimeInterval, isDefault: Bool) -> String {
+        let minutes = Int(seconds / 60)
+        if isDefault {
+            return pick("\(minutes) 分钟（默认）", "\(minutes) min (default)")
+        }
+        return pick("\(minutes) 分钟", "\(minutes) min")
+    }
+
+    func napEnabledBubble(minutes: Int) -> String {
+        pick("空闲打盹已开启，\(minutes) 分钟无互动后会打盹～", "Doze on: after \(minutes) min idle~")
+    }
+
+    var napDisabledBubble: String { pick("空闲打盹已关闭", "Doze off") }
+
+    func napDelayBubble(minutes: Int) -> String {
+        pick("打盹等待时间：\(minutes) 分钟", "Idle delay: \(minutes) min")
+    }
+
+    var napStartBubble: String { pick("呼噜…先眯一会儿～", "Zzz... dozing off~") }
+    var napWakeBubble: String { pick("唔…醒啦～", "Yawn... I'm awake~") }
 }
