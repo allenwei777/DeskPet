@@ -146,12 +146,83 @@ final class WindowPrefsTests: XCTestCase {
     }
 }
 
+final class EdgeCrawlTests: XCTestCase {
+    private let visible = NSRect(x: 0, y: 64, width: 1440, height: 800)
+    private let windowSize = NSSize(width: 200, height: 200)
+
+    func testAdvanceAlongBottomAndTopEdges() {
+        let bottom = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: 300, y: 64), edge: .bottom,
+                                                  distance: 20, direction: 1, size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(bottom.origin, NSPoint(x: 320, y: 64))
+        XCTAssertEqual(bottom.direction, 1)
+
+        let top = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: 300, y: 664), edge: .top,
+                                               distance: 20, direction: -1, size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(top.origin, NSPoint(x: 280, y: 664))
+        XCTAssertEqual(top.direction, -1)
+    }
+
+    func testAdvanceAlongLeftAndRightEdges() {
+        let left = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: 0, y: 300), edge: .left,
+                                                distance: 20, direction: 1, size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(left.origin, NSPoint(x: 0, y: 320))
+        XCTAssertEqual(left.direction, 1)
+
+        let right = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: 1240, y: 300), edge: .right,
+                                                 distance: 20, direction: -1, size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(right.origin, NSPoint(x: 1240, y: 280))
+        XCTAssertEqual(right.direction, -1)
+    }
+
+    func testAdvanceBouncesAtHorizontalEnds() {
+        let maxX = visible.maxX - windowSize.width
+        let atRight = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: maxX, y: 64), edge: .bottom,
+                                                   distance: 20, direction: 1, size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(atRight.origin, NSPoint(x: maxX, y: 64))
+        XCTAssertEqual(atRight.direction, -1)
+
+        let atLeft = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: visible.minX, y: 64), edge: .bottom,
+                                                  distance: 20, direction: -1, size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(atLeft.origin, NSPoint(x: visible.minX, y: 64))
+        XCTAssertEqual(atLeft.direction, 1)
+    }
+
+    func testAdvanceBouncesAtVerticalEnds() {
+        let maxY = visible.maxY - windowSize.height
+        let atTop = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: 1240, y: maxY), edge: .right,
+                                                 distance: 20, direction: 1, size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(atTop.origin, NSPoint(x: 1240, y: maxY))
+        XCTAssertEqual(atTop.direction, -1)
+
+        let atBottom = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: 0, y: visible.minY), edge: .left,
+                                                    distance: 20, direction: -1, size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(atBottom.origin, NSPoint(x: 0, y: visible.minY))
+        XCTAssertEqual(atBottom.direction, 1)
+    }
+
+    func testAdvanceClampsOutOfBoundsStart() {
+        let beyond = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: 2000, y: 64), edge: .bottom,
+                                                  distance: 20, direction: 1, size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(beyond.origin, NSPoint(x: visible.maxX - windowSize.width, y: 64))
+        XCTAssertEqual(beyond.direction, -1)
+    }
+
+    func testAdvanceOnSecondDisplay() {
+        let second = NSRect(x: 2560, y: 128, width: 1728, height: 1085)
+        let right = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: 4088, y: 500), edge: .right,
+                                                 distance: 16, direction: 1, size: windowSize, visibleFrame: second)
+        XCTAssertEqual(right.origin, NSPoint(x: 4088, y: 516))
+        XCTAssertEqual(right.direction, 1)
+    }
+}
+
 final class WindowPrefsPersistenceTests: XCTestCase {
     private let keys = [
         "deskpet.window.scale",
         "deskpet.window.origin.x",
         "deskpet.window.origin.y",
         "deskpet.window.edgeSitting",
+        "deskpet.window.edgeClimbing",
         "deskpet.window.seatEdge",
     ]
 
@@ -208,5 +279,16 @@ final class WindowPrefsPersistenceTests: XCTestCase {
         XCTAssertNil(WindowPrefs.loadSeatEdge())
         WindowPrefs.saveEdgeSitting(false)
         XCTAssertFalse(WindowPrefs.loadEdgeSitting())
+    }
+
+    func testEdgeClimbingPreferencePersistence() {
+        let snap = snapshotDefaults()
+        defer { restoreDefaults(snap) }
+        UserDefaults.standard.removeObject(forKey: "deskpet.window.edgeClimbing")
+        XCTAssertFalse(WindowPrefs.loadEdgeClimbing(), "edge crawling must be opt-in and off by default")
+        WindowPrefs.saveEdgeClimbing(true)
+        XCTAssertTrue(WindowPrefs.loadEdgeClimbing())
+        WindowPrefs.saveEdgeClimbing(false)
+        XCTAssertFalse(WindowPrefs.loadEdgeClimbing())
     }
 }
