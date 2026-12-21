@@ -27,6 +27,8 @@ A tiny cat that lives on your macOS desktop. It is transparent, always on top, d
 - **Optional screen-edge crawling** (off by default): an inchworm-style crawl clockwise around all four screen edges, with adjustable speed from the right-click menu. It snaps to the nearest edge when enabled off-edge, pauses and turns smoothly at corners, and stops immediately when you drag it.
 - **Pomodoro focus timer** (off by default): start a 25-minute focus session from the right-click menu; the menu shows the remaining time, a 5-minute break follows automatically, and phase endings trigger a bubble plus a brief happy reaction without changing your saved mood.
 - **Sitting / stretch reminder** (off by default): opt in from the right-click menu and the cat bubbles a short stretch reminder with a quick hop every N minutes (default 60); clicking, petting, or snoozing resets the timer.
+- **Optional idle dozing** (off by default): after 5 / 10 (default) / 15 / 30 minutes without interaction, the cat closes its eyes with floating `z`s and slows its breathing; clicking, dragging, right-clicking, or a pomodoro/sitting-reminder event wakes it with a short bubble.
+- **Gentle motion and idle power savings**: releasing a drag adds a brief squash-and-settle bounce without changing saved position; when no jump, crawl, bubble, celebration, bounce, or blink is animating, the loop drops from 30 fps to 10 fps.
 - **Five moods**: Super Happy, Happy, Calm, Sad, Very Sad, each with its own face, motion, and speech bubbles.
 - **Weekly automatic mood** (on by default): the cat's mood follows the weekday, going from Monday's Very Sad to Friday's Super Happy.
 - **Purely native**: Swift + AppKit, drawn entirely with `NSBezierPath`. No third-party dependencies, no XIB, no images, less than 200 KB.
@@ -50,7 +52,7 @@ Requirements: macOS 13.0 or later. Universal binary for both Apple Silicon and I
 |---|---|
 | Drag | Move the cat; the position is saved when you release |
 | Single click | Hop and show a speech bubble |
-| Right-click | Menu: language, appearance → coat, mood, daily auto-mood, screen-edge sitting, screen-edge crawling, crawl speed, pomodoro, sitting reminder, pet, set mood (test), size, reset position, quit |
+| Right-click | Menu: language, appearance → coat, mood, daily auto-mood, screen-edge sitting, screen-edge crawling, crawl speed, pomodoro, sitting reminder, doze when idle, pet, set mood (test), size, reset position, quit |
 
 ### Language and coat themes
 
@@ -116,6 +118,20 @@ A gentle periodic nudge to get up and move; it stays completely inside the app a
 - Clicking, petting (**Pat head**), or dragging the cat resets the countdown to the full interval; snoozing sets it to 10 minutes.
 - Settings persist in `deskpet.reminder.enabled` (default `false`) and `deskpet.reminder.interval` (seconds, default 3600; allowed 5–240 minutes, out-of-range values fall back to 60). No system notifications, permissions, network calls, or third-party dependencies.
 
+### Idle dozing (off by default)
+
+A quiet companion state that only runs after you opt in; it never changes your saved mood.
+
+- Right-click → **Doze when idle** → **Enable doze when idle** turns it on. **Idle delay** offers 5 / 10 (default) / 15 / 30 minutes; changing either setting restarts the idle countdown.
+- After the chosen idle time with no interaction, the cat closes its eyes into relaxed arcs, shows two floating `z`s, breathes more slowly, and pauses any active crawl. It does not modify `MoodStore` or the weekly automatic mood.
+- Clicking, dragging, right-clicking, or a pomodoro / sitting-reminder event wakes the cat immediately; a short `Zzz... dozing off~` / `Yawn... I'm awake~` bubble marks the transition, and the idle timer starts over.
+- Settings persist in `deskpet.nap.enabled` (default `false`) and `deskpet.nap.idleSeconds` (seconds, default 600; allowed 60–3600, invalid values fall back to 600). No notifications, permissions, network calls, or dependencies.
+
+### Settle bounce and idle cadence
+
+- Dropping the cat away from an edge plays a 0.28s squash-and-settle bounce around its bottom center; the saved window origin is unchanged, and snapping to an edge / starting a crawl skips the bounce.
+- The animation timer runs at 30 fps while jumping, crawling, blinking, fading a bubble, celebrating, or bouncing; a quiet floating or dozing cat drops to 10 fps. Time-based mood decay, crawl position saves, and bubble fades stay accurate at either rate.
+
 ### Mood system
 
 The mood value (0–100) maps to five levels:
@@ -149,7 +165,7 @@ The mood value (0–100) maps to five levels:
 - **No network**: there is no networking code at all.
 - **No local files**: it does not read Desktop, Documents, Downloads, or any other folder.
 - **No system permissions**: no camera, microphone, contacts, accessibility, notifications, or anything else.
-- **Only local write**: `~/Library/Preferences/com.allenwei777.deskpet.plist` stores size, position, mood, language, coat, and edge/crawl/reminder preferences.
+- **Only local write**: `~/Library/Preferences/com.allenwei777.deskpet.plist` stores size, position, mood, language, coat, and edge/crawl/reminder/nap preferences.
 - **No third-party dependencies, no tracking.**
 
 ## Build from source
@@ -167,7 +183,7 @@ open build/DeskPet.app # run
 - With only Command Line Tools, it falls back to compiling directly with `swiftc`.
 - `package.sh` compiles arm64 and x86_64 separately and merges them into a universal binary with `lipo`.
 - You can also open `DeskPet.xcodeproj` in Xcode and run it there.
-- Run the unit tests (requires full Xcode): `xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`. The suite currently has 60 tests covering mood logic, edge snapping/crawling, crawl speed, pomodoro, sitting reminder, language resolution/localized strings, and coat themes; pull requests run them automatically in CI.
+- Run the unit tests (requires full Xcode): `xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`. The suite currently has 75 tests covering mood logic, edge snapping/crawling, crawl speed, pomodoro, sitting reminder, nap state/preferences, settle bounce math, animation cadence, language resolution/localized strings, and coat themes; pull requests run them automatically in CI.
 
 ## Project structure
 
@@ -182,6 +198,8 @@ DeskPet/
     CoatTheme.swift      Five vector coat palettes and coat preference persistence
     Pomodoro.swift       Pomodoro timer state machine
     SittingReminder.swift Sitting reminder state machine
+    NapState.swift       Idle dozing state machine and preference persistence
+    CompanionMotion.swift Settle bounce math and animation cadence policy
   DeskPet/Info.plist     Generated by xcodegen from project.yml
   DeskPetTests/          XCTest unit tests for core logic
   DeskPet.xcodeproj/     Xcode project (generated by xcodegen)

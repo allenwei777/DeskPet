@@ -3,7 +3,9 @@ import AppKit
 final class PetView: NSView {
     // MARK: - 动画状态
     private var timer: Timer?
-    private var tickCount = 0
+    private var frameInterval: TimeInterval = AnimationCadence.activeInterval
+    private var moodTickAccumulator: CGFloat = 0
+    private var crawlSaveAccumulator: CGFloat = 0
     private var time: CGFloat = 0
     private var blink: CGFloat = 0            // 0 = 睁眼，1 = 闭眼
     private var blinking = false
@@ -11,6 +13,7 @@ final class PetView: NSView {
     private var jumpY: CGFloat = 0
     private var jumpVel: CGFloat = 0
     private var jumping = false
+    private var settleRemaining: CGFloat = 0
     private var bubbleText = ""
     private var bubbleAlpha: CGFloat = 0
 
@@ -37,6 +40,10 @@ final class PetView: NSView {
         interval: WindowPrefs.loadSittingReminderInterval()
     )
     private var lastSittingReminderDate = Date()
+
+    // MARK: - 空闲打盹（默认关闭，右键菜单主动开启）
+    private var nap = NapState(isEnabled: NapPrefs.loadEnabled(), threshold: NapPrefs.loadThreshold())
+    private var lastNapDate = Date()
 
     // MARK: - 大小（1.0 = 标准 200×200 设计尺寸）
     var scale: CGFloat = 1.0
@@ -94,11 +101,36 @@ final class PetView: NSView {
     // MARK: - 动画循环
 
     private func startAnimation() {
-        let t = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+        frameInterval = AnimationCadence.activeInterval
+        scheduleTimer(interval: frameInterval)
+    }
+
+    private func scheduleTimer(interval: TimeInterval) {
+        let t = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             self?.tick()
         }
         RunLoop.main.add(t, forMode: .common)
         timer = t
+    }
+
+    private var needsSmoothAnimation: Bool {
+        if jumping || blinking || abs(blink - (blinking ? 1 : 0)) > 0.01
+            || settleRemaining > 0 || bubbleAlpha > 0 || celebrationRemaining > 0 {
+            return true
+        }
+        if crawling && !mouseIsDown && !contextMenuOpen && !nap.isResting {
+            return true
+        }
+        return false
+    }
+
+    private func updateAnimationCadence() {
+        guard timer != nil else { return }
+        let desired = AnimationCadence.interval(needsSmoothAnimation: needsSmoothAnimation)
+        guard abs(desired - frameInterval) > 0.0001 else { return }
+        frameInterval = desired
+        timer?.invalidate()
+        scheduleTimer(interval: desired)
     }
 
     private func scheduleBlink() {
@@ -119,12 +151,14 @@ final class PetView: NSView {
     }
 
     private func tick() {
-        let dt: CGFloat = 1.0 / 30.0
+        let dt = CGFloat(frameInterval)
         time += dt
-        tickCount += 1
-        if tickCount % 30 == 0 {
+        moodTickAccumulator += dt
+        if moodTickAccumulator >= 1 {
+            moodTickAccumulator -= 1
             moodStore.tickDecay()
         }
+        advanceNap()
         advancePomodoro()
         advanceSittingReminder()
         if celebrationRemaining > 0 {
@@ -133,7 +167,7 @@ final class PetView: NSView {
                 celebrationMood = nil
             }
         }
-        if crawling && !mouseIsDown && !contextMenuOpen {
+        if crawling && !mouseIsDown && !contextMenuOpen && !nap.isResting {
             if crawlTurnProgress < 1 {
                 // 到达角落后原地停顿转向：顺时针再转 90°
                 crawlTurnProgress = min(1, crawlTurnProgress + dt / crawlTurnDuration)
@@ -162,12 +196,17 @@ final class PetView: NSView {
             }
         }
 
+        if settleRemaining > 0 {
+            settleRemaining = max(0, settleRemaining - dt)
+        }
+
         if bubbleAlpha > 0 {
-            bubbleAlpha -= 0.016
+            bubbleAlpha -= dt * 0.48
             if bubbleAlpha < 0 { bubbleAlpha = 0 }
         }
 
         needsDisplay = true
+        updateAnimationCadence()
     }
 
     // MARK: - 鼠标事件
@@ -186,6 +225,7 @@ final class PetView: NSView {
             let dy = now.y - dragStartMouse.y
             guard abs(dx) > 1 || abs(dy) > 1 else { return }
             dragging = true
+            recordInteraction(showWakeBubble: true)
             // 以当前实际位置为拖动起点，避免按住期间蠕动带来的跳变
             dragStartMouse = now
             dragStartOrigin = window?.frame.origin ?? dragStartOrigin
@@ -209,6 +249,7 @@ final class PetView: NSView {
                 if let origin = window?.frame.origin {
                     WindowPrefs.saveOrigin(origin)
                 }
+                startSettleBounce()
             }
             noteSittingReminderInteraction()
         } else {
@@ -310,8 +351,10 @@ final class PetView: NSView {
             crawlTurnFromAngle = crawlAngle
             crawlTurnProgress = 0
         }
-        // 每秒落盘一次位置，避免频繁写偏好
-        if tickCount % 30 == 0 {
+        // 每秒落盘一次位置，避免频繁写偏好（与帧率无关）
+        crawlSaveAccumulator += dt
+        if crawlSaveAccumulator >= 1 {
+            crawlSaveAccumulator -= 1
             WindowPrefs.saveOrigin(next.origin)
             WindowPrefs.saveSeatEdge(seatEdge ?? edge)
         }
@@ -356,6 +399,8 @@ final class PetView: NSView {
     }
 
     override func rightMouseDown(with event: NSEvent) {
+        // 右键菜单视为一次互动：如果正在打盹先唤醒并重新计时
+        recordInteraction(showWakeBubble: true)
         // 右键菜单期间暂停蠕动，菜单关闭后自动恢复原来的蠕动状态（不改开关偏好）
         pauseCrawlingForContextMenu()
         defer { resumeCrawlingAfterContextMenu() }
@@ -495,6 +540,31 @@ final class PetView: NSView {
 
         reminderItem.submenu = reminderMenu
         menu.addItem(reminderItem)
+
+        // 空闲打盹子菜单：默认关闭，开启后长时间无互动才会打盹，任意互动/提醒事件会唤醒
+        let napItem = NSMenuItem(title: t.napMenu, action: nil, keyEquivalent: "")
+        let napMenu = NSMenu()
+        let napToggle = NSMenuItem(title: t.napEnable, action: #selector(toggleNap(_:)), keyEquivalent: "")
+        napToggle.target = self
+        napToggle.state = nap.isEnabled ? .on : .off
+        napMenu.addItem(napToggle)
+
+        let napDelayItem = NSMenuItem(title: t.napDelay, action: nil, keyEquivalent: "")
+        let napDelayMenu = NSMenu()
+        for preset in NapState.thresholdPresets {
+            let isDefault = abs(preset - NapState.defaultThreshold) < 0.001
+            let item = NSMenuItem(title: t.napDelayPresetTitle(seconds: preset, isDefault: isDefault),
+                                  action: #selector(changeNapThreshold(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = Double(preset)
+            item.state = abs(preset - nap.threshold) < 0.001 ? .on : .off
+            napDelayMenu.addItem(item)
+        }
+        napDelayItem.submenu = napDelayMenu
+        napMenu.addItem(napDelayItem)
+        napItem.submenu = napMenu
+        menu.addItem(napItem)
+
         menu.addItem(.separator())
 
         let petItem = NSMenuItem(title: t.patHead, action: #selector(react), keyEquivalent: "")
@@ -572,11 +642,15 @@ final class PetView: NSView {
     }
 
     @objc private func react() {
-        // 用户点击 / 摸摸头都视为互动，重置久坐计时
+        // 用户点击 / 摸摸头都视为互动，唤醒打盹并重置久坐计时
+        let woke = recordInteraction(showWakeBubble: false)
         noteSittingReminderInteraction()
         // 0.35s 冷却由 MoodStore 统一管理；自动模式下仍会返回 true 以保持跳跃/气泡反馈
         let before = moodStore.mood
-        guard moodStore.interact() else { return }
+        guard moodStore.interact() else {
+            if woke { showBubble(text.napWakeBubble) }
+            return
+        }
         let after = moodStore.mood
 
         if !jumping {
@@ -589,8 +663,11 @@ final class PetView: NSView {
             case .verySad: jumpVel = 1.6
             }
         }
-        // 档位刚变化时，onMoodChange 已经冒过气泡，不再覆盖
-        if after == before {
+        if woke {
+            // 从打盹中被点醒：显示醒来气泡，平滑过渡回当前情绪
+            showBubble(text.napWakeBubble)
+        } else if after == before {
+            // 档位刚变化时，onMoodChange 已经冒过气泡，不再覆盖
             showBubble(text.moodBubbles(after).randomElement() ?? text.meow)
         }
     }
@@ -666,6 +743,8 @@ final class PetView: NSView {
     }
 
     private func handlePomodoroEvent(_ event: PomodoroEvent) {
+        // 阶段切换事件唤醒打盹，随后由阶段气泡覆盖提示
+        recordInteraction(showWakeBubble: false)
         switch event {
         case .focusFinished:
             celebratePomodoro(mood: .superHappy, bubble: text.focusFinishedBubble)
@@ -746,6 +825,7 @@ final class PetView: NSView {
     }
 
     private func notifySittingReminder() {
+        recordInteraction(showWakeBubble: false)
         showBubble(text.sittingReminderDueBubble)
         if !jumping {
             jumping = true
@@ -803,6 +883,61 @@ final class PetView: NSView {
         sittingReminder.reset()
         lastSittingReminderDate = Date()
         notifySittingReminder()
+    }
+
+    // MARK: - 空闲打盹控制
+
+    private func advanceNap() {
+        let now = Date()
+        let elapsed = now.timeIntervalSince(lastNapDate)
+        lastNapDate = now
+        guard elapsed > 0 else { return }
+        if nap.advance(by: elapsed) {
+            enterNap()
+        }
+    }
+
+    private func enterNap() {
+        jumping = false
+        jumpY = 0
+        jumpVel = 0
+        showBubble(text.napStartBubble)
+    }
+
+    /// 记录一次互动：重置打盹空闲计时并唤醒；返回是否从打盹中醒来
+    @discardableResult
+    private func recordInteraction(showWakeBubble: Bool) -> Bool {
+        lastNapDate = Date()
+        let woke = nap.noteInteraction()
+        if woke && showWakeBubble {
+            showBubble(text.napWakeBubble)
+        }
+        return woke
+    }
+
+    @objc private func toggleNap(_ sender: NSMenuItem) {
+        let enabled = !nap.isEnabled
+        nap.setEnabled(enabled)
+        NapPrefs.saveEnabled(enabled)
+        lastNapDate = Date()
+        if enabled {
+            showBubble(text.napEnabledBubble(minutes: Int(nap.threshold / 60)))
+        } else {
+            showBubble(text.napDisabledBubble)
+        }
+    }
+
+    @objc private func changeNapThreshold(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? Double else { return }
+        nap.setThreshold(TimeInterval(raw))
+        NapPrefs.saveThreshold(nap.threshold)
+        lastNapDate = Date()
+        showBubble(text.napDelayBubble(minutes: Int(nap.threshold / 60)))
+    }
+
+    private func startSettleBounce() {
+        settleRemaining = SettleBounce.duration
+        updateAnimationCadence()
     }
 
     @objc private func changeCrawlSpeed(_ sender: NSMenuItem) {
@@ -873,6 +1008,7 @@ final class PetView: NSView {
     private func showBubble(_ text: String) {
         bubbleText = text
         bubbleAlpha = 1
+        updateAnimationCadence()
     }
 
     // MARK: - 绘制
@@ -899,7 +1035,9 @@ final class PetView: NSView {
         case .sad: breatheSpeed = 1.1
         case .verySad: breatheSpeed = 0.8
         }
-        let breathe = 1.0 + sin(time * breatheSpeed) * 0.013
+        let effectiveBreatheSpeed: CGFloat = nap.isResting ? 0.5 : breatheSpeed
+        let breatheAmplitude: CGFloat = nap.isResting ? 0.009 : 0.013
+        let breathe = 1.0 + sin(time * effectiveBreatheSpeed) * breatheAmplitude
 
         ctx.saveGraphicsState()
         if let edge = seatEdge {
@@ -918,19 +1056,27 @@ final class PetView: NSView {
             }
             ctx.cgContext.translateBy(x: -cx, y: -centerY)
         }
-        if crawling {
+        if crawling && !nap.isResting {
             // 蠕动：沿边缘方向（局部 X 轴）拉长变窄 / 收缩变宽，形成一伸一缩的蠕动波
             let creep = sin(crawlPhase)
             ctx.cgContext.translateBy(x: cx, y: baseY)
             ctx.cgContext.scaleBy(x: 1 + 0.11 * creep, y: 1 - 0.05 * creep)
             ctx.cgContext.translateBy(x: -cx, y: -baseY)
         }
+        // 松手回弹：以底部中心为锚点短暂压缩再恢复，不影响坐标
+        if settleRemaining > 0 {
+            let progress = 1 - settleRemaining / SettleBounce.duration
+            let bounce = SettleBounce.scales(progress: progress)
+            ctx.cgContext.translateBy(x: cx, y: baseY)
+            ctx.cgContext.scaleBy(x: bounce.x, y: bounce.y)
+            ctx.cgContext.translateBy(x: -cx, y: -baseY)
+        }
         // 以底部中心为锚点做呼吸缩放
         ctx.cgContext.translateBy(x: cx, y: baseY)
         ctx.cgContext.scaleBy(x: 1, y: breathe)
         ctx.cgContext.translateBy(x: -cx, y: -baseY)
-        drawCat(centerX: cx, baseY: baseY, seated: seated, mood: currentMood, palette: palette)
-        if currentMood == .superHappy {
+        drawCat(centerX: cx, baseY: baseY, seated: seated, mood: currentMood, palette: palette, dozing: nap.isResting)
+        if currentMood == .superHappy && !nap.isResting {
             // 超级快乐：头两侧飘小爱心（随坐姿一起旋转）
             drawHeart(at: NSPoint(x: cx - 86, y: baseY + 112 + sin(time * 3) * 5), size: 14, color: palette.heart)
             drawHeart(at: NSPoint(x: cx + 80, y: baseY + 98 + cos(time * 2.6) * 5), size: 11, color: palette.heart)
@@ -977,7 +1123,7 @@ final class PetView: NSView {
     }
 
     private func drawCat(centerX cx: CGFloat, baseY: CGFloat, seated: Bool = false,
-                         mood: Mood, palette: CatPalette) {
+                         mood: Mood, palette: CatPalette, dozing: Bool = false) {
         let outline = palette.outline
         let fur = palette.fur
         let earInner = palette.earInner
@@ -1087,14 +1233,18 @@ final class PetView: NSView {
             }
         }
 
-        // 腮红：随情绪变淡
+        // 腮红：随情绪变淡；打盹时保持柔和的淡腮红
         let blushAlpha: CGFloat
-        switch mood {
-        case .superHappy: blushAlpha = 0.85
-        case .happy: blushAlpha = 0.60
-        case .calm: blushAlpha = 0.45
-        case .sad: blushAlpha = 0.15
-        case .verySad: blushAlpha = 0
+        if dozing {
+            blushAlpha = 0.35
+        } else {
+            switch mood {
+            case .superHappy: blushAlpha = 0.85
+            case .happy: blushAlpha = 0.60
+            case .calm: blushAlpha = 0.45
+            case .sad: blushAlpha = 0.15
+            case .verySad: blushAlpha = 0
+            }
         }
         if blushAlpha > 0 {
             palette.blush.withAlphaComponent(blushAlpha).setFill()
@@ -1102,7 +1252,20 @@ final class PetView: NSView {
             NSBezierPath(ovalIn: NSRect(x: cx + 27, y: baseY + 44, width: 17, height: 10)).fill()
         }
 
-        // 眼睛：随情绪换表情
+        // 眼睛：打盹时是放松的闭眼弧线；否则随情绪换表情
+        if dozing {
+            for sx: CGFloat in [-24, 24] {
+                let arc = NSBezierPath()
+                arc.move(to: NSPoint(x: cx + sx - 8, y: baseY + 62))
+                arc.curve(to: NSPoint(x: cx + sx + 8, y: baseY + 62),
+                          controlPoint1: NSPoint(x: cx + sx - 4, y: baseY + 56),
+                          controlPoint2: NSPoint(x: cx + sx + 4, y: baseY + 56))
+                arc.lineWidth = 2.6
+                arc.lineCapStyle = .round
+                ink.setStroke()
+                arc.stroke()
+            }
+        } else {
         switch mood {
         case .superHappy:
             // 笑成 ^ ^ 的月牙眼
@@ -1152,6 +1315,7 @@ final class PetView: NSView {
                 drawTear(center: NSPoint(x: cx - 31, y: baseY + 47), size: 6, color: palette.tear)
             }
         }
+        }
 
         // 鼻子
         let nose = NSBezierPath()
@@ -1163,8 +1327,15 @@ final class PetView: NSView {
         palette.nose.setFill()
         nose.fill()
 
-        // 嘴巴：随情绪变弧度
+        // 嘴巴：打盹时是小而平缓的放松嘴型；否则随情绪变弧度
         let mouth = NSBezierPath()
+        if dozing {
+            mouth.move(to: NSPoint(x: cx - 5, y: baseY + 45))
+            mouth.curve(to: NSPoint(x: cx + 5, y: baseY + 45),
+                        controlPoint1: NSPoint(x: cx - 2, y: baseY + 42),
+                        controlPoint2: NSPoint(x: cx + 2, y: baseY + 42))
+            mouth.lineWidth = 2
+        } else {
         switch mood {
         case .superHappy:
             // 大大的 U 形笑
@@ -1205,9 +1376,32 @@ final class PetView: NSView {
                         controlPoint2: NSPoint(x: cx + 5, y: baseY + 52))
             mouth.lineWidth = 2.4
         }
+        }
         mouth.lineCapStyle = .round
         ink.setStroke()
         mouth.stroke()
+
+        if dozing {
+            drawSleepZ(centerX: cx, baseY: baseY, ink: ink)
+        }
+    }
+
+    /// 打盹时在头侧画两颗缓慢上下浮动的 z，随猫的绘制坐标系一起旋转
+    private func drawSleepZ(centerX cx: CGFloat, baseY: CGFloat, ink: NSColor) {
+        let float1 = sin(time * 2.2) * 2.5
+        let float2 = cos(time * 1.8) * 2.0
+        let attrs1: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 10, weight: .bold),
+            .foregroundColor: ink.withAlphaComponent(0.70),
+        ]
+        NSAttributedString(string: "z", attributes: attrs1)
+            .draw(at: NSPoint(x: cx + 54, y: baseY + 118 + float1))
+        let attrs2: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 13, weight: .bold),
+            .foregroundColor: ink.withAlphaComponent(0.85),
+        ]
+        NSAttributedString(string: "z", attributes: attrs2)
+            .draw(at: NSPoint(x: cx + 67, y: baseY + 131 + float2))
     }
 
     private func drawBubble(text: String, alpha: CGFloat, centerX cx: CGFloat, bottomY: CGFloat, tailUp: Bool = false) {
