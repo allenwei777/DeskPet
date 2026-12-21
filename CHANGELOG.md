@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
 ### Fixed
 
 - Manual mood decay now restarts its 2-minute window on click / pet, matching the documented "decays by 1 every 2 minutes without interaction" behavior; setting a mood from the menu and switching from auto mode back to manual also restart the decay clock instead of deducting earlier time
@@ -68,7 +70,8 @@ Initial public release.
 - Privacy-first: no network, no file access, no permissions, no dependencies, no tracking
 - Project landing page published on GitHub Pages: https://allenwei777.github.io/DeskPet/
 
-[Unreleased]: https://github.com/allenwei777/DeskPet/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/allenwei777/DeskPet/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/allenwei777/DeskPet/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/allenwei777/DeskPet/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/allenwei777/DeskPet/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/allenwei777/DeskPet/releases/tag/v0.1.0
