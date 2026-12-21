@@ -522,7 +522,7 @@ final class SittingReminderTests: XCTestCase {
         XCTAssertFalse(state.advance(by: 5000))
         XCTAssertEqual(state.remaining, 60 * 60)
         XCTAssertEqual(state.formattedRemaining, "60:00")
-        XCTAssertEqual(SittingReminderState.intervalPresets, [TimeInterval(30 * 60), 45 * 60, 60 * 60, 90 * 60])
+        XCTAssertEqual(SittingReminderState.intervalPresets, [TimeInterval(30 * 60), TimeInterval(45 * 60), TimeInterval(60 * 60), TimeInterval(90 * 60)])
     }
 
     func testEnableAdvanceAndFireOncePerInterval() {
