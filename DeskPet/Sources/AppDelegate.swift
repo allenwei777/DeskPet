@@ -155,17 +155,22 @@ enum WindowPrefs {
         UserDefaults.standard.set(Double(clamped), forKey: sittingReminderIntervalKey)
     }
 
+    /// 把窗口原点夹在指定屏幕的可见区域内（分辨率变化、拔掉显示器后避免宠物留在屏幕外）
+    static func clampedOrigin(origin: NSPoint, size: NSSize, visibleFrame: NSRect) -> NSPoint {
+        let maxX = max(visibleFrame.minX, visibleFrame.maxX - size.width)
+        let maxY = max(visibleFrame.minY, visibleFrame.maxY - size.height)
+        return NSPoint(x: min(max(origin.x, visibleFrame.minX), maxX),
+                       y: min(max(origin.y, visibleFrame.minY), maxY))
+    }
+
     /// 让窗口贴到指定屏幕边缘（另一个方向夹在可见区域内），返回吸附后的窗口坐标
     static func originFor(edge: SeatEdge, frame: NSRect, visibleFrame: NSRect) -> NSPoint {
-        let maxX = max(visibleFrame.minX, visibleFrame.maxX - frame.width)
-        let maxY = max(visibleFrame.minY, visibleFrame.maxY - frame.height)
-        let clampedX = min(max(frame.minX, visibleFrame.minX), maxX)
-        let clampedY = min(max(frame.minY, visibleFrame.minY), maxY)
+        let clamped = clampedOrigin(origin: frame.origin, size: frame.size, visibleFrame: visibleFrame)
         switch edge {
-        case .bottom: return NSPoint(x: clampedX, y: visibleFrame.minY)
-        case .top: return NSPoint(x: clampedX, y: visibleFrame.maxY - frame.height)
-        case .left: return NSPoint(x: visibleFrame.minX, y: clampedY)
-        case .right: return NSPoint(x: visibleFrame.maxX - frame.width, y: clampedY)
+        case .bottom: return NSPoint(x: clamped.x, y: visibleFrame.minY)
+        case .top: return NSPoint(x: clamped.x, y: visibleFrame.maxY - frame.height)
+        case .left: return NSPoint(x: visibleFrame.minX, y: clamped.y)
+        case .right: return NSPoint(x: visibleFrame.maxX - frame.width, y: clamped.y)
         }
     }
 
@@ -261,6 +266,7 @@ enum WindowPrefs {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var window: PetWindow?
     private var petView: PetView?
+    private var screenObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let scale = WindowPrefs.loadScale()
@@ -292,6 +298,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         self.window = window
         self.petView = petView
+        // 切换分辨率、插拔显示器或菜单栏/Dock 变化后，把宠物重新归位到可见屏幕
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.petView?.handleScreenParametersChanged()
+        }
+    }
+
+    deinit {
+        if let observer = screenObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

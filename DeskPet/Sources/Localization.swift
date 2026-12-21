@@ -350,4 +350,19 @@ struct Strings {
 
     var napStartBubble: String { pick("呼噜…先眯一会儿～", "Zzz... dozing off~") }
     var napWakeBubble: String { pick("唔…醒啦～", "Yawn... I'm awake~") }
+
+    // MARK: - VoiceOver 辅助功能
+
+    var petAccessibilityLabel: String { pick("DeskPet 桌面宠物", "DeskPet desktop pet") }
+    var petAccessibilityRoleDescription: String { pick("桌面宠物", "Desktop pet") }
+
+    func petAccessibilityValue(mood: Mood, coat: CoatTheme, isResting: Bool) -> String {
+        let state = isResting ? pick("正在打盹", "Dozing") : moodTitle(mood)
+        return pick("毛色：\(coatName(coat))，心情：\(state)", "Coat: \(coatName(coat)), Mood: \(state)")
+    }
+
+    var petAccessibilityHelp: String {
+        pick("点按摸摸头；右键打开菜单，可切换语言、毛色、贴边蠕动、番茄钟与打盹。",
+             "Press to pat the cat; right-click for the menu to change language, coat, edge crawling, pomodoro, and dozing.")
+    }
 }
