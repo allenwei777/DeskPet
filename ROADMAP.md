@@ -19,7 +19,7 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 ### v0.2.0 — More alive on the desktop (in progress, unreleased)
 
 - **Screen-edge sitting** — implemented and awaiting release: opt-in snap within 36 pt of any of the four visible edges, one seated pose rotated to face inward, drag-away release, multi-display visible frames, preference persistence
-- **Edge crawling (climbing)** — implemented in inchworm style: opt-in menu toggle, stretch-and-contract crawl clockwise around all four screen edges (bottom → right → top → left → loop), smooth 90° pause-and-turn at each corner, slow pulsed movement, enabling from off-edge snaps to the nearest visible edge with a speech bubble, drag cancels immediately, separate persisted preference
+- **Edge crawling (climbing)** — implemented in inchworm style: opt-in menu toggle, stretch-and-contract crawl clockwise around all four screen edges (bottom → right → top → left → loop), smooth 90° pause-and-turn at each corner, slow pulsed movement with adjustable speed presets (慢 0.6× / 标准 1× / 快 1.5× / 飞快 2×), enabling from off-edge snaps to the nearest visible edge with a speech bubble, drag cancels immediately, separate persisted preferences
 - **Opt-in only**: disabled by default; enable from the right-click menu
 - Mind multi-display setups, the notch, and full-screen apps (visible-frame clamping is in place; notch/full-screen edge cases are still open for feedback)
 
