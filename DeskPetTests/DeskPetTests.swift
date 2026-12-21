@@ -150,69 +150,106 @@ final class EdgeCrawlTests: XCTestCase {
     private let visible = NSRect(x: 0, y: 64, width: 1440, height: 800)
     private let windowSize = NSSize(width: 200, height: 200)
 
-    func testAdvanceAlongBottomAndTopEdges() {
-        let bottom = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: 300, y: 64), edge: .bottom,
-                                                  distance: 20, direction: 1, size: windowSize, visibleFrame: visible)
+    func testAdvanceAroundPerimeterStepsClockwise() {
+        let bottom = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: 300, y: 64), edge: .bottom,
+                                                        distance: 20, size: windowSize, visibleFrame: visible)
         XCTAssertEqual(bottom.origin, NSPoint(x: 320, y: 64))
-        XCTAssertEqual(bottom.direction, 1)
+        XCTAssertEqual(bottom.edge, .bottom)
 
-        let top = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: 300, y: 664), edge: .top,
-                                               distance: 20, direction: -1, size: windowSize, visibleFrame: visible)
-        XCTAssertEqual(top.origin, NSPoint(x: 280, y: 664))
-        XCTAssertEqual(top.direction, -1)
+        let right = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: 1240, y: 300), edge: .right,
+                                                       distance: 20, size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(right.origin, NSPoint(x: 1240, y: 320))
+        XCTAssertEqual(right.edge, .right)
+
+        let top = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: 700, y: 664), edge: .top,
+                                                     distance: 20, size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(top.origin, NSPoint(x: 680, y: 664))
+        XCTAssertEqual(top.edge, .top)
+
+        let left = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: 0, y: 400), edge: .left,
+                                                      distance: 20, size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(left.origin, NSPoint(x: 0, y: 380))
+        XCTAssertEqual(left.edge, .left)
     }
 
-    func testAdvanceAlongLeftAndRightEdges() {
-        let left = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: 0, y: 300), edge: .left,
-                                                distance: 20, direction: 1, size: windowSize, visibleFrame: visible)
-        XCTAssertEqual(left.origin, NSPoint(x: 0, y: 320))
-        XCTAssertEqual(left.direction, 1)
-
-        let right = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: 1240, y: 300), edge: .right,
-                                                 distance: 20, direction: -1, size: windowSize, visibleFrame: visible)
-        XCTAssertEqual(right.origin, NSPoint(x: 1240, y: 280))
-        XCTAssertEqual(right.direction, -1)
-    }
-
-    func testAdvanceBouncesAtHorizontalEnds() {
+    func testAdvanceAroundPerimeterTurnsAtEachCorner() {
         let maxX = visible.maxX - windowSize.width
-        let atRight = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: maxX, y: 64), edge: .bottom,
-                                                   distance: 20, direction: 1, size: windowSize, visibleFrame: visible)
-        XCTAssertEqual(atRight.origin, NSPoint(x: maxX, y: 64))
-        XCTAssertEqual(atRight.direction, -1)
-
-        let atLeft = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: visible.minX, y: 64), edge: .bottom,
-                                                  distance: 20, direction: -1, size: windowSize, visibleFrame: visible)
-        XCTAssertEqual(atLeft.origin, NSPoint(x: visible.minX, y: 64))
-        XCTAssertEqual(atLeft.direction, 1)
-    }
-
-    func testAdvanceBouncesAtVerticalEnds() {
         let maxY = visible.maxY - windowSize.height
-        let atTop = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: 1240, y: maxY), edge: .right,
-                                                 distance: 20, direction: 1, size: windowSize, visibleFrame: visible)
-        XCTAssertEqual(atTop.origin, NSPoint(x: 1240, y: maxY))
-        XCTAssertEqual(atTop.direction, -1)
 
-        let atBottom = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: 0, y: visible.minY), edge: .left,
-                                                    distance: 20, direction: -1, size: windowSize, visibleFrame: visible)
-        XCTAssertEqual(atBottom.origin, NSPoint(x: 0, y: visible.minY))
-        XCTAssertEqual(atBottom.direction, 1)
+        let bottomToRight = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: maxX, y: visible.minY),
+                                                               edge: .bottom, distance: 20,
+                                                               size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(bottomToRight.origin, NSPoint(x: maxX, y: visible.minY))
+        XCTAssertEqual(bottomToRight.edge, .right)
+
+        let rightToTop = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: maxX, y: maxY),
+                                                            edge: .right, distance: 20,
+                                                            size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(rightToTop.origin, NSPoint(x: maxX, y: maxY))
+        XCTAssertEqual(rightToTop.edge, .top)
+
+        let topToLeft = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: visible.minX, y: maxY),
+                                                           edge: .top, distance: 20,
+                                                           size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(topToLeft.origin, NSPoint(x: visible.minX, y: maxY))
+        XCTAssertEqual(topToLeft.edge, .left)
+
+        let leftToBottom = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: visible.minX, y: visible.minY),
+                                                              edge: .left, distance: 20,
+                                                              size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(leftToBottom.origin, NSPoint(x: visible.minX, y: visible.minY))
+        XCTAssertEqual(leftToBottom.edge, .bottom)
     }
 
-    func testAdvanceClampsOutOfBoundsStart() {
-        let beyond = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: 2000, y: 64), edge: .bottom,
-                                                  distance: 20, direction: 1, size: windowSize, visibleFrame: visible)
-        XCTAssertEqual(beyond.origin, NSPoint(x: visible.maxX - windowSize.width, y: 64))
-        XCTAssertEqual(beyond.direction, -1)
+    func testPerimeterLoopVisitsAllEdgesAndStaysOnEdge() {
+        var origin = NSPoint(x: 100, y: visible.minY)
+        var edge: SeatEdge = .bottom
+        var seen: Set<String> = [edge.rawValue]
+        for _ in 0..<220 {
+            let next = WindowPrefs.advanceAroundPerimeter(origin: origin, edge: edge, distance: 20,
+                                                          size: windowSize, visibleFrame: visible)
+            origin = next.origin
+            edge = next.edge
+            seen.insert(edge.rawValue)
+            let frame = NSRect(origin: origin, size: windowSize)
+            XCTAssertEqual(origin, WindowPrefs.originFor(edge: edge, frame: frame, visibleFrame: visible))
+            XCTAssertGreaterThanOrEqual(frame.minX, visible.minX)
+            XCTAssertGreaterThanOrEqual(frame.minY, visible.minY)
+            XCTAssertLessThanOrEqual(frame.maxX, visible.maxX)
+            XCTAssertLessThanOrEqual(frame.maxY, visible.maxY)
+        }
+        XCTAssertEqual(seen, Set(["bottom", "right", "top", "left"]))
     }
 
-    func testAdvanceOnSecondDisplay() {
+    func testNearestEdgePositionFromMiddleAndSides() {
+        // Center-ish but above the visible center: closest snapped position is the top edge
+        let top = WindowPrefs.nearestEdgePosition(frame: NSRect(x: 600, y: 400, width: 200, height: 200),
+                                                 visibleFrame: visible)
+        XCTAssertEqual(top.edge, .top)
+        XCTAssertEqual(top.origin, NSPoint(x: 600, y: 664))
+
+        let right = WindowPrefs.nearestEdgePosition(frame: NSRect(x: 1200, y: 300, width: 200, height: 200),
+                                                    visibleFrame: visible)
+        XCTAssertEqual(right.edge, .right)
+        XCTAssertEqual(right.origin, NSPoint(x: 1240, y: 300))
+
+        let left = WindowPrefs.nearestEdgePosition(frame: NSRect(x: 10, y: 400, width: 200, height: 200),
+                                                   visibleFrame: visible)
+        XCTAssertEqual(left.edge, .left)
+        XCTAssertEqual(left.origin, NSPoint(x: 0, y: 400))
+
+        let bottom = WindowPrefs.nearestEdgePosition(frame: NSRect(x: 300, y: 80, width: 200, height: 200),
+                                                     visibleFrame: visible)
+        XCTAssertEqual(bottom.edge, .bottom)
+        XCTAssertEqual(bottom.origin, NSPoint(x: 300, y: 64))
+    }
+
+    func testNearestEdgePositionOnSecondDisplay() {
         let second = NSRect(x: 2560, y: 128, width: 1728, height: 1085)
-        let right = WindowPrefs.advanceAlongEdge(origin: NSPoint(x: 4088, y: 500), edge: .right,
-                                                 distance: 16, direction: 1, size: windowSize, visibleFrame: second)
-        XCTAssertEqual(right.origin, NSPoint(x: 4088, y: 516))
-        XCTAssertEqual(right.direction, 1)
+        let result = WindowPrefs.nearestEdgePosition(frame: NSRect(x: 4100, y: 500, width: 200, height: 200),
+                                                    visibleFrame: second)
+        XCTAssertEqual(result.edge, .right)
+        XCTAssertEqual(result.origin, NSPoint(x: 4088, y: 500))
     }
 }
 
