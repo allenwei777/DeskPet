@@ -18,8 +18,8 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 
 ### v0.2.0 — More alive on the desktop (in progress, unreleased)
 
-- **Screen-edge sitting** — implemented on the release branch and awaiting acceptance: opt-in bottom-edge sitting and top-edge paw-gripping, snap threshold, drag-away release, multi-display visible frames, preference persistence
-- **Edge climbing** — planned: when moved near a screen edge, the cat walks/climbs along it
+- **Screen-edge sitting** — implemented and awaiting release: opt-in snap within 36 pt of any of the four visible edges, one seated pose rotated to face inward, drag-away release, multi-display visible frames, preference persistence
+- **Edge crawling (climbing)** — implemented in inchworm style: opt-in menu toggle, stretch-and-contract crawl clockwise around all four screen edges (bottom → right → top → left → loop), smooth 90° pause-and-turn at each corner, slow pulsed movement with adjustable speed presets (慢 0.6× / 标准 1× / 快 1.5× / 飞快 2×), enabling from off-edge snaps to the nearest visible edge with a speech bubble, drag cancels immediately, separate persisted preferences
 - **Opt-in only**: disabled by default; enable from the right-click menu
 - Mind multi-display setups, the notch, and full-screen apps (visible-frame clamping is in place; notch/full-screen edge cases are still open for feedback)
 
@@ -31,7 +31,7 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 
 ### v0.4.0 — Quality and tests
 
-- Unit tests for core logic — **started**: `Mood.from`, weekly schedule, edge-snap geometry, and `WindowPrefs` persistence are covered in `DeskPetTests` and run in CI; manual-interaction cooldown and decay-clock tests still need a testable clock
+- Unit tests for core logic — **started**: `Mood.from`, weekly schedule, edge-snap geometry, clockwise perimeter crawl/corner turns/clamping and nearest-edge snapping, and `WindowPrefs` persistence are covered in `DeskPetTests` and run in CI; manual-interaction cooldown and decay-clock tests still need a testable clock
 - Run tests in CI on pull requests — done (Build workflow runs `xcodebuild test`)
 - More localized UI strings if needed
 

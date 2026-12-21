@@ -8,7 +8,7 @@
 
 **English** · [简体中文](README.zh-CN.md) · [项目介绍页 / Website](https://allenwei777.github.io/DeskPet/)
 
-A tiny cat that lives on your macOS desktop. It is transparent, always on top, draggable anywhere, can optionally sit on the edge of your screen, and its mood changes with the day of the week.
+A tiny cat that lives on your macOS desktop. It is transparent, always on top, draggable anywhere, can optionally sit on — or slowly inch along — the edge of your screen, and its mood changes with the day of the week.
 
 ![DeskPet screenshot](docs/assets/screenshot.png)
 
@@ -20,6 +20,7 @@ A tiny cat that lives on your macOS desktop. It is transparent, always on top, d
 - **Drag anywhere**: grab the cat and drop it anywhere; the position is remembered across restarts. Reset it from the menu at any time.
 - **Five sizes**: 50% / 70% / 100% / 140% / 180%, scaling around the bottom center.
 - **Optional screen-edge resting** (off by default): release the cat near any of the four edges of a display and it settles there — the same seated pose is rotated to face inward from the bottom, top, left, or right edge. Drag it away to float freely again.
+- **Optional screen-edge crawling** (off by default): an inchworm-style crawl clockwise around all four screen edges, with adjustable speed from the right-click menu. It snaps to the nearest edge when enabled off-edge, pauses and turns smoothly at corners, and stops immediately when you drag it.
 - **Five moods**: Super Happy, Happy, Calm, Sad, Very Sad, each with its own face, motion, and speech bubbles.
 - **Weekly automatic mood** (on by default): the cat's mood follows the weekday, going from Monday's Very Sad to Friday's Super Happy.
 - **Purely native**: Swift + AppKit, drawn entirely with `NSBezierPath`. No third-party dependencies, no XIB, no images, less than 200 KB.
@@ -43,7 +44,7 @@ Requirements: macOS 13.0 or later. Universal binary for both Apple Silicon and I
 |---|---|
 | Drag | Move the cat; the position is saved when you release |
 | Single click | Hop and show a speech bubble |
-| Right-click | Menu: mood, daily auto-mood, screen-edge sitting, pet, switch mood (test), size, reset position, quit |
+| Right-click | Menu: mood, daily auto-mood, screen-edge sitting, screen-edge crawling, crawl speed, pet, switch mood (test), size, reset position, quit |
 
 ### Size and position
 
@@ -63,6 +64,20 @@ Turn it on from the right-click menu: **贴靠屏幕边缘（上 / 下 / 左 / �
 - The target is the screen's visible area, so it never hides under the Dock, the menu bar, or the notch area. If no edge is close enough, it simply stays where you dropped it.
 - Changing the size while seated keeps the cat anchored to the same edge. **Reset Position** also releases it from the edge. Speech bubbles stay upright regardless of the pet's rotation.
 - The setting and the current edge are remembered across launches (`deskpet.window.edgeSitting`, `deskpet.window.seatEdge`). Existing users stay in free-floating mode until they enable it.
+
+### Screen-edge crawling (off by default)
+
+Turn it on from the right-click menu: **沿屏幕边缘蠕动** (crawl along the screen edge). It is a separate opt-in toggle and can be used alone or together with screen-edge resting.
+
+![Screen-edge crawling: bottom edge and left edge](docs/assets/edge-crawl.gif)
+
+- With the toggle on, release the cat within 36 pt of any visible screen edge and it starts an inchworm-style crawl along that edge: the body stretches and narrows, then bunches up and widens, creeping forward in pulses at roughly 15 pt per second instead of using paw-step animations.
+- If the cat is not near any edge when you turn the toggle on, it **snaps to the nearest visible edge immediately** and starts crawling (with a short `出发～` speech bubble), so enabling the toggle never appears to do nothing.
+- It crawls **clockwise all the way around the screen perimeter**: bottom edge → right edge → top edge → left edge → bottom edge, and keeps looping. At each corner it pauses briefly (about 0.24 s) and smoothly rotates 90° to the next edge instead of reversing on one edge. Edges use the screen's visible frame, so the cat does not crawl underneath the Dock, the menu bar, or the notch.
+- **Adjustable speed**: right-click → **蠕动速度** lets you choose 慢（0.6×）/ 标准（1×）/ 快（1.5×）/ 飞快（2×） (slow / standard / fast / very fast). The change takes effect immediately with a short bubble and is saved in `deskpet.window.crawlSpeedMultiplier`.
+- **Dragging always wins**: as soon as you drag the cat it stops crawling and returns to normal floating; dropping it near an edge again starts the crawl anew. Clicking still triggers the usual hop and speech bubble.
+- If both edge toggles are on, releasing near an edge starts crawling; turning crawling off leaves the cat resting in place. If only crawling is on, turning it off releases the cat to float freely.
+- Changing the size or multi-display setups keep the cat on the correct edge. **Reset Position** releases it. The toggle is stored in `deskpet.window.edgeClimbing` (default `false`), together with `deskpet.window.seatEdge`.
 
 ### Mood system
 
@@ -97,7 +112,7 @@ The mood value (0–100) maps to five levels:
 - **No network**: there is no networking code at all.
 - **No local files**: it does not read Desktop, Documents, Downloads, or any other folder.
 - **No system permissions**: no camera, microphone, contacts, accessibility, notifications, or anything else.
-- **Only local write**: `~/Library/Preferences/com.allenwei777.deskpet.plist` stores size, position, and mood.
+- **Only local write**: `~/Library/Preferences/com.allenwei777.deskpet.plist` stores size, position, mood, and edge/crawl preferences.
 - **No third-party dependencies, no tracking.**
 
 ## Build from source

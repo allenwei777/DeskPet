@@ -146,13 +146,122 @@ final class WindowPrefsTests: XCTestCase {
     }
 }
 
+final class EdgeCrawlTests: XCTestCase {
+    private let visible = NSRect(x: 0, y: 64, width: 1440, height: 800)
+    private let windowSize = NSSize(width: 200, height: 200)
+
+    func testAdvanceAroundPerimeterStepsClockwise() {
+        let bottom = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: 300, y: 64), edge: .bottom,
+                                                        distance: 20, size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(bottom.origin, NSPoint(x: 320, y: 64))
+        XCTAssertEqual(bottom.edge, .bottom)
+
+        let right = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: 1240, y: 300), edge: .right,
+                                                       distance: 20, size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(right.origin, NSPoint(x: 1240, y: 320))
+        XCTAssertEqual(right.edge, .right)
+
+        let top = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: 700, y: 664), edge: .top,
+                                                     distance: 20, size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(top.origin, NSPoint(x: 680, y: 664))
+        XCTAssertEqual(top.edge, .top)
+
+        let left = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: 0, y: 400), edge: .left,
+                                                      distance: 20, size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(left.origin, NSPoint(x: 0, y: 380))
+        XCTAssertEqual(left.edge, .left)
+    }
+
+    func testAdvanceAroundPerimeterTurnsAtEachCorner() {
+        let maxX = visible.maxX - windowSize.width
+        let maxY = visible.maxY - windowSize.height
+
+        let bottomToRight = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: maxX, y: visible.minY),
+                                                               edge: .bottom, distance: 20,
+                                                               size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(bottomToRight.origin, NSPoint(x: maxX, y: visible.minY))
+        XCTAssertEqual(bottomToRight.edge, .right)
+
+        let rightToTop = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: maxX, y: maxY),
+                                                            edge: .right, distance: 20,
+                                                            size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(rightToTop.origin, NSPoint(x: maxX, y: maxY))
+        XCTAssertEqual(rightToTop.edge, .top)
+
+        let topToLeft = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: visible.minX, y: maxY),
+                                                           edge: .top, distance: 20,
+                                                           size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(topToLeft.origin, NSPoint(x: visible.minX, y: maxY))
+        XCTAssertEqual(topToLeft.edge, .left)
+
+        let leftToBottom = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: visible.minX, y: visible.minY),
+                                                              edge: .left, distance: 20,
+                                                              size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(leftToBottom.origin, NSPoint(x: visible.minX, y: visible.minY))
+        XCTAssertEqual(leftToBottom.edge, .bottom)
+    }
+
+    func testPerimeterLoopVisitsAllEdgesAndStaysOnEdge() {
+        var origin = NSPoint(x: 100, y: visible.minY)
+        var edge: SeatEdge = .bottom
+        var seen: Set<String> = [edge.rawValue]
+        for _ in 0..<220 {
+            let next = WindowPrefs.advanceAroundPerimeter(origin: origin, edge: edge, distance: 20,
+                                                          size: windowSize, visibleFrame: visible)
+            origin = next.origin
+            edge = next.edge
+            seen.insert(edge.rawValue)
+            let frame = NSRect(origin: origin, size: windowSize)
+            XCTAssertEqual(origin, WindowPrefs.originFor(edge: edge, frame: frame, visibleFrame: visible))
+            XCTAssertGreaterThanOrEqual(frame.minX, visible.minX)
+            XCTAssertGreaterThanOrEqual(frame.minY, visible.minY)
+            XCTAssertLessThanOrEqual(frame.maxX, visible.maxX)
+            XCTAssertLessThanOrEqual(frame.maxY, visible.maxY)
+        }
+        XCTAssertEqual(seen, Set(["bottom", "right", "top", "left"]))
+    }
+
+    func testNearestEdgePositionFromMiddleAndSides() {
+        // Center-ish but above the visible center: closest snapped position is the top edge
+        let top = WindowPrefs.nearestEdgePosition(frame: NSRect(x: 600, y: 400, width: 200, height: 200),
+                                                 visibleFrame: visible)
+        XCTAssertEqual(top.edge, .top)
+        XCTAssertEqual(top.origin, NSPoint(x: 600, y: 664))
+
+        let right = WindowPrefs.nearestEdgePosition(frame: NSRect(x: 1200, y: 300, width: 200, height: 200),
+                                                    visibleFrame: visible)
+        XCTAssertEqual(right.edge, .right)
+        XCTAssertEqual(right.origin, NSPoint(x: 1240, y: 300))
+
+        let left = WindowPrefs.nearestEdgePosition(frame: NSRect(x: 10, y: 400, width: 200, height: 200),
+                                                   visibleFrame: visible)
+        XCTAssertEqual(left.edge, .left)
+        XCTAssertEqual(left.origin, NSPoint(x: 0, y: 400))
+
+        let bottom = WindowPrefs.nearestEdgePosition(frame: NSRect(x: 300, y: 80, width: 200, height: 200),
+                                                     visibleFrame: visible)
+        XCTAssertEqual(bottom.edge, .bottom)
+        XCTAssertEqual(bottom.origin, NSPoint(x: 300, y: 64))
+    }
+
+    func testNearestEdgePositionOnSecondDisplay() {
+        let second = NSRect(x: 2560, y: 128, width: 1728, height: 1085)
+        let result = WindowPrefs.nearestEdgePosition(frame: NSRect(x: 4100, y: 500, width: 200, height: 200),
+                                                    visibleFrame: second)
+        XCTAssertEqual(result.edge, .right)
+        XCTAssertEqual(result.origin, NSPoint(x: 4088, y: 500))
+    }
+}
+
 final class WindowPrefsPersistenceTests: XCTestCase {
     private let keys = [
         "deskpet.window.scale",
         "deskpet.window.origin.x",
         "deskpet.window.origin.y",
         "deskpet.window.edgeSitting",
+        "deskpet.window.edgeClimbing",
         "deskpet.window.seatEdge",
+        "deskpet.window.crawlSpeedMultiplier",
     ]
 
     private func snapshotDefaults() -> [String: Any?] {
@@ -208,5 +317,42 @@ final class WindowPrefsPersistenceTests: XCTestCase {
         XCTAssertNil(WindowPrefs.loadSeatEdge())
         WindowPrefs.saveEdgeSitting(false)
         XCTAssertFalse(WindowPrefs.loadEdgeSitting())
+    }
+
+    func testEdgeClimbingPreferencePersistence() {
+        let snap = snapshotDefaults()
+        defer { restoreDefaults(snap) }
+        UserDefaults.standard.removeObject(forKey: "deskpet.window.edgeClimbing")
+        XCTAssertFalse(WindowPrefs.loadEdgeClimbing(), "edge crawling must be opt-in and off by default")
+        WindowPrefs.saveEdgeClimbing(true)
+        XCTAssertTrue(WindowPrefs.loadEdgeClimbing())
+        WindowPrefs.saveEdgeClimbing(false)
+        XCTAssertFalse(WindowPrefs.loadEdgeClimbing())
+    }
+
+    func testCrawlSpeedPreferenceDefaultsAndClamping() {
+        let snap = snapshotDefaults()
+        defer { restoreDefaults(snap) }
+        UserDefaults.standard.removeObject(forKey: "deskpet.window.crawlSpeedMultiplier")
+        XCTAssertEqual(WindowPrefs.loadCrawlSpeedMultiplier(), 1.0, accuracy: 0.0001,
+                       "normal crawl speed must default to 1x")
+
+        WindowPrefs.saveCrawlSpeedMultiplier(1.5)
+        XCTAssertEqual(WindowPrefs.loadCrawlSpeedMultiplier(), 1.5, accuracy: 0.0001)
+
+        WindowPrefs.saveCrawlSpeedMultiplier(0.1)
+        XCTAssertEqual(WindowPrefs.loadCrawlSpeedMultiplier(), WindowPrefs.minCrawlSpeedMultiplier,
+                       accuracy: 0.0001)
+
+        WindowPrefs.saveCrawlSpeedMultiplier(9.0)
+        XCTAssertEqual(WindowPrefs.loadCrawlSpeedMultiplier(), WindowPrefs.maxCrawlSpeedMultiplier,
+                       accuracy: 0.0001)
+
+        // Out-of-range values written externally fall back to the safe default on load.
+        UserDefaults.standard.set(0.0, forKey: "deskpet.window.crawlSpeedMultiplier")
+        XCTAssertEqual(WindowPrefs.loadCrawlSpeedMultiplier(), WindowPrefs.defaultCrawlSpeedMultiplier,
+                       accuracy: 0.0001)
+
+        XCTAssertEqual(WindowPrefs.crawlSpeedPresets.map(\.multiplier), [0.6, 1.0, 1.5, 2.0])
     }
 }

@@ -26,6 +26,21 @@ final class PetView: NSView {
         didSet { needsDisplay = true }
     }
 
+    // MARK: - 沿边缘蠕动（攀爬）
+    /// 是否正在沿边缘蠕动攀爬
+    private var crawling = false
+    /// 蠕动相位（弧度），驱动伸缩变形和前进速度
+    var crawlPhase: CGFloat = 0
+    /// 连续蠕动坐标：NSWindow 会把 frame 原点取整，单独维护小数累计避免每帧“原地踏步”
+    private var crawlOrigin: NSPoint = .zero
+    /// 当前绘制角度（弧度），绕屏顺时针时在每个角平滑转 90°
+    private var crawlAngle: CGFloat = 0
+    private var crawlTurnFromAngle: CGFloat = 0
+    private var crawlTurnProgress: CGFloat = 1
+    private let crawlTurnDuration: CGFloat = 0.24
+    /// 蠕动速度倍率（默认 1×），可在右键「蠕动速度」子菜单调整
+    private var crawlSpeedMultiplier: CGFloat = WindowPrefs.loadCrawlSpeedMultiplier()
+
     private let scalePresets: [(title: String, scale: CGFloat)] = [
         ("超小 50%", 0.5),
         ("小 70%", 0.7),
@@ -38,6 +53,7 @@ final class PetView: NSView {
     private var dragStartMouse = NSPoint.zero
     private var dragStartOrigin = NSPoint.zero
     private var dragging = false
+    private var mouseIsDown = false
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -80,10 +96,26 @@ final class PetView: NSView {
     }
 
     private func tick() {
-        time += 1.0 / 30.0
+        let dt: CGFloat = 1.0 / 30.0
+        time += dt
         tickCount += 1
         if tickCount % 30 == 0 {
             moodStore.tickDecay()
+        }
+        if crawling && !mouseIsDown {
+            if crawlTurnProgress < 1 {
+                // 到达角落后原地停顿转向：顺时针再转 90°
+                crawlTurnProgress = min(1, crawlTurnProgress + dt / crawlTurnDuration)
+                let eased = crawlTurnProgress * crawlTurnProgress * (3 - 2 * crawlTurnProgress)
+                crawlAngle = crawlTurnFromAngle + (.pi / 2) * eased
+                if crawlTurnProgress >= 1, let edge = seatEdge {
+                    crawlAngle = baseCrawlAngle(for: edge)
+                }
+            } else {
+                // 蠕动节奏约 1.8 次/秒：伸展时前进快，收缩时前进慢；按住鼠标时暂停
+                crawlPhase += dt * 2 * .pi * 1.8
+                advanceCrawl(dt: dt)
+            }
         }
 
         let blinkTarget: CGFloat = blinking ? 1 : 0
@@ -110,6 +142,7 @@ final class PetView: NSView {
     // MARK: - 鼠标事件
 
     override func mouseDown(with event: NSEvent) {
+        mouseIsDown = true
         dragStartMouse = NSEvent.mouseLocation
         dragStartOrigin = window?.frame.origin ?? .zero
         dragging = false
@@ -117,20 +150,28 @@ final class PetView: NSView {
 
     override func mouseDragged(with event: NSEvent) {
         let now = NSEvent.mouseLocation
-        let dx = now.x - dragStartMouse.x
-        let dy = now.y - dragStartMouse.y
-        if abs(dx) > 1 || abs(dy) > 1 {
+        if !dragging {
+            let dx = now.x - dragStartMouse.x
+            let dy = now.y - dragStartMouse.y
+            guard abs(dx) > 1 || abs(dy) > 1 else { return }
             dragging = true
-            // 拖离边缘：立刻恢复自由悬浮姿态
-            if seatEdge != nil {
+            // 以当前实际位置为拖动起点，避免按住期间蠕动带来的跳变
+            dragStartMouse = now
+            dragStartOrigin = window?.frame.origin ?? dragStartOrigin
+            // 拖离边缘：立刻停止蠕动并恢复自由悬浮姿态
+            if seatEdge != nil || crawling {
+                stopCrawling()
                 seatEdge = nil
                 WindowPrefs.saveSeatEdge(nil)
             }
         }
+        let dx = now.x - dragStartMouse.x
+        let dy = now.y - dragStartMouse.y
         window?.setFrameOrigin(NSPoint(x: dragStartOrigin.x + dx, y: dragStartOrigin.y + dy))
     }
 
     override func mouseUp(with event: NSEvent) {
+        mouseIsDown = false
         if dragging {
             // 松手后：开启了坐边缘就尝试吸附，否则记住当前位置，下次启动回到这里
             if !snapToEdgeIfNeeded() {
@@ -143,24 +184,105 @@ final class PetView: NSView {
         }
     }
 
-    /// 靠近当前屏幕可见区域的上/下/左/右边缘时吸附并切换坐姿
+    /// 贴近边缘时吸附并切换坐姿；forceNearest 时无视 36pt 阈值，直接贴到当前屏幕最近边缘（菜单开启蠕动）
     @discardableResult
-    private func snapToEdgeIfNeeded() -> Bool {
-        guard WindowPrefs.loadEdgeSitting(), let window = window else { return false }
+    private func snapToEdgeIfNeeded(forceNearest: Bool = false) -> Bool {
+        guard forceNearest || WindowPrefs.loadEdgeSitting() || WindowPrefs.loadEdgeClimbing(),
+              let window = window else { return false }
         let frame = window.frame
-        guard let screen = screenContaining(frame),
-              let snap = WindowPrefs.snapPosition(frame: frame, visibleFrame: screen.visibleFrame) else {
-            if seatEdge != nil {
+        guard let screen = screenContaining(frame) else { return false }
+        let snap: (origin: NSPoint, edge: SeatEdge)?
+        if forceNearest {
+            snap = WindowPrefs.nearestEdgePosition(frame: frame, visibleFrame: screen.visibleFrame)
+        } else {
+            snap = WindowPrefs.snapPosition(frame: frame, visibleFrame: screen.visibleFrame)
+        }
+        guard let snap = snap else {
+            if seatEdge != nil || crawling {
+                stopCrawling()
                 seatEdge = nil
                 WindowPrefs.saveSeatEdge(nil)
             }
             return false
         }
         seatEdge = snap.edge
+        crawlOrigin = snap.origin
+        crawlAngle = baseCrawlAngle(for: snap.edge)
+        crawlTurnProgress = 1
         window.setFrameOrigin(snap.origin)
         WindowPrefs.saveOrigin(snap.origin)
         WindowPrefs.saveSeatEdge(snap.edge)
+        if WindowPrefs.loadEdgeClimbing() {
+            beginCrawlingIfNeeded()
+        } else {
+            crawling = false
+        }
         return true
+    }
+
+    // MARK: - 蠕动攀爬控制
+
+    /// 启动/恢复后调用：如果已经在边缘且开启了蠕动，就继续爬行
+    func resumeEdgeMotionIfEnabled() {
+        beginCrawlingIfNeeded()
+    }
+
+    private func beginCrawlingIfNeeded() {
+        guard WindowPrefs.loadEdgeClimbing(), let edge = seatEdge, let window = window else {
+            crawling = false
+            return
+        }
+        if !crawling {
+            crawlPhase = 0
+            crawlOrigin = window.frame.origin
+            crawlAngle = baseCrawlAngle(for: edge)
+            crawlTurnProgress = 1
+            crawling = true
+        }
+        needsDisplay = true
+    }
+
+    private func stopCrawling() {
+        if crawling, let origin = window?.frame.origin {
+            WindowPrefs.saveOrigin(origin)
+        }
+        crawling = false
+        needsDisplay = true
+    }
+
+    /// 四边顺时针基准角度：底 0° → 右 90° → 顶 180° → 左 270°，保证每个角都继续 +90°
+    private func baseCrawlAngle(for edge: SeatEdge) -> CGFloat {
+        switch edge {
+        case .bottom: return 0
+        case .right: return .pi / 2
+        case .top: return .pi
+        case .left: return 3 * .pi / 2
+        }
+    }
+
+    private func advanceCrawl(dt: CGFloat) {
+        guard crawling, let edge = seatEdge, let window = window,
+              let screen = screenContaining(window.frame) else { return }
+        let pulse = 0.5 + 0.5 * sin(crawlPhase)   // 0 ~ 1：伸展阶段走得快，收缩阶段走得慢
+        let step = WindowPrefs.crawlBaseSpeed * crawlSpeedMultiplier * dt * (0.4 + 0.6 * pulse)
+        let next = WindowPrefs.advanceAroundPerimeter(origin: crawlOrigin, edge: edge,
+                                                      distance: step,
+                                                      size: window.frame.size,
+                                                      visibleFrame: screen.visibleFrame)
+        crawlOrigin = next.origin
+        window.setFrameOrigin(next.origin)
+        if next.edge != edge {
+            // 到达角落：切换边缘，下一帧开始原地转 90°
+            seatEdge = next.edge
+            WindowPrefs.saveSeatEdge(next.edge)
+            crawlTurnFromAngle = crawlAngle
+            crawlTurnProgress = 0
+        }
+        // 每秒落盘一次位置，避免频繁写偏好
+        if tickCount % 30 == 0 {
+            WindowPrefs.saveOrigin(next.origin)
+            WindowPrefs.saveSeatEdge(seatEdge ?? edge)
+        }
     }
 
     /// 找到窗口当前所在（重叠面积最大）的屏幕；完全不在任何屏幕内时取最近的一块
@@ -192,6 +314,11 @@ final class PetView: NSView {
         guard let edge = seatEdge, let window = window, let screen = screenContaining(window.frame) else { return }
         let origin = WindowPrefs.originFor(edge: edge, frame: window.frame, visibleFrame: screen.visibleFrame)
         window.setFrameOrigin(origin)
+        if crawling {
+            crawlOrigin = window.frame.origin
+            crawlAngle = baseCrawlAngle(for: edge)
+            crawlTurnProgress = 1
+        }
         WindowPrefs.saveOrigin(origin)
         WindowPrefs.saveSeatEdge(edge)
     }
@@ -219,6 +346,26 @@ final class PetView: NSView {
         edgeItem.target = self
         edgeItem.state = WindowPrefs.loadEdgeSitting() ? .on : .off
         menu.addItem(edgeItem)
+
+        // 沿屏幕边缘蠕动（边缘攀爬）：默认关闭，开启后靠近边缘松手会沿边缘蠕动前进
+        let climbItem = NSMenuItem(title: "沿屏幕边缘蠕动",
+                                   action: #selector(toggleEdgeClimbing(_:)), keyEquivalent: "")
+        climbItem.target = self
+        climbItem.state = WindowPrefs.loadEdgeClimbing() ? .on : .off
+        menu.addItem(climbItem)
+
+        // 蠕动速度子菜单：慢 / 标准 / 快 / 飞快，选中后立即生效并记住
+        let speedItem = NSMenuItem(title: "蠕动速度", action: nil, keyEquivalent: "")
+        let speedMenu = NSMenu()
+        for preset in WindowPrefs.crawlSpeedPresets {
+            let item = NSMenuItem(title: preset.title, action: #selector(changeCrawlSpeed(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = Double(preset.multiplier)
+            item.state = abs(preset.multiplier - crawlSpeedMultiplier) < 0.001 ? .on : .off
+            speedMenu.addItem(item)
+        }
+        speedItem.submenu = speedMenu
+        menu.addItem(speedItem)
         menu.addItem(.separator())
 
         let petItem = NSMenuItem(title: "摸摸头", action: #selector(react), keyEquivalent: "")
@@ -305,14 +452,49 @@ final class PetView: NSView {
         if enabled {
             // 开启时如果正好就在边缘附近，立即吸附给用户反馈
             snapToEdgeIfNeeded()
-        } else if seatEdge != nil {
-            // 关闭时从边缘释放，保持当前位置不变
+        } else if seatEdge != nil && !WindowPrefs.loadEdgeClimbing() {
+            // 关闭且没有开启蠕动时从边缘释放，保持当前位置不变
+            stopCrawling()
             seatEdge = nil
             WindowPrefs.saveSeatEdge(nil)
             if let origin = window?.frame.origin {
                 WindowPrefs.saveOrigin(origin)
             }
         }
+    }
+
+    @objc private func toggleEdgeClimbing(_ sender: NSMenuItem) {
+        let enabled = !WindowPrefs.loadEdgeClimbing()
+        WindowPrefs.saveEdgeClimbing(enabled)
+        if enabled {
+            if seatEdge != nil {
+                beginCrawlingIfNeeded()
+            } else {
+                // 不在边缘时直接贴到当前屏幕最近边缘，避免勾选后毫无反应
+                snapToEdgeIfNeeded(forceNearest: true)
+            }
+            if seatEdge != nil {
+                showBubble("出发～")
+            }
+        } else {
+            stopCrawling()
+            if seatEdge != nil && !WindowPrefs.loadEdgeSitting() {
+                // 只开了蠕动、没开贴靠：关闭蠕动后恢复自由悬浮
+                seatEdge = nil
+                WindowPrefs.saveSeatEdge(nil)
+                if let origin = window?.frame.origin {
+                    WindowPrefs.saveOrigin(origin)
+                }
+            }
+        }
+    }
+
+    @objc private func changeCrawlSpeed(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? Double else { return }
+        crawlSpeedMultiplier = CGFloat(raw)
+        WindowPrefs.saveCrawlSpeedMultiplier(crawlSpeedMultiplier)
+        let shortTitle = sender.title.components(separatedBy: "（").first ?? sender.title
+        showBubble("速度：\(shortTitle)")
     }
 
     @objc private func changeScale(_ sender: NSMenuItem) {
@@ -346,6 +528,7 @@ final class PetView: NSView {
 
     @objc private func resetPosition() {
         guard let window = window else { return }
+        stopCrawling()
         seatEdge = nil
         WindowPrefs.saveSeatEdge(nil)
         let origin = WindowPrefs.defaultOrigin(for: window.frame.size)
@@ -389,15 +572,26 @@ final class PetView: NSView {
         ctx.saveGraphicsState()
         if let edge = seatEdge {
             // 四边停靠都用同一套底部坐姿，以窗口中心为轴按吸附方向旋转：
-            // 底边 0°，顶边 180°，左边 -90°，右边 +90°
+            // 底边 0°，顶边 180°，左边 -90°（270°），右边 +90°；蠕动时用连续角度在角点平滑转向
             ctx.cgContext.translateBy(x: cx, y: centerY)
-            switch edge {
-            case .bottom: break
-            case .top: ctx.cgContext.rotate(by: .pi)
-            case .left: ctx.cgContext.rotate(by: -.pi / 2)
-            case .right: ctx.cgContext.rotate(by: .pi / 2)
+            if crawling {
+                ctx.cgContext.rotate(by: crawlAngle)
+            } else {
+                switch edge {
+                case .bottom: break
+                case .top: ctx.cgContext.rotate(by: .pi)
+                case .left: ctx.cgContext.rotate(by: -.pi / 2)
+                case .right: ctx.cgContext.rotate(by: .pi / 2)
+                }
             }
             ctx.cgContext.translateBy(x: -cx, y: -centerY)
+        }
+        if crawling {
+            // 蠕动：沿边缘方向（局部 X 轴）拉长变窄 / 收缩变宽，形成一伸一缩的蠕动波
+            let creep = sin(crawlPhase)
+            ctx.cgContext.translateBy(x: cx, y: baseY)
+            ctx.cgContext.scaleBy(x: 1 + 0.11 * creep, y: 1 - 0.05 * creep)
+            ctx.cgContext.translateBy(x: -cx, y: -baseY)
         }
         // 以底部中心为锚点做呼吸缩放
         ctx.cgContext.translateBy(x: cx, y: baseY)

@@ -14,6 +14,12 @@ enum SeatEdge: String {
     case right
 }
 
+/// 蠕动速度档位
+struct CrawlSpeedPreset {
+    let title: String
+    let multiplier: CGFloat
+}
+
 /// 窗口大小与位置的持久化
 enum WindowPrefs {
     /// 绘制用的设计坐标系：所有绘制都基于 200×200，窗口大小 = 200 × scale
@@ -24,10 +30,24 @@ enum WindowPrefs {
     private static let originXKey = "deskpet.window.origin.x"
     private static let originYKey = "deskpet.window.origin.y"
     private static let edgeSittingKey = "deskpet.window.edgeSitting"
+    private static let edgeClimbingKey = "deskpet.window.edgeClimbing"
     private static let seatEdgeKey = "deskpet.window.seatEdge"
+    private static let crawlSpeedMultiplierKey = "deskpet.window.crawlSpeedMultiplier"
 
     /// 停靠边缘的吸附阈值（单位：屏幕点）
     static let snapThreshold: CGFloat = 36
+    /// 沿边缘蠕动攀爬的标准基准速度上限（单位：屏幕点/秒），实际速度 = 基准 × 倍率
+    static let crawlBaseSpeed: CGFloat = 22
+    static let defaultCrawlSpeedMultiplier: CGFloat = 1.0
+    static let minCrawlSpeedMultiplier: CGFloat = 0.3
+    static let maxCrawlSpeedMultiplier: CGFloat = 3.0
+    /// 右键菜单提供的速度档位
+    static let crawlSpeedPresets: [CrawlSpeedPreset] = [
+        CrawlSpeedPreset(title: "慢（0.6×）", multiplier: 0.6),
+        CrawlSpeedPreset(title: "标准（1×）", multiplier: 1.0),
+        CrawlSpeedPreset(title: "快（1.5×）", multiplier: 1.5),
+        CrawlSpeedPreset(title: "飞快（2×）", multiplier: 2.0),
+    ]
 
     static func loadScale() -> CGFloat {
         let d = UserDefaults.standard
@@ -83,6 +103,29 @@ enum WindowPrefs {
         }
     }
 
+    /// 沿屏幕边缘蠕动攀爬：默认关闭，需用户在右键菜单主动开启
+    static func loadEdgeClimbing() -> Bool {
+        UserDefaults.standard.bool(forKey: edgeClimbingKey)
+    }
+
+    static func saveEdgeClimbing(_ enabled: Bool) {
+        UserDefaults.standard.set(enabled, forKey: edgeClimbingKey)
+    }
+
+    /// 蠕动速度倍率：默认 1×，持久化并限制在 0.3×～3× 之间
+    static func loadCrawlSpeedMultiplier() -> CGFloat {
+        let d = UserDefaults.standard
+        guard d.object(forKey: crawlSpeedMultiplierKey) != nil else { return defaultCrawlSpeedMultiplier }
+        let m = CGFloat(d.double(forKey: crawlSpeedMultiplierKey))
+        guard m >= minCrawlSpeedMultiplier && m <= maxCrawlSpeedMultiplier else { return defaultCrawlSpeedMultiplier }
+        return m
+    }
+
+    static func saveCrawlSpeedMultiplier(_ multiplier: CGFloat) {
+        let clamped = min(max(multiplier, minCrawlSpeedMultiplier), maxCrawlSpeedMultiplier)
+        UserDefaults.standard.set(Double(clamped), forKey: crawlSpeedMultiplierKey)
+    }
+
     /// 让窗口贴到指定屏幕边缘（另一个方向夹在可见区域内），返回吸附后的窗口坐标
     static func originFor(edge: SeatEdge, frame: NSRect, visibleFrame: NSRect) -> NSPoint {
         let maxX = max(visibleFrame.minX, visibleFrame.maxX - frame.width)
@@ -124,6 +167,66 @@ enum WindowPrefs {
               best.distance <= threshold else { return nil }
         return (originFor(edge: best.edge, frame: frame, visibleFrame: visibleFrame), best.edge)
     }
+
+    /// 找到窗口最近的屏幕边缘并返回吸附后的位置（不设阈值，用于开启蠕动时立即给出反馈）
+    static func nearestEdgePosition(frame: NSRect, visibleFrame: NSRect) -> (origin: NSPoint, edge: SeatEdge) {
+        var bestEdge: SeatEdge = .bottom
+        var bestOrigin = originFor(edge: .bottom, frame: frame, visibleFrame: visibleFrame)
+        var bestDistance = CGFloat.greatestFiniteMagnitude
+        for edge in [SeatEdge.bottom, .top, .left, .right] {
+            let origin = originFor(edge: edge, frame: frame, visibleFrame: visibleFrame)
+            let distance = hypot(origin.x - frame.minX, origin.y - frame.minY)
+            if distance < bestDistance {
+                bestDistance = distance
+                bestEdge = edge
+                bestOrigin = origin
+            }
+        }
+        return (bestOrigin, bestEdge)
+    }
+
+    /// 顺时针绕屏幕可见区域边缘前进一小步（蠕动攀爬用）：到角落后切换到下一条边，不原路折返。
+    /// 顺序为 底边（向右）→ 右边（向上）→ 顶边（向左）→ 左边（向下）→ 底边。
+    static func advanceAroundPerimeter(origin: NSPoint, edge: SeatEdge, distance: CGFloat,
+                                       size: NSSize, visibleFrame: NSRect) -> (origin: NSPoint, edge: SeatEdge) {
+        let step = abs(distance)
+        switch edge {
+        case .bottom:
+            let maxX = max(visibleFrame.minX, visibleFrame.maxX - size.width)
+            let x = origin.x + step
+            if x >= maxX {
+                let corner = NSRect(origin: NSPoint(x: maxX, y: origin.y), size: size)
+                return (originFor(edge: .right, frame: corner, visibleFrame: visibleFrame), .right)
+            }
+            return (originFor(edge: .bottom, frame: NSRect(origin: NSPoint(x: x, y: origin.y), size: size),
+                              visibleFrame: visibleFrame), .bottom)
+        case .right:
+            let maxY = max(visibleFrame.minY, visibleFrame.maxY - size.height)
+            let y = origin.y + step
+            if y >= maxY {
+                let corner = NSRect(origin: NSPoint(x: origin.x, y: maxY), size: size)
+                return (originFor(edge: .top, frame: corner, visibleFrame: visibleFrame), .top)
+            }
+            return (originFor(edge: .right, frame: NSRect(origin: NSPoint(x: origin.x, y: y), size: size),
+                              visibleFrame: visibleFrame), .right)
+        case .top:
+            let x = origin.x - step
+            if x <= visibleFrame.minX {
+                let corner = NSRect(origin: NSPoint(x: visibleFrame.minX, y: origin.y), size: size)
+                return (originFor(edge: .left, frame: corner, visibleFrame: visibleFrame), .left)
+            }
+            return (originFor(edge: .top, frame: NSRect(origin: NSPoint(x: x, y: origin.y), size: size),
+                              visibleFrame: visibleFrame), .top)
+        case .left:
+            let y = origin.y - step
+            if y <= visibleFrame.minY {
+                let corner = NSRect(origin: NSPoint(x: origin.x, y: visibleFrame.minY), size: size)
+                return (originFor(edge: .bottom, frame: corner, visibleFrame: visibleFrame), .bottom)
+            }
+            return (originFor(edge: .left, frame: NSRect(origin: NSPoint(x: origin.x, y: y), size: size),
+                              visibleFrame: visibleFrame), .left)
+        }
+    }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -150,12 +253,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let petView = PetView(frame: NSRect(origin: .zero, size: size))
         petView.scale = scale
-        // 上次退出时如果是坐在边缘的状态，且功能仍开启、位置仍然有效，就恢复停靠姿态
-        if loadedOrigin != nil, WindowPrefs.loadEdgeSitting() {
+        // 上次退出时如果是贴靠边缘的状态，且贴靠/蠕动功能仍开启、位置仍然有效，就恢复停靠姿态
+        if loadedOrigin != nil, WindowPrefs.loadEdgeSitting() || WindowPrefs.loadEdgeClimbing() {
             petView.seatEdge = WindowPrefs.loadSeatEdge()
         }
         window.contentView = petView
         window.makeKeyAndOrderFront(nil)
+        petView.resumeEdgeMotionIfEnabled()
 
         self.window = window
         self.petView = petView
