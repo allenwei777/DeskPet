@@ -802,3 +802,141 @@ final class MoodStoreTests: XCTestCase {
         XCTAssertEqual(reloaded.value, 48, accuracy: 0.0001)
     }
 }
+
+final class LocalizationTests: XCTestCase {
+    private func makeDefaults() -> (UserDefaults, String) {
+        let name = "DeskPetTests.Language.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return (defaults, name)
+    }
+
+    func testSystemLanguageResolution() {
+        XCTAssertEqual(LanguageStore.resolve(["zh-Hans-CN"]), .simplifiedChinese)
+        XCTAssertEqual(LanguageStore.resolve(["zh-TW"]), .simplifiedChinese)
+        XCTAssertEqual(LanguageStore.resolve(["zh"]), .simplifiedChinese)
+        XCTAssertEqual(LanguageStore.resolve(["en-US"]), .english)
+        XCTAssertEqual(LanguageStore.resolve(["ja-JP"]), .english)
+        XCTAssertEqual(LanguageStore.resolve([]), .english)
+        XCTAssertEqual(LanguageStore.resolve([""]), .english)
+    }
+
+    func testSystemSettingFollowsPreferredLanguages() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let zhStore = LanguageStore(defaults: defaults, preferredLanguages: { ["zh-Hans-CN"] })
+        XCTAssertEqual(zhStore.setting, .system)
+        XCTAssertEqual(zhStore.resolved, .simplifiedChinese)
+
+        let enStore = LanguageStore(defaults: defaults, preferredLanguages: { ["en-GB"] })
+        XCTAssertEqual(enStore.setting, .system)
+        XCTAssertEqual(enStore.resolved, .english)
+    }
+
+    func testExplicitLanguageOverridesSystemAndPersists() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = LanguageStore(defaults: defaults, preferredLanguages: { ["zh-Hans-CN"] })
+        XCTAssertEqual(store.resolved, .simplifiedChinese)
+
+        store.set(.english)
+        XCTAssertEqual(store.setting, .english)
+        XCTAssertEqual(store.resolved, .english)
+        XCTAssertEqual(defaults.string(forKey: AppLanguage.defaultsKey), "en")
+
+        let reloaded = LanguageStore(defaults: defaults, preferredLanguages: { ["zh-Hans-CN"] })
+        XCTAssertEqual(reloaded.setting, .english)
+        XCTAssertEqual(reloaded.resolved, .english)
+
+        reloaded.set(.simplifiedChinese)
+        XCTAssertEqual(reloaded.resolved, .simplifiedChinese)
+        let reloadedAgain = LanguageStore(defaults: defaults, preferredLanguages: { ["en-US"] })
+        XCTAssertEqual(reloadedAgain.resolved, .simplifiedChinese)
+
+        reloadedAgain.set(.system)
+        XCTAssertEqual(reloadedAgain.resolved, .english, "system setting should follow the injected locale again")
+    }
+
+    func testInvalidStoredLanguageFallsBackToSystem() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        defaults.set("klingon", forKey: AppLanguage.defaultsKey)
+        let store = LanguageStore(defaults: defaults, preferredLanguages: { ["en-US"] })
+        XCTAssertEqual(store.setting, .system)
+        XCTAssertEqual(store.resolved, .english)
+    }
+
+    func testChineseAndEnglishStringsSwitch() {
+        let zh = Strings(language: .simplifiedChinese)
+        let en = Strings(language: .english)
+
+        XCTAssertEqual(zh.moodTitle(.calm), "平和")
+        XCTAssertEqual(en.moodTitle(.calm), "Calm")
+        XCTAssertEqual(zh.quit, "退出")
+        XCTAssertEqual(en.quit, "Quit")
+        XCTAssertEqual(zh.crawlSpeedPresetTitle(0.6), "慢（0.6×）")
+        XCTAssertEqual(en.crawlSpeedPresetTitle(0.6), "Slow (0.6×)")
+        XCTAssertEqual(zh.crawlSpeedPresetTitle(1.0), "标准（1×）")
+        XCTAssertEqual(en.crawlSpeedPresetTitle(1.0), "Normal (1×)")
+        XCTAssertEqual(zh.pomodoroMenuTitle(phase: .focus, isPaused: false, remaining: "24:59"),
+                       "番茄钟：专注中 24:59")
+        XCTAssertEqual(en.pomodoroMenuTitle(phase: .focus, isPaused: false, remaining: "24:59"),
+                       "Pomodoro: Focus 24:59")
+        XCTAssertEqual(en.pomodoroMenuTitle(phase: .rest, isPaused: true, remaining: "05:00"),
+                       "Pomodoro: Paused 05:00")
+        XCTAssertEqual(zh.sittingReminderMenuTitle(isEnabled: true, remaining: "59:59"),
+                       "久坐提醒：59:59")
+        XCTAssertEqual(en.sittingReminderMenuTitle(isEnabled: true, remaining: "59:59"),
+                       "Sitting reminder: 59:59")
+        XCTAssertEqual(en.sittingReminderPresetTitle(seconds: 3600, isDefault: true), "60 min (default)")
+        XCTAssertEqual(zh.sittingReminderPresetTitle(seconds: 3600, isDefault: true), "60 分钟（默认）")
+    }
+
+    func testEveryMoodHasBubblesAndTitlesInBothLanguages() {
+        let zh = Strings(language: .simplifiedChinese)
+        let en = Strings(language: .english)
+        for mood in Mood.allCases {
+            XCTAssertFalse(zh.moodTitle(mood).isEmpty)
+            XCTAssertFalse(en.moodTitle(mood).isEmpty)
+            XCTAssertFalse(zh.moodBubbles(mood).isEmpty)
+            XCTAssertFalse(en.moodBubbles(mood).isEmpty)
+            XCTAssertNotEqual(zh.moodTitle(mood), en.moodTitle(mood))
+        }
+    }
+
+    func testEnglishMenuStringsAvoidChineseCharacters() {
+        let en = Strings(language: .english)
+        let values = [
+            en.weeklySchedule, en.edgeSitting, en.edgeClimbing, en.crawlSpeed,
+            en.patHead, en.setMoodTest, en.appearance, en.size,
+            en.resetPosition, en.quit, en.focusFinishedBubble, en.restFinishedBubble,
+            en.pomodoroPausedBubble, en.pomodoroStoppedBubble, en.sittingReminderEnable,
+            en.sittingReminderInterval, en.sittingReminderReset, en.sittingReminderTest,
+            en.sittingReminderDueBubble, en.sittingReminderDisabledBubble,
+            en.moodMenuTitle(mood: .superHappy, value: 90, auto: true),
+            en.pomodoroToggleTitle(isPaused: false, remaining: "24:59"),
+            en.pomodoroSkipTitle(phase: .focus),
+            en.pomodoroStartTitle(focusMinutes: 25),
+            en.pomodoroRestartTitle(focusMinutes: 25),
+        ]
+        for value in values {
+            XCTAssertFalse(value.containsChineseCharacters, "English string contains Chinese: \(value)")
+        }
+        for mood in Mood.allCases {
+            for bubble in en.moodBubbles(mood) {
+                XCTAssertFalse(bubble.containsChineseCharacters, "English bubble contains Chinese: \(bubble)")
+            }
+        }
+    }
+}
+
+private extension String {
+    var containsChineseCharacters: Bool {
+        unicodeScalars.contains { scalar in
+            (0x4E00...0x9FFF).contains(scalar.value)
+        }
+    }
+}
