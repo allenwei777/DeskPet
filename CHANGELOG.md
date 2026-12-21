@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
 ### Added
 
 - Opt-in **Pomodoro focus timer** (Issue #3): right-click `番茄钟` submenu with `开始专注（25 分钟）`, pause/continue, skip current phase, restart focus, and stop; remaining time shown in the menu title; focus completion automatically enters a 5-minute break with a bubble and a temporary Super Happy reaction, break completion returns to idle with a bubble and a temporary Happy reaction (saved mood and weekly auto-mood are untouched); state is in-memory only with no notifications, permissions, network, or dependencies
@@ -53,5 +55,7 @@ Initial public release.
 - Privacy-first: no network, no file access, no permissions, no dependencies, no tracking
 - Project landing page published on GitHub Pages: https://allenwei777.github.io/DeskPet/
 
-[Unreleased]: https://github.com/allenwei777/DeskPet/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/allenwei777/DeskPet/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/allenwei777/DeskPet/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/allenwei777/DeskPet/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/allenwei777/DeskPet/releases/tag/v0.1.0

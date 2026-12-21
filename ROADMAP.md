@@ -4,6 +4,13 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 
 ## Released
 
+### v0.3.0 — Small productivity helpers (2026-12-21)
+
+- **Pomodoro timer**: right-click `番茄钟` submenu to start a 25-minute focus session, remaining time in the menu title, automatic 5-minute break, pause/resume, skip phase, restart, stop; bubbles and a temporary happy reaction at phase transitions without changing saved mood; in-memory timer with pure-logic state machine and tests
+- **Sitting reminder**: opt-in right-click `久坐提醒` submenu with an enable toggle, 30/45/60 (default)/90-minute interval presets, countdown in the menu title, `暂缓 10 分钟` snooze, `重新计时` reset, and `立即提醒一次（测试）`; when due, one bubble plus a brief hop, with at most one reminder per interval even after a long sleep; clicking/petting/dragging resets the timer; preferences persisted; pure-logic state machine and tests
+- Both helpers are kept **off by default**, using only an in-app timer and speech bubbles — no system notifications, no extra permissions
+- XCTest suite expanded to 41 tests covering the new helpers
+
 ### v0.2.0 — More alive on the desktop (2026-12-21)
 
 - **Screen-edge sitting**: opt-in snap within 36 pt of any of the four visible edges, one seated pose rotated to face inward, drag-away release, multi-display visible frames, preference persistence
@@ -22,12 +29,6 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 - GitHub Pages landing page
 
 ## Planned
-
-### v0.3.0 — Small productivity helpers
-
-- **Pomodoro timer** — implemented, awaiting release: right-click `番茄钟` submenu to start a 25-minute focus session, remaining time in the menu title, automatic 5-minute break, pause/resume, skip phase, restart, stop; bubbles and a temporary happy reaction at phase transitions without changing saved mood; pure-logic state machine with tests
-- **Sitting reminder** — implemented, awaiting release: opt-in right-click `久坐提醒` submenu with an enable toggle, 30/45/60 (default)/90-minute interval presets, countdown in the menu title, `暂缓 10 分钟` snooze, `重新计时` reset, and `立即提醒一次（测试）`; when due, one bubble plus a brief hop, with at most one reminder per interval even after a long sleep; clicking/petting/dragging resets the timer; preferences persisted; pure-logic state machine with tests
-- Both helpers are kept **off by default**, using only an in-app timer and speech bubbles — no system notifications, no extra permissions
 
 ### v0.4.0 — Quality and tests
 
