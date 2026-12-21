@@ -261,6 +261,7 @@ final class WindowPrefsPersistenceTests: XCTestCase {
         "deskpet.window.edgeSitting",
         "deskpet.window.edgeClimbing",
         "deskpet.window.seatEdge",
+        "deskpet.window.crawlSpeedMultiplier",
     ]
 
     private func snapshotDefaults() -> [String: Any?] {
@@ -327,5 +328,31 @@ final class WindowPrefsPersistenceTests: XCTestCase {
         XCTAssertTrue(WindowPrefs.loadEdgeClimbing())
         WindowPrefs.saveEdgeClimbing(false)
         XCTAssertFalse(WindowPrefs.loadEdgeClimbing())
+    }
+
+    func testCrawlSpeedPreferenceDefaultsAndClamping() {
+        let snap = snapshotDefaults()
+        defer { restoreDefaults(snap) }
+        UserDefaults.standard.removeObject(forKey: "deskpet.window.crawlSpeedMultiplier")
+        XCTAssertEqual(WindowPrefs.loadCrawlSpeedMultiplier(), 1.0, accuracy: 0.0001,
+                       "normal crawl speed must default to 1x")
+
+        WindowPrefs.saveCrawlSpeedMultiplier(1.5)
+        XCTAssertEqual(WindowPrefs.loadCrawlSpeedMultiplier(), 1.5, accuracy: 0.0001)
+
+        WindowPrefs.saveCrawlSpeedMultiplier(0.1)
+        XCTAssertEqual(WindowPrefs.loadCrawlSpeedMultiplier(), WindowPrefs.minCrawlSpeedMultiplier,
+                       accuracy: 0.0001)
+
+        WindowPrefs.saveCrawlSpeedMultiplier(9.0)
+        XCTAssertEqual(WindowPrefs.loadCrawlSpeedMultiplier(), WindowPrefs.maxCrawlSpeedMultiplier,
+                       accuracy: 0.0001)
+
+        // Out-of-range values written externally fall back to the safe default on load.
+        UserDefaults.standard.set(0.0, forKey: "deskpet.window.crawlSpeedMultiplier")
+        XCTAssertEqual(WindowPrefs.loadCrawlSpeedMultiplier(), WindowPrefs.defaultCrawlSpeedMultiplier,
+                       accuracy: 0.0001)
+
+        XCTAssertEqual(WindowPrefs.crawlSpeedPresets.map(\.multiplier), [0.6, 1.0, 1.5, 2.0])
     }
 }
