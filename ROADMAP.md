@@ -4,6 +4,13 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 
 ## Released
 
+### v0.6.0 — Companionship and interaction (2026-12-21)
+
+- **Idle dozing (off by default)**: `Doze when idle` menu toggle with 5 / 10 (default) / 15 / 30-minute idle delay; relaxed closed eyes, floating `z`s, slower breathing, crawling paused; any interaction or pomodoro/sitting-reminder event wakes it with a short bubble; persists in `deskpet.nap.enabled` / `deskpet.nap.idleSeconds`
+- **Drag-release settle bounce**: 0.28s squash-and-settle around the bottom center after dropping away from an edge, saved position unchanged
+- **Idle power savings**: animation cadence drops from 30 fps to 10 fps during quiet floating/dozing and returns to 30 fps for jumps, crawls, bubbles, celebrations, blinks, and bounces; timing uses elapsed time instead of fixed tick counts
+- **Tests**: `NapStateTests`, `SettleBounceTests`, and `AnimationCadenceTests` add 15 tests (suite now 75) and bilingual docs/landing page are updated
+
 ### v0.5.0 — Bilingual UI and coat themes (2026-12-21)
 
 - **Bilingual interface**: follows the system language by default (Simplified Chinese or English) and adds a `Language / 语言` right-click submenu with Follow System / 简体中文 / English; menus, speech bubbles, and status titles switch immediately and persist in `deskpet.ui.language`; long bubbles auto-shrink so English copy fits
@@ -43,12 +50,6 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 - GitHub Pages landing page
 
 ## Planned
-
-### v0.6.0 — Companionship and interaction (planned)
-
-- **Nap / sleep mode**: after a period of inactivity the cat curls up or dozes off, then wakes on click, drag, or a timer
-- **Drag release bounce**: a small settle bounce when the cat is dropped, without changing saved position
-- **Idle power savings**: reduce animation tick rate when the cat has been idle for a while
 
 ### v0.7.0 — Compatibility and accessibility (planned)
 

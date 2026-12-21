@@ -4,6 +4,21 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-21
+
+### Added
+
+- **Opt-in idle dozing** (Issue #19): right-click → `Doze when idle` (中文 `空闲打盹`) with an `Enable doze when idle` toggle and 5 / 10 (default) / 15 / 30-minute `Idle delay` presets; after the chosen idle time the cat draws relaxed closed eyes, floating `z`s, slower breathing, and pauses crawling without changing `MoodStore`; click, drag, right-click, or a pomodoro/sitting-reminder event wakes it with a short bubble. Preferences persist in `deskpet.nap.enabled` (default `false`) and `deskpet.nap.idleSeconds` (default 600, clamped 60–3600, invalid values fall back to 600)
+- **Drag-release settle bounce** (Issue #17): dropping the cat away from an edge plays a 0.28s squash-and-settle bounce around the bottom center without changing the saved origin; edge snapping and crawl starts skip it
+- **Idle animation cadence**: the timer drops from 30 fps to 10 fps when no jump, crawl, blink, bubble fade, celebration, or bounce is active; mood decay, crawl position persistence, and bubble fade now accumulate by elapsed time instead of fixed 30 fps tick counts
+- `DeskPet/Sources/NapState.swift` (`NapState`, `NapPrefs`) and `DeskPet/Sources/CompanionMotion.swift` (`SettleBounce`, `AnimationCadence`) pure-logic helpers
+- `NapStateTests`, `SettleBounceTests`, and `AnimationCadenceTests` (15 tests) covering default-off nap behavior, threshold/transition/wake logic, clamping and persistence, bounce scaling bounds, and frame-rate selection; test suite is now 75 tests
+- Bilingual menu/bubble strings for dozing and updated English/Chinese READMEs, ROADMAP, landing page feature cards
+
+### Changed
+
+- Project version bumped to `0.6.0` (build `6`) in `project.yml` and regenerated `DeskPet/Info.plist` / `DeskPet.xcodeproj`
+
 ## [0.5.0] - 2026-12-21
 
 ### Added
