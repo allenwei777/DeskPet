@@ -182,6 +182,22 @@ struct Strings {
     var patHead: String { pick("摸摸头", "Pat head") }
     var setMoodTest: String { pick("切换情绪（测试）", "Set mood (test)") }
     var appearance: String { pick("外观", "Appearance") }
+    var coat: String { pick("毛色", "Coat") }
+
+    func coatName(_ coat: CoatTheme) -> String {
+        switch coat {
+        case .cream: return pick("奶油", "Cream")
+        case .orange: return pick("橘猫", "Orange")
+        case .tuxedo: return pick("奶牛猫", "Tuxedo")
+        case .black: return pick("黑猫", "Black")
+        case .white: return pick("白猫", "White")
+        }
+    }
+
+    func coatChangedBubble(_ coat: CoatTheme) -> String {
+        pick("毛色：\(coatName(coat))", "Coat: \(coatName(coat))")
+    }
+
     var size: String { pick("大小", "Size") }
 
     func scaleTitle(_ scale: CGFloat) -> String {

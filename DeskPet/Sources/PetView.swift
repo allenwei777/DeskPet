@@ -41,6 +41,11 @@ final class PetView: NSView {
     // MARK: - 大小（1.0 = 标准 200×200 设计尺寸）
     var scale: CGFloat = 1.0
 
+    // MARK: - 毛色主题（默认奶油；右键「外观 → 毛色」切换）
+    var coatTheme: CoatTheme = AppearancePrefs.loadCoat() {
+        didSet { needsDisplay = true }
+    }
+
     /// 当前停靠的屏幕边缘；nil 表示自由悬浮
     var seatEdge: SeatEdge? {
         didSet { needsDisplay = true }
@@ -509,6 +514,23 @@ final class PetView: NSView {
         debugItem.submenu = submenu
         menu.addItem(debugItem)
 
+        // 外观 → 毛色子菜单：切换整套矢量配色，默认奶油
+        let appearanceItem = NSMenuItem(title: t.appearance, action: nil, keyEquivalent: "")
+        let appearanceMenu = NSMenu()
+        let coatItem = NSMenuItem(title: t.coat, action: nil, keyEquivalent: "")
+        let coatMenu = NSMenu()
+        for coat in CoatTheme.allCases {
+            let item = NSMenuItem(title: t.coatName(coat), action: #selector(changeCoat(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = coat.rawValue
+            item.state = (coat == coatTheme) ? .on : .off
+            coatMenu.addItem(item)
+        }
+        coatItem.submenu = coatMenu
+        appearanceMenu.addItem(coatItem)
+        appearanceItem.submenu = appearanceMenu
+        menu.addItem(appearanceItem)
+
         // 大小子菜单
         let sizeItem = NSMenuItem(title: t.size, action: nil, keyEquivalent: "")
         let sizeMenu = NSMenu()
@@ -795,6 +817,14 @@ final class PetView: NSView {
         setScale(CGFloat(raw))
     }
 
+    @objc private func changeCoat(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let coat = CoatTheme(rawValue: raw) else { return }
+        coatTheme = coat
+        AppearancePrefs.saveCoat(coat)
+        showBubble(text.coatChangedBubble(coat))
+    }
+
     @objc private func changeLanguage(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String,
               let language = AppLanguage(rawValue: raw) else { return }
@@ -857,6 +887,7 @@ final class PetView: NSView {
         let centerY = WindowPrefs.designSize.height / 2
         let seated = seatEdge != nil
         let baseY: CGFloat = (seated ? 10 : 22) + jumpY
+        let palette = coatTheme.palette
 
         // 情绪影响呼吸节奏：开心时快些，难过时慢些；番茄钟完成时用短暂庆祝表情覆盖显示
         let currentMood = displayedMood
@@ -898,11 +929,11 @@ final class PetView: NSView {
         ctx.cgContext.translateBy(x: cx, y: baseY)
         ctx.cgContext.scaleBy(x: 1, y: breathe)
         ctx.cgContext.translateBy(x: -cx, y: -baseY)
-        drawCat(centerX: cx, baseY: baseY, seated: seated, mood: currentMood)
+        drawCat(centerX: cx, baseY: baseY, seated: seated, mood: currentMood, palette: palette)
         if currentMood == .superHappy {
             // 超级快乐：头两侧飘小爱心（随坐姿一起旋转）
-            drawHeart(at: NSPoint(x: cx - 86, y: baseY + 112 + sin(time * 3) * 5), size: 14)
-            drawHeart(at: NSPoint(x: cx + 80, y: baseY + 98 + cos(time * 2.6) * 5), size: 11)
+            drawHeart(at: NSPoint(x: cx - 86, y: baseY + 112 + sin(time * 3) * 5), size: 14, color: palette.heart)
+            drawHeart(at: NSPoint(x: cx + 80, y: baseY + 98 + cos(time * 2.6) * 5), size: 11, color: palette.heart)
         }
         ctx.restoreGraphicsState()
 
@@ -919,15 +950,15 @@ final class PetView: NSView {
         }
     }
 
-    private func drawHeart(at point: NSPoint, size: CGFloat) {
+    private func drawHeart(at point: NSPoint, size: CGFloat, color: NSColor) {
         let attrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: size),
-            .foregroundColor: NSColor(calibratedRed: 1.0, green: 0.45, blue: 0.55, alpha: 0.9)
+            .foregroundColor: color
         ]
         NSAttributedString(string: "♥", attributes: attrs).draw(at: point)
     }
 
-    private func drawTear(center: NSPoint, size: CGFloat) {
+    private func drawTear(center: NSPoint, size: CGFloat, color: NSColor) {
         let r = size
         let p = NSBezierPath()
         p.move(to: NSPoint(x: center.x, y: center.y + r))
@@ -941,15 +972,16 @@ final class PetView: NSView {
                 controlPoint1: NSPoint(x: center.x + r * 0.62, y: center.y + r * 0.05),
                 controlPoint2: NSPoint(x: center.x + r * 0.35, y: center.y + r * 0.35))
         p.close()
-        NSColor(calibratedRed: 0.45, green: 0.72, blue: 1.0, alpha: 0.92).setFill()
+        color.setFill()
         p.fill()
     }
 
-    private func drawCat(centerX cx: CGFloat, baseY: CGFloat, seated: Bool = false, mood: Mood) {
-        let outline = NSColor(calibratedRed: 0.29, green: 0.22, blue: 0.20, alpha: 1)
-        let fur = NSColor(calibratedRed: 1.0, green: 0.97, blue: 0.93, alpha: 1)
-        let earInner = NSColor(calibratedRed: 1.0, green: 0.78, blue: 0.82, alpha: 1)
-        let ink = NSColor(calibratedRed: 0.16, green: 0.13, blue: 0.12, alpha: 1)
+    private func drawCat(centerX cx: CGFloat, baseY: CGFloat, seated: Bool = false,
+                         mood: Mood, palette: CatPalette) {
+        let outline = palette.outline
+        let fur = palette.fur
+        let earInner = palette.earInner
+        let ink = palette.ink
 
         // 尾巴（先画，压在身体后面）；坐姿时收拢在身体右下角
         let tail = NSBezierPath()
@@ -968,7 +1000,7 @@ final class PetView: NSView {
         outline.setStroke()
         tail.stroke()
         tail.lineWidth = 12
-        fur.setStroke()
+        palette.tail.setStroke()
         tail.stroke()
 
         // 耳朵（先画，再被身体压住底部）
@@ -983,8 +1015,9 @@ final class PetView: NSView {
         }
         let leftEar = ear(tipX: cx - 44, outerX: cx - 56, innerX: cx - 18)
         let rightEar = ear(tipX: cx + 44, outerX: cx + 56, innerX: cx + 18)
+        let earFill = palette.patch ?? fur
         for e in [leftEar, rightEar] {
-            fur.setFill()
+            earFill.setFill()
             e.fill()
             outline.setStroke()
             e.lineWidth = 3
@@ -1013,13 +1046,22 @@ final class PetView: NSView {
         let body = NSBezierPath(ovalIn: bodyRect)
         fur.setFill()
         body.fill()
+        // 可选斑纹（奶牛猫）：在身体轮廓内叠加两块深色斑块
+        if let patch = palette.patch {
+            NSGraphicsContext.saveGraphicsState()
+            body.addClip()
+            patch.setFill()
+            NSBezierPath(ovalIn: NSRect(x: cx - 62, y: baseY + 66, width: 54, height: 52)).fill()
+            NSBezierPath(ovalIn: NSRect(x: cx + 34, y: baseY + 20, width: 34, height: 26)).fill()
+            NSGraphicsContext.restoreGraphicsState()
+        }
         outline.setStroke()
         body.lineWidth = 3
         body.stroke()
 
         // 肚皮浅色块
         let belly = NSBezierPath(ovalIn: NSRect(x: cx - 30, y: baseY + 6, width: 60, height: 46))
-        NSColor(calibratedWhite: 1.0, alpha: 0.75).setFill()
+        palette.belly.setFill()
         belly.fill()
 
         // 坐姿的前爪：两只并拢搭在身体前下方（倒挂时变成抓住顶部边缘的爪子）
@@ -1055,7 +1097,7 @@ final class PetView: NSView {
         case .verySad: blushAlpha = 0
         }
         if blushAlpha > 0 {
-            NSColor(calibratedRed: 1.0, green: 0.58, blue: 0.64, alpha: blushAlpha).setFill()
+            palette.blush.withAlphaComponent(blushAlpha).setFill()
             NSBezierPath(ovalIn: NSRect(x: cx - 44, y: baseY + 44, width: 17, height: 10)).fill()
             NSBezierPath(ovalIn: NSRect(x: cx + 27, y: baseY + 44, width: 17, height: 10)).fill()
         }
@@ -1087,7 +1129,7 @@ final class PetView: NSView {
                 arc.lineCapStyle = .round
                 ink.setStroke()
                 arc.stroke()
-                drawTear(center: NSPoint(x: cx + sx - 1, y: baseY + 46), size: 7)
+                drawTear(center: NSPoint(x: cx + sx - 1, y: baseY + 46), size: 7, color: palette.tear)
             }
         default:
             // 普通椭圆眼（会眨）；悲伤时眼神黯淡、眼睑略低
@@ -1107,7 +1149,7 @@ final class PetView: NSView {
                 }
             }
             if mood == .sad {
-                drawTear(center: NSPoint(x: cx - 31, y: baseY + 47), size: 6)
+                drawTear(center: NSPoint(x: cx - 31, y: baseY + 47), size: 6, color: palette.tear)
             }
         }
 
@@ -1118,7 +1160,7 @@ final class PetView: NSView {
         nose.line(to: NSPoint(x: cx, y: baseY + 50))
         nose.close()
         nose.lineJoinStyle = .round
-        NSColor(calibratedRed: 0.95, green: 0.55, blue: 0.60, alpha: 1).setFill()
+        palette.nose.setFill()
         nose.fill()
 
         // 嘴巴：随情绪变弧度
@@ -1164,15 +1206,30 @@ final class PetView: NSView {
             mouth.lineWidth = 2.4
         }
         mouth.lineCapStyle = .round
-        outline.setStroke()
+        ink.setStroke()
         mouth.stroke()
     }
 
     private func drawBubble(text: String, alpha: CGFloat, centerX cx: CGFloat, bottomY: CGFloat, tailUp: Bool = false) {
-        let font = NSFont.systemFont(ofSize: 15, weight: .semibold)
+        let baseFontSize: CGFloat = 15
+        let maxTextWidth: CGFloat = 170
+        let textColor = NSColor(calibratedRed: 0.29, green: 0.22, blue: 0.20, alpha: alpha)
+
+        // 英文或较长提示自动缩小字号，保证气泡不超出 200×200 设计画布
+        func measuredWidth(at size: CGFloat) -> CGFloat {
+            let font = NSFont.systemFont(ofSize: size, weight: .semibold)
+            return NSAttributedString(string: text, attributes: [.font: font]).size().width
+        }
+        var fontSize = baseFontSize
+        let widthAtBase = measuredWidth(at: fontSize)
+        if widthAtBase > maxTextWidth {
+            fontSize = max(8, baseFontSize * maxTextWidth / widthAtBase)
+        }
+
+        let font = NSFont.systemFont(ofSize: fontSize, weight: .semibold)
         let attrs: [NSAttributedString.Key: Any] = [
             .font: font,
-            .foregroundColor: NSColor(calibratedRed: 0.29, green: 0.22, blue: 0.20, alpha: alpha)
+            .foregroundColor: textColor
         ]
         let str = NSAttributedString(string: text, attributes: attrs)
         let textSize = str.size()
