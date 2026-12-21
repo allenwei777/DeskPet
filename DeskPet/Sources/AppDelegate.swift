@@ -90,11 +90,25 @@ enum WindowPrefs {
     }
 
     /// 松手时检测窗口是否靠近某个屏幕的底部 / 顶部可用边缘；靠近则返回吸附位置与对应边缘
-    /// 使用 visibleFrame（已避开菜单栏与 Dock），多个屏幕各自独立计算
+    /// 使用 visibleFrame（已避开菜单栏与 Dock），多个屏幕各自独立计算。
+    /// 窗口拖到边缘外（例如越过 Dock 区或菜单栏区）仍视为已到达该边缘，距离记 0，
+    /// 这样用户把猫拖到屏幕最底部/最顶部松手也能吸附，而不是要求精确停在可见区域边界上。
     static func snapPosition(frame: NSRect, visibleFrame: NSRect,
                              threshold: CGFloat = snapThreshold) -> (origin: NSPoint, edge: SeatEdge)? {
-        let dBottom = abs(frame.minY - visibleFrame.minY)
-        let dTop = abs(frame.maxY - visibleFrame.maxY)
+        let dBottom: CGFloat
+        if frame.minY >= visibleFrame.minY {
+            dBottom = frame.minY - visibleFrame.minY
+        } else {
+            // 窗口下沿已到达或越过可见底边：跨过底边时记 0；完全掉到下方时记到可见底边的距离
+            dBottom = max(0, visibleFrame.minY - frame.maxY)
+        }
+        let dTop: CGFloat
+        if frame.maxY <= visibleFrame.maxY {
+            dTop = visibleFrame.maxY - frame.maxY
+        } else {
+            // 窗口上沿已到达或越过可见顶边：跨过顶边时记 0；完全跑到上方时记到可见顶边的距离
+            dTop = max(0, frame.minY - visibleFrame.maxY)
+        }
         let edge: SeatEdge
         if dBottom <= dTop {
             guard dBottom <= threshold else { return nil }

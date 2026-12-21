@@ -388,7 +388,7 @@ final class PetView: NSView {
 
         if hangingTop {
             // 顶部边缘：猫用两只前爪扒住屏幕顶部边缘，身体自然垂在下方，表情保持正向可读
-            let hangBaseY: CGFloat = 34
+            let hangBaseY: CGFloat = 36
             ctx.saveGraphicsState()
             ctx.cgContext.translateBy(x: cx, y: hangBaseY)
             ctx.cgContext.scaleBy(x: 1, y: breathe)
@@ -453,14 +453,15 @@ final class PetView: NSView {
         let earInner = NSColor(calibratedRed: 1.0, green: 0.78, blue: 0.82, alpha: 1)
         let ink = NSColor(calibratedRed: 0.16, green: 0.13, blue: 0.12, alpha: 1)
 
-        // 顶部停靠：先画两只向上伸的前爪和手臂，爪子扒住窗口最上方（与屏幕顶部对齐）
+        // 顶部停靠：两只小爪子扒在窗口顶部（屏幕边缘），短手臂藏在耳朵后面
         if hanging {
             for side: CGFloat in [-1, 1] {
+                // 短手臂：从肩膀向上伸到顶部，尽量藏在耳朵和身体后面
                 let arm = NSBezierPath()
-                arm.move(to: NSPoint(x: cx + side * 48, y: baseY + 56))
-                arm.curve(to: NSPoint(x: cx + side * 22, y: 188),
-                          controlPoint1: NSPoint(x: cx + side * 66, y: baseY + 104),
-                          controlPoint2: NSPoint(x: cx + side * 40, y: 172))
+                arm.move(to: NSPoint(x: cx + side * 44, y: baseY + 96))
+                arm.curve(to: NSPoint(x: cx + side * 42, y: 182),
+                          controlPoint1: NSPoint(x: cx + side * 62, y: baseY + 126),
+                          controlPoint2: NSPoint(x: cx + side * 56, y: 166))
                 arm.lineWidth = 16
                 arm.lineCapStyle = .round
                 outline.setStroke()
@@ -469,19 +470,22 @@ final class PetView: NSView {
                 fur.setStroke()
                 arm.stroke()
 
-                let pawX: CGFloat = side < 0 ? cx - 34 : cx + 10
-                let pawRect = NSRect(x: pawX, y: 184, width: 24, height: 14)
-                let paw = NSBezierPath(roundedRect: pawRect, xRadius: 7, yRadius: 7)
+                // 搭在顶部边缘的爪子：位置在耳朵外侧上方，圆润一点
+                let pawW: CGFloat = 30
+                let pawH: CGFloat = 16
+                let pawX: CGFloat = side < 0 ? cx - 60 : cx + 30
+                let pawRect = NSRect(x: pawX, y: 180, width: pawW, height: pawH)
+                let paw = NSBezierPath(roundedRect: pawRect, xRadius: 8, yRadius: 8)
                 fur.setFill()
                 paw.fill()
                 outline.setStroke()
-                paw.lineWidth = 2.5
+                paw.lineWidth = 2.6
                 paw.stroke()
                 let toe = NSBezierPath()
-                toe.move(to: NSPoint(x: pawX + 8, y: 186))
-                toe.line(to: NSPoint(x: pawX + 8, y: 191))
-                toe.move(to: NSPoint(x: pawX + 16, y: 186))
-                toe.line(to: NSPoint(x: pawX + 16, y: 191))
+                toe.move(to: NSPoint(x: pawX + 10, y: 183))
+                toe.line(to: NSPoint(x: pawX + 10, y: 189))
+                toe.move(to: NSPoint(x: pawX + 20, y: 183))
+                toe.line(to: NSPoint(x: pawX + 20, y: 189))
                 toe.lineWidth = 2
                 toe.lineCapStyle = .round
                 outline.setStroke()

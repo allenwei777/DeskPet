@@ -16,6 +16,11 @@ All notable changes to this project are documented in this file. The format foll
 - `docs/assets/edge-sit.png` showing both edge poses
 - XCTest target `DeskPetTests` covering mood thresholds, weekly schedule, edge-snap geometry, and `WindowPrefs` persistence; Build workflow now runs `xcodebuild test`
 
+### Fixed
+
+- Screen-edge snapping no longer requires releasing exactly at the visible-area boundary: dragging the cat past the bottom/top edge (for example over the Dock or menu bar) now snaps to that edge instead of silently failing
+- Redesigned the top-edge pose with short arms and paws resting over the edge, replacing the long looping arms
+
 ### Changed
 
 - PR template translated to English

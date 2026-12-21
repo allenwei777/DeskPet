@@ -80,6 +80,25 @@ final class WindowPrefsTests: XCTestCase {
         XCTAssertNil(beyond)
     }
 
+    func testSnapsWhenDraggedPastBottomEdgeIntoDockArea() {
+        // User drags the cat down over the Dock: window origin ends up below visibleFrame.minY (64).
+        let result = WindowPrefs.snapPosition(frame: frame(x: 300, y: -40), visibleFrame: visible)
+        XCTAssertEqual(result?.edge, .bottom)
+        XCTAssertEqual(result?.origin, NSPoint(x: 300, y: 64))
+    }
+
+    func testSnapsWhenDraggedPastTopEdgeIntoMenuBarArea() {
+        // User drags the cat up over the menu bar: window top ends up above visibleFrame.maxY (864).
+        let result = WindowPrefs.snapPosition(frame: frame(x: 300, y: 780), visibleFrame: visible)
+        XCTAssertEqual(result?.edge, .top)
+        XCTAssertEqual(result?.origin, NSPoint(x: 300, y: 664))
+    }
+
+    func testDoesNotSnapWhenCompletelyBelowVisibleArea() {
+        // Drop far below the visible area, beyond the threshold from the edge.
+        XCTAssertNil(WindowPrefs.snapPosition(frame: frame(x: 300, y: -220), visibleFrame: visible))
+    }
+
     func testHorizontalClampingWhenSnapped() {
         let left = WindowPrefs.snapPosition(frame: frame(x: -120, y: 70), visibleFrame: visible)
         XCTAssertEqual(left?.origin.x, 0)
