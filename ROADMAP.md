@@ -4,6 +4,14 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 
 ## Released
 
+### v0.4.0 — Quality and tests (2026-12-21)
+
+- **Testable mood state**: `MoodStore` now accepts an injected clock and `UserDefaults` (`MoodStore(defaults:now:)`), keeping the `+6` interaction boost, `0.35s` cooldown, 100 cap, and auto-mode behavior in one tested place
+- **Core logic test coverage**: `MoodStoreTests` adds 7 tests for cooldown boundaries, decay cadence with interaction reset, zero clamp and mood-change callbacks, auto-mode pause/day rollover/manual switch, and persistence across reinitialization; total suite is now 48 tests
+- **Mood decay fix**: manual mode now restarts the 2-minute decay window on click/pet, on setting a mood from the menu, and when switching from auto mode back to manual, matching the documented behavior
+- **Right-click pause**: right-clicking the cat while it is crawling pauses movement during the open context menu and resumes from the same position and phase after the menu closes, without changing the `沿屏幕边缘蠕动` preference
+- CI keeps running `xcodebuild test` on pull requests and pushes to `main`; this release marks the completion of the core-logic testing milestone (Issue #5)
+
 ### v0.3.0 — Small productivity helpers (2026-12-21)
 
 - **Pomodoro timer**: right-click `番茄钟` submenu to start a 25-minute focus session, remaining time in the menu title, automatic 5-minute break, pause/resume, skip phase, restart, stop; bubbles and a temporary happy reaction at phase transitions without changing saved mood; in-memory timer with pure-logic state machine and tests
@@ -29,12 +37,6 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 - GitHub Pages landing page
 
 ## Planned
-
-### v0.4.0 — Quality and tests
-
-- Unit tests for core logic — done, awaiting v0.4.0 release: `Mood.from`, weekly schedule, manual-interaction +6 / 0.35s cooldown / cap, 2-minute decay cadence with interaction reset and zero clamp, auto-mode pause and day rollover, edge-snap geometry, clockwise perimeter crawl/corner turns/clamping and nearest-edge snapping, Pomodoro countdown/phase transitions/pause/skip/formatting, sitting-reminder countdown/single-fire/snooze/interval clamping, and `WindowPrefs` / `MoodStore` persistence are covered by 48 tests in `DeskPetTests` and run in CI (`MoodStore` uses an injected clock and `UserDefaults`)
-- Run tests in CI on pull requests — done (Build workflow runs `xcodebuild test`)
-- More localized UI strings if needed
 
 ### Ongoing
 
