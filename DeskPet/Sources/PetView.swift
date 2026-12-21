@@ -18,6 +18,17 @@ final class PetView: NSView {
     // MARK: - 情绪
     private let moodStore = MoodStore.shared
 
+    // MARK: - 番茄钟
+    private var pomodoro = PomodoroState()
+    private var lastPomodoroDate = Date()
+    /// 阶段完成时的短暂快乐表情，不修改 MoodStore 的情绪值，也不影响每日自动情绪
+    private var celebrationRemaining: CGFloat = 0
+    private var celebrationMood: Mood?
+
+    private var displayedMood: Mood {
+        celebrationRemaining > 0 ? (celebrationMood ?? moodStore.mood) : moodStore.mood
+    }
+
     // MARK: - 大小（1.0 = 标准 200×200 设计尺寸）
     var scale: CGFloat = 1.0
 
@@ -101,6 +112,13 @@ final class PetView: NSView {
         tickCount += 1
         if tickCount % 30 == 0 {
             moodStore.tickDecay()
+        }
+        advancePomodoro()
+        if celebrationRemaining > 0 {
+            celebrationRemaining = max(0, celebrationRemaining - dt)
+            if celebrationRemaining == 0 {
+                celebrationMood = nil
+            }
         }
         if crawling && !mouseIsDown {
             if crawlTurnProgress < 1 {
@@ -324,6 +342,11 @@ final class PetView: NSView {
     }
 
     override func rightMouseDown(with event: NSEvent) {
+        NSMenu.popUpContextMenu(makeContextMenu(), with: event, for: self)
+    }
+
+    /// 构建右键菜单（独立出来便于测试与检查菜单状态）
+    func makeContextMenu() -> NSMenu {
         let menu = NSMenu()
 
         // 当前情绪展示（不可点击）
@@ -366,6 +389,37 @@ final class PetView: NSView {
         }
         speedItem.submenu = speedMenu
         menu.addItem(speedItem)
+
+        // 番茄钟子菜单：父标题直接显示阶段与剩余时间；默认空闲，只有用户点开始后才计时
+        let pomodoroItem = NSMenuItem(title: pomodoroMenuTitle(), action: nil, keyEquivalent: "")
+        let pomodoroMenu = NSMenu()
+        let focusMinutes = Int(PomodoroState.focusDuration / 60)
+        if pomodoro.isActive {
+            let toggleTitle = pomodoro.isPaused
+                ? "继续（剩余 \(pomodoro.formattedRemaining)）"
+                : "暂停（剩余 \(pomodoro.formattedRemaining)）"
+            let pauseItem = NSMenuItem(title: toggleTitle, action: #selector(togglePomodoroPause(_:)), keyEquivalent: "")
+            pauseItem.target = self
+            pomodoroMenu.addItem(pauseItem)
+            let skipTitle = pomodoro.phase == .focus ? "跳过专注（直接休息）" : "跳过休息"
+            let skipItem = NSMenuItem(title: skipTitle, action: #selector(skipPomodoro(_:)), keyEquivalent: "")
+            skipItem.target = self
+            pomodoroMenu.addItem(skipItem)
+            let restartItem = NSMenuItem(title: "重新开始专注（\(focusMinutes) 分钟）",
+                                         action: #selector(restartPomodoro(_:)), keyEquivalent: "")
+            restartItem.target = self
+            pomodoroMenu.addItem(restartItem)
+            let stopItem = NSMenuItem(title: "停止番茄钟", action: #selector(stopPomodoro(_:)), keyEquivalent: "")
+            stopItem.target = self
+            pomodoroMenu.addItem(stopItem)
+        } else {
+            let startItem = NSMenuItem(title: "开始专注（\(focusMinutes) 分钟）",
+                                       action: #selector(startPomodoro(_:)), keyEquivalent: "")
+            startItem.target = self
+            pomodoroMenu.addItem(startItem)
+        }
+        pomodoroItem.submenu = pomodoroMenu
+        menu.addItem(pomodoroItem)
         menu.addItem(.separator())
 
         let petItem = NSMenuItem(title: "摸摸头", action: #selector(react), keyEquivalent: "")
@@ -408,7 +462,7 @@ final class PetView: NSView {
         quitItem.target = self
         menu.addItem(quitItem)
 
-        NSMenu.popUpContextMenu(menu, with: event, for: self)
+        return menu
     }
 
     @objc private func react() {
@@ -489,6 +543,91 @@ final class PetView: NSView {
         }
     }
 
+    // MARK: - 番茄钟控制
+
+    private func pomodoroMenuTitle() -> String {
+        switch pomodoro.phase {
+        case .idle:
+            return "番茄钟"
+        case .focus, .rest:
+            let state = pomodoro.isPaused ? "已暂停" : "\(pomodoro.phase.title)中"
+            return "番茄钟：\(state) \(pomodoro.formattedRemaining)"
+        }
+    }
+
+    private func advancePomodoro() {
+        let now = Date()
+        let elapsed = now.timeIntervalSince(lastPomodoroDate)
+        lastPomodoroDate = now
+        guard elapsed > 0 else { return }
+        for event in pomodoro.advance(by: elapsed) {
+            handlePomodoroEvent(event)
+        }
+    }
+
+    private func handlePomodoroEvent(_ event: PomodoroEvent) {
+        switch event {
+        case .focusFinished:
+            celebratePomodoro(mood: .superHappy, bubble: "专注完成！休息 5 分钟吧～")
+        case .restFinished:
+            celebratePomodoro(mood: .happy, bubble: "休息结束，准备再次专注吗？")
+        }
+    }
+
+    /// 短暂展示快乐表情 + 跳跃 + 气泡；不改 MoodStore 的数值
+    private func celebratePomodoro(mood: Mood, bubble: String) {
+        celebrationMood = mood
+        celebrationRemaining = 5.0
+        showBubble(bubble)
+        if !jumping {
+            jumping = true
+            jumpVel = 4.6
+        }
+    }
+
+    @objc private func startPomodoro(_ sender: NSMenuItem) {
+        pomodoro.start()
+        lastPomodoroDate = Date()
+        celebrationRemaining = 0
+        celebrationMood = nil
+        let minutes = Int(PomodoroState.focusDuration / 60)
+        showBubble("开始专注，\(minutes) 分钟后见～")
+    }
+
+    @objc private func togglePomodoroPause(_ sender: NSMenuItem) {
+        guard pomodoro.isActive else { return }
+        if pomodoro.isPaused {
+            pomodoro.resume()
+            lastPomodoroDate = Date()
+            showBubble("继续\(pomodoro.phase.title)")
+        } else {
+            pomodoro.pause()
+            showBubble("已暂停，休息一下～")
+        }
+    }
+
+    @objc private func skipPomodoro(_ sender: NSMenuItem) {
+        guard let event = pomodoro.skip() else { return }
+        lastPomodoroDate = Date()
+        handlePomodoroEvent(event)
+    }
+
+    @objc private func restartPomodoro(_ sender: NSMenuItem) {
+        pomodoro.restartFocus()
+        lastPomodoroDate = Date()
+        celebrationRemaining = 0
+        celebrationMood = nil
+        let minutes = Int(PomodoroState.focusDuration / 60)
+        showBubble("重新开始专注，\(minutes) 分钟后见～")
+    }
+
+    @objc private func stopPomodoro(_ sender: NSMenuItem) {
+        pomodoro.stop()
+        celebrationRemaining = 0
+        celebrationMood = nil
+        showBubble("番茄钟已停止")
+    }
+
     @objc private func changeCrawlSpeed(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? Double else { return }
         crawlSpeedMultiplier = CGFloat(raw)
@@ -558,9 +697,10 @@ final class PetView: NSView {
         let seated = seatEdge != nil
         let baseY: CGFloat = (seated ? 10 : 22) + jumpY
 
-        // 情绪影响呼吸节奏：开心时快些，难过时慢些
+        // 情绪影响呼吸节奏：开心时快些，难过时慢些；番茄钟完成时用短暂庆祝表情覆盖显示
+        let currentMood = displayedMood
         let breatheSpeed: CGFloat
-        switch moodStore.mood {
+        switch currentMood {
         case .superHappy: breatheSpeed = 2.2
         case .happy: breatheSpeed = 1.7
         case .calm: breatheSpeed = 1.5
@@ -597,8 +737,8 @@ final class PetView: NSView {
         ctx.cgContext.translateBy(x: cx, y: baseY)
         ctx.cgContext.scaleBy(x: 1, y: breathe)
         ctx.cgContext.translateBy(x: -cx, y: -baseY)
-        drawCat(centerX: cx, baseY: baseY, seated: seated)
-        if moodStore.mood == .superHappy {
+        drawCat(centerX: cx, baseY: baseY, seated: seated, mood: currentMood)
+        if currentMood == .superHappy {
             // 超级快乐：头两侧飘小爱心（随坐姿一起旋转）
             drawHeart(at: NSPoint(x: cx - 86, y: baseY + 112 + sin(time * 3) * 5), size: 14)
             drawHeart(at: NSPoint(x: cx + 80, y: baseY + 98 + cos(time * 2.6) * 5), size: 11)
@@ -644,8 +784,7 @@ final class PetView: NSView {
         p.fill()
     }
 
-    private func drawCat(centerX cx: CGFloat, baseY: CGFloat, seated: Bool = false) {
-        let mood = moodStore.mood
+    private func drawCat(centerX cx: CGFloat, baseY: CGFloat, seated: Bool = false, mood: Mood) {
         let outline = NSColor(calibratedRed: 0.29, green: 0.22, blue: 0.20, alpha: 1)
         let fur = NSColor(calibratedRed: 1.0, green: 0.97, blue: 0.93, alpha: 1)
         let earInner = NSColor(calibratedRed: 1.0, green: 0.78, blue: 0.82, alpha: 1)

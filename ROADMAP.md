@@ -25,13 +25,13 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 
 ### v0.3.0 — Small productivity helpers
 
-- **Pomodoro timer**: start a focus session from the right-click menu; the cat shows progress and bubbles when a session ends
-- **Sitting reminder**: a gentle periodic nudge to stand up and move
+- **Pomodoro timer** — implemented, awaiting release: right-click `番茄钟` submenu to start a 25-minute focus session, remaining time in the menu title, automatic 5-minute break, pause/resume, skip phase, restart, stop; bubbles and a temporary happy reaction at phase transitions without changing saved mood; pure-logic state machine with tests
+- **Sitting reminder** — next: a gentle periodic nudge to stand up and move
 - Kept **off by default**, using only an in-app timer and speech bubbles — no system notifications, no extra permissions
 
 ### v0.4.0 — Quality and tests
 
-- Unit tests for core logic — **started**: `Mood.from`, weekly schedule, edge-snap geometry, clockwise perimeter crawl/corner turns/clamping and nearest-edge snapping, and `WindowPrefs` persistence are covered in `DeskPetTests` and run in CI; manual-interaction cooldown and decay-clock tests still need a testable clock
+- Unit tests for core logic — **started**: `Mood.from`, weekly schedule, edge-snap geometry, clockwise perimeter crawl/corner turns/clamping and nearest-edge snapping, Pomodoro countdown/phase transitions/pause/skip/formatting, and `WindowPrefs` persistence are covered in `DeskPetTests` and run in CI; manual-interaction cooldown and decay-clock tests still need a testable clock
 - Run tests in CI on pull requests — done (Build workflow runs `xcodebuild test`)
 - More localized UI strings if needed
 

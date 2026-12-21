@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- Opt-in **Pomodoro focus timer** (Issue #3): right-click `番茄钟` submenu with `开始专注（25 分钟）`, pause/continue, skip current phase, restart focus, and stop; remaining time shown in the menu title; focus completion automatically enters a 5-minute break with a bubble and a temporary Super Happy reaction, break completion returns to idle with a bubble and a temporary Happy reaction (saved mood and weekly auto-mood are untouched); state is in-memory only with no notifications, permissions, network, or dependencies
+- `Pomodoro.swift` pure-logic state machine and `PomodoroTests` covering initial state, countdown, pause/resume, focus→rest→idle transitions, large elapsed deltas, skip, restart/stop, and formatting
+
 ## [0.2.0] - 2026-12-21
 
 ### Added
