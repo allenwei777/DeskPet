@@ -916,6 +916,10 @@ final class LocalizationTests: XCTestCase {
             en.pomodoroPausedBubble, en.pomodoroStoppedBubble, en.sittingReminderEnable,
             en.sittingReminderInterval, en.sittingReminderReset, en.sittingReminderTest,
             en.sittingReminderDueBubble, en.sittingReminderDisabledBubble,
+            en.napMenu, en.napEnable, en.napDelay,
+            en.napDelayPresetTitle(seconds: 600, isDefault: true),
+            en.napEnabledBubble(minutes: 10), en.napDisabledBubble,
+            en.napDelayBubble(minutes: 15), en.napStartBubble, en.napWakeBubble,
             en.moodMenuTitle(mood: .superHappy, value: 90, auto: true),
             en.pomodoroToggleTitle(isPaused: false, remaining: "24:59"),
             en.pomodoroSkipTitle(phase: .focus),
@@ -1011,5 +1015,206 @@ final class CoatThemeTests: XCTestCase {
             XCTAssertFalse(en.coatName(coat).containsChineseCharacters)
             XCTAssertFalse(en.coatChangedBubble(coat).containsChineseCharacters)
         }
+    }
+}
+
+final class NapStateTests: XCTestCase {
+    private func makeDefaults() -> (UserDefaults, String) {
+        let name = "DeskPetTests.Nap.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return (defaults, name)
+    }
+
+    func testDefaultsOffWithTenMinuteDelay() {
+        var state = NapState()
+        XCTAssertFalse(state.isEnabled)
+        XCTAssertFalse(state.isResting)
+        XCTAssertEqual(state.threshold, 10 * 60)
+        XCTAssertEqual(state.idleElapsed, 0)
+        XCTAssertEqual(NapState.thresholdPresets, [5 * 60, 10 * 60, 15 * 60, 30 * 60])
+        XCTAssertTrue(NapState.thresholdPresets.contains(NapState.defaultThreshold))
+        state.advance(by: 3600) // value type: copy, no trigger
+        XCTAssertFalse(state.isResting)
+    }
+
+    func testDisabledNapNeverTriggersEvenAfterVeryLongIdle() {
+        var state = NapState(isEnabled: false, threshold: 5 * 60)
+        XCTAssertFalse(state.advance(by: 99999))
+        XCTAssertFalse(state.isResting)
+    }
+
+    func testEnableAndAdvanceTriggersOnceAtThreshold() {
+        var state = NapState(isEnabled: true, threshold: 10 * 60)
+        XCTAssertFalse(state.advance(by: 599))
+        XCTAssertEqual(state.idleElapsed, 599)
+        XCTAssertFalse(state.isResting)
+
+        XCTAssertTrue(state.advance(by: 1))
+        XCTAssertTrue(state.isResting)
+        XCTAssertEqual(state.idleElapsed, 600)
+
+        // 已经打盹后继续推进只返回一次 true
+        XCTAssertFalse(state.advance(by: 600))
+        XCTAssertFalse(state.advance(by: 600))
+        XCTAssertEqual(state.idleElapsed, 600)
+    }
+
+    func testLargeElapsedDeltaIsSingleTransition() {
+        var state = NapState(isEnabled: true, threshold: 60)
+        XCTAssertTrue(state.advance(by: 24 * 60 * 60))
+        XCTAssertTrue(state.isResting)
+        XCTAssertEqual(state.idleElapsed, 60)
+        XCTAssertFalse(state.advance(by: 60))
+    }
+
+    func testInteractionWakesAndResetsIdleTimer() {
+        var state = NapState(isEnabled: true, threshold: 60)
+        XCTAssertFalse(state.noteInteraction()) // not resting yet
+        XCTAssertTrue(state.advance(by: 60))
+        XCTAssertTrue(state.isResting)
+        XCTAssertTrue(state.noteInteraction())
+        XCTAssertFalse(state.isResting)
+        XCTAssertEqual(state.idleElapsed, 0)
+        XCTAssertFalse(state.noteInteraction()) // second interaction is not a wake-up
+        XCTAssertFalse(state.advance(by: 59))
+        XCTAssertTrue(state.advance(by: 1))
+    }
+
+    func testSetEnabledAndThresholdResetRestingState() {
+        var state = NapState(isEnabled: true, threshold: 60)
+        XCTAssertTrue(state.advance(by: 60))
+        state.setEnabled(false)
+        XCTAssertFalse(state.isEnabled)
+        XCTAssertFalse(state.isResting)
+        XCTAssertEqual(state.idleElapsed, 0)
+        XCTAssertFalse(state.advance(by: 100))
+
+        state.setEnabled(true)
+        XCTAssertFalse(state.isResting)
+        XCTAssertFalse(state.advance(by: 59))
+        state.setThreshold(5 * 60)
+        XCTAssertFalse(state.isResting)
+        XCTAssertEqual(state.idleElapsed, 0)
+        XCTAssertEqual(state.threshold, 5 * 60)
+        XCTAssertFalse(state.advance(by: 299))
+        XCTAssertTrue(state.advance(by: 1))
+    }
+
+    func testClampThresholdAndMinimums() {
+        XCTAssertEqual(NapState.clampThreshold(-100), NapState.minThreshold)
+        XCTAssertEqual(NapState.clampThreshold(0), NapState.minThreshold)
+        XCTAssertEqual(NapState.clampThreshold(10 * 60), 10 * 60)
+        XCTAssertEqual(NapState.clampThreshold(999999), NapState.maxThreshold)
+        var state = NapState(isEnabled: true, threshold: -5)
+        XCTAssertEqual(state.threshold, 60)
+        XCTAssertFalse(state.advance(by: 59))
+        XCTAssertTrue(state.advance(by: 1))
+    }
+
+    func testPrefsDefaultsOffAndTenMinutes() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        XCTAssertFalse(NapPrefs.loadEnabled(from: defaults))
+        XCTAssertEqual(NapPrefs.loadThreshold(from: defaults), 10 * 60)
+        XCTAssertEqual(NapPrefs.enabledKey, "deskpet.nap.enabled")
+        XCTAssertEqual(NapPrefs.thresholdKey, "deskpet.nap.idleSeconds")
+    }
+
+    func testPrefsPersistAndClampInvalidValues() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        NapPrefs.saveEnabled(true, to: defaults)
+        NapPrefs.saveThreshold(15 * 60, to: defaults)
+        XCTAssertTrue(NapPrefs.loadEnabled(from: defaults))
+        XCTAssertEqual(NapPrefs.loadThreshold(from: defaults), 15 * 60)
+
+        NapPrefs.saveEnabled(false, to: defaults)
+        XCTAssertFalse(NapPrefs.loadEnabled(from: defaults))
+
+        defaults.set(0.0, forKey: NapPrefs.thresholdKey)
+        XCTAssertEqual(NapPrefs.loadThreshold(from: defaults), NapState.defaultThreshold)
+        defaults.set(-600.0, forKey: NapPrefs.thresholdKey)
+        XCTAssertEqual(NapPrefs.loadThreshold(from: defaults), NapState.defaultThreshold)
+        defaults.set(999999.0, forKey: NapPrefs.thresholdKey)
+        XCTAssertEqual(NapPrefs.loadThreshold(from: defaults), NapState.defaultThreshold)
+
+        NapPrefs.saveThreshold(999999, to: defaults)
+        XCTAssertEqual(NapPrefs.loadThreshold(from: defaults), NapState.maxThreshold)
+    }
+
+    func testNapStringsBothLanguages() {
+        let zh = Strings(language: .simplifiedChinese)
+        let en = Strings(language: .english)
+        XCTAssertEqual(zh.napMenu, "空闲打盹")
+        XCTAssertEqual(en.napMenu, "Doze when idle")
+        XCTAssertEqual(zh.napDelayPresetTitle(seconds: 600, isDefault: true), "10 分钟（默认）")
+        XCTAssertEqual(en.napDelayPresetTitle(seconds: 600, isDefault: true), "10 min (default)")
+        XCTAssertEqual(en.napDelayPresetTitle(seconds: 5 * 60, isDefault: false), "5 min")
+        XCTAssertEqual(en.napEnabledBubble(minutes: 10), "Doze on: after 10 min idle~")
+        XCTAssertEqual(en.napDisabledBubble, "Doze off")
+        XCTAssertEqual(en.napDelayBubble(minutes: 15), "Idle delay: 15 min")
+        XCTAssertEqual(en.napStartBubble, "Zzz... dozing off~")
+        XCTAssertEqual(en.napWakeBubble, "Yawn... I'm awake~")
+        for value in [zh.napMenu, zh.napEnable, zh.napDelay, zh.napStartBubble, zh.napWakeBubble,
+                      en.napMenu, en.napEnable, en.napDelay, en.napStartBubble, en.napWakeBubble] {
+            XCTAssertFalse(value.isEmpty)
+        }
+    }
+}
+
+final class SettleBounceTests: XCTestCase {
+    func testDurationAndBoundedResponses() {
+        XCTAssertGreaterThan(SettleBounce.duration, 0.1)
+        XCTAssertLessThan(SettleBounce.duration, 0.5)
+        XCTAssertEqual(SettleBounce.scales(progress: 1).x, 1, accuracy: 0.0001)
+        XCTAssertEqual(SettleBounce.scales(progress: 1).y, 1, accuracy: 0.0001)
+        XCTAssertEqual(SettleBounce.scales(progress: 2).x, 1, accuracy: 0.0001)
+        XCTAssertEqual(SettleBounce.scales(progress: 2).y, 1, accuracy: 0.0001)
+    }
+
+    func testStartsWithSquashAndRestoresInMiddle() {
+        let start = SettleBounce.scales(progress: 0)
+        XCTAssertGreaterThan(start.x, 1)
+        XCTAssertLessThan(start.y, 1)
+        XCTAssertEqual(start.x, 1 + SettleBounce.squashX, accuracy: 0.0001)
+        XCTAssertEqual(start.y, 1 - SettleBounce.squashY, accuracy: 0.0001)
+
+        let middle = SettleBounce.scales(progress: 0.5)
+        XCTAssertEqual(middle.x, 1, accuracy: 0.001)
+        XCTAssertEqual(middle.y, 1, accuracy: 0.001)
+
+        // 采样过程中缩放始终为正且有界，不会突然放大/缩小到极端值
+        for i in 0...20 {
+            let s = SettleBounce.scales(progress: CGFloat(i) / 20)
+            XCTAssertGreaterThan(s.x, 0.85)
+            XCTAssertLessThan(s.x, 1.15)
+            XCTAssertGreaterThan(s.y, 0.85)
+            XCTAssertLessThan(s.y, 1.15)
+        }
+    }
+
+    func testNegativeProgressIsClampedToStart() {
+        let negative = SettleBounce.scales(progress: -1)
+        let start = SettleBounce.scales(progress: 0)
+        XCTAssertEqual(negative.x, start.x, accuracy: 0.0001)
+        XCTAssertEqual(negative.y, start.y, accuracy: 0.0001)
+    }
+}
+
+final class AnimationCadenceTests: XCTestCase {
+    func testActiveAndIdleIntervals() {
+        XCTAssertGreaterThan(AnimationCadence.idleInterval, AnimationCadence.activeInterval)
+        XCTAssertEqual(AnimationCadence.interval(needsSmoothAnimation: true), 1.0 / 30.0, accuracy: 0.0001)
+        XCTAssertEqual(AnimationCadence.interval(needsSmoothAnimation: false), 1.0 / 10.0, accuracy: 0.0001)
+    }
+
+    func testIdleRateSavesPowerWithoutZeroingTime() {
+        // 10fps 下 dt 仍然是正的，每秒累计 10 帧用于 mood/落盘计数
+        let dt = CGFloat(AnimationCadence.idleInterval)
+        XCTAssertGreaterThan(dt, 0)
+        XCTAssertEqual(dt * 10, 1.0, accuracy: 0.0001)
     }
 }
