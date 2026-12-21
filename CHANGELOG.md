@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- Right-clicking the cat while it is crawling now pauses the crawl while the context menu is open (position, crawl phase, and corner-turn progress stay frozen) and resumes the original crawl from the same spot and phase after the menu closes; the `沿屏幕边缘蠕动` preference is unchanged, and turning it off or resetting the position from the menu still stops crawling as expected
+
 ## [0.3.0] - 2026-12-21
 
 ### Added
