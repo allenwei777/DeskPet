@@ -356,3 +356,126 @@ final class WindowPrefsPersistenceTests: XCTestCase {
         XCTAssertEqual(WindowPrefs.crawlSpeedPresets.map(\.multiplier), [0.6, 1.0, 1.5, 2.0])
     }
 }
+
+
+final class PomodoroTests: XCTestCase {
+    func testInitialStateIsIdleAndInactive() {
+        let state = PomodoroState()
+        XCTAssertEqual(state.phase, .idle)
+        XCTAssertFalse(state.isActive)
+        XCTAssertFalse(state.isPaused)
+        XCTAssertEqual(state.remaining, 0)
+        XCTAssertEqual(state.formattedRemaining, "00:00")
+    }
+
+    func testStartRunsFocusCountdown() {
+        var state = PomodoroState()
+        state.start()
+        XCTAssertEqual(state.phase, .focus)
+        XCTAssertTrue(state.isActive)
+        XCTAssertFalse(state.isPaused)
+        XCTAssertEqual(state.remaining, 25 * 60)
+        XCTAssertEqual(state.formattedRemaining, "25:00")
+
+        XCTAssertEqual(state.advance(by: 60), [])
+        XCTAssertEqual(state.remaining, 24 * 60)
+        XCTAssertEqual(state.formattedRemaining, "24:00")
+    }
+
+    func testPauseFreezesCountdownUntilResumed() {
+        var state = PomodoroState()
+        state.start()
+        state.advance(by: 100)
+        state.pause()
+        XCTAssertTrue(state.isPaused)
+
+        XCTAssertEqual(state.advance(by: 500), [])
+        XCTAssertEqual(state.remaining, 25 * 60 - 100)
+
+        state.resume()
+        XCTAssertFalse(state.isPaused)
+        XCTAssertEqual(state.advance(by: 10), [])
+        XCTAssertEqual(state.remaining, 25 * 60 - 110)
+    }
+
+    func testFocusEndTransitionsToFiveMinuteRest() {
+        var state = PomodoroState()
+        state.start()
+        let events = state.advance(by: PomodoroState.focusDuration)
+        XCTAssertEqual(events, [.focusFinished])
+        XCTAssertEqual(state.phase, .rest)
+        XCTAssertTrue(state.isActive)
+        XCTAssertEqual(state.remaining, PomodoroState.restDuration)
+
+        XCTAssertEqual(state.advance(by: 299), [])
+        XCTAssertEqual(state.remaining, 1)
+        let restEvents = state.advance(by: 1)
+        XCTAssertEqual(restEvents, [.restFinished])
+        XCTAssertEqual(state.phase, .idle)
+        XCTAssertFalse(state.isActive)
+        XCTAssertEqual(state.remaining, 0)
+    }
+
+    func testLargeAdvanceCanFinishFocusAndRestInOneStep() {
+        var state = PomodoroState()
+        state.start()
+        let events = state.advance(by: PomodoroState.focusDuration + PomodoroState.restDuration + 30)
+        XCTAssertEqual(events, [.focusFinished, .restFinished])
+        XCTAssertEqual(state.phase, .idle)
+        XCTAssertEqual(state.remaining, 0)
+        XCTAssertFalse(state.isActive)
+    }
+
+    func testRestartFocusAndStop() {
+        var state = PomodoroState()
+        state.start()
+        state.advance(by: 120)
+        state.pause()
+        state.restartFocus()
+        XCTAssertEqual(state.phase, .focus)
+        XCTAssertFalse(state.isPaused)
+        XCTAssertEqual(state.remaining, PomodoroState.focusDuration)
+
+        state.stop()
+        XCTAssertEqual(state.phase, .idle)
+        XCTAssertEqual(state.remaining, 0)
+        XCTAssertFalse(state.isActive)
+        XCTAssertFalse(state.isPaused)
+    }
+
+    func testIdleAndNonPositiveAdvanceAreIgnored() {
+        var state = PomodoroState()
+        XCTAssertEqual(state.advance(by: 100), [])
+        state.start()
+        XCTAssertEqual(state.advance(by: 0), [])
+        XCTAssertEqual(state.advance(by: -5), [])
+        XCTAssertEqual(state.remaining, PomodoroState.focusDuration)
+    }
+
+    func testSkipMovesFocusToRestThenIdle() {
+        var state = PomodoroState()
+        XCTAssertNil(state.skip())
+        state.start()
+        state.advance(by: 90)
+        state.pause()
+
+        XCTAssertEqual(state.skip(), .focusFinished)
+        XCTAssertEqual(state.phase, .rest)
+        XCTAssertEqual(state.remaining, PomodoroState.restDuration)
+        XCTAssertFalse(state.isPaused)
+
+        XCTAssertEqual(state.skip(), .restFinished)
+        XCTAssertEqual(state.phase, .idle)
+        XCTAssertFalse(state.isActive)
+        XCTAssertNil(state.skip())
+    }
+
+    func testFormattingRoundsUpAndClampsAtZero() {
+        XCTAssertEqual(PomodoroState.format(1500), "25:00")
+        XCTAssertEqual(PomodoroState.format(1499), "24:59")
+        XCTAssertEqual(PomodoroState.format(64.2), "01:05")
+        XCTAssertEqual(PomodoroState.format(0.1), "00:01")
+        XCTAssertEqual(PomodoroState.format(0), "00:00")
+        XCTAssertEqual(PomodoroState.format(-10), "00:00")
+    }
+}
