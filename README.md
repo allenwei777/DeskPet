@@ -72,7 +72,8 @@ Turn it on from the right-click menu: **沿屏幕边缘蠕动** (crawl along the
 ![Screen-edge crawling: bottom edge and left edge](docs/assets/edge-crawl.gif)
 
 - With the toggle on, release the cat within 36 pt of any visible screen edge and it starts an inchworm-style crawl along that edge: the body stretches and narrows, then bunches up and widens, creeping forward in pulses at roughly 15 pt per second instead of using paw-step animations.
-- It stays on the same edge and **reverses automatically** when it reaches either end of the visible screen area. Edges use the screen's visible frame, so the cat does not crawl underneath the Dock, the menu bar, or the notch.
+- If the cat is not near any edge when you turn the toggle on, it **snaps to the nearest visible edge immediately** and starts crawling (with a short `出发～` speech bubble), so enabling the toggle never appears to do nothing.
+- It crawls **clockwise all the way around the screen perimeter**: bottom edge → right edge → top edge → left edge → bottom edge, and keeps looping. At each corner it pauses briefly (about 0.24 s) and smoothly rotates 90° to the next edge instead of reversing on one edge. Edges use the screen's visible frame, so the cat does not crawl underneath the Dock, the menu bar, or the notch.
 - **Dragging always wins**: as soon as you drag the cat it stops crawling and returns to normal floating; dropping it near an edge again starts the crawl anew. Clicking still triggers the usual hop and speech bubble.
 - If both edge toggles are on, releasing near an edge starts crawling; turning crawling off leaves the cat resting in place. If only crawling is on, turning it off releases the cat to float freely.
 - Changing the size or multi-display setups keep the cat on the correct edge. **Reset Position** releases it. The toggle is stored in `deskpet.window.edgeClimbing` (default `false`), together with `deskpet.window.seatEdge`.
