@@ -75,14 +75,21 @@ final class MoodStore {
         static let scheduledDay = "deskpet.mood.scheduledDay"
     }
 
+    /// 点击/摸摸头增加的情绪值
+    static let interactionBoost: Double = 6
+    /// 连续点击冷却（秒），防连点刷情绪
+    static let interactionCooldown: TimeInterval = 0.35
     /// 时间衰减节奏：每 120 秒 -1（仅手动情绪模式，无人互动时慢慢回落）
-    private let decayInterval: TimeInterval = 120
+    static let decayInterval: TimeInterval = 120
 
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
+    /// 可注入时钟，便于单元测试复算冷却与衰减
+    private let now: () -> Date
 
     private(set) var value: Double = 50
     private(set) var mood: Mood = .calm
     private var lastDecayDate = Date()
+    private var lastInteractionAt: Date?
 
     /// 每日自动情绪开关（默认开）：按星期决定当天档位
     private(set) var weeklyScheduleEnabled = true
@@ -91,13 +98,18 @@ final class MoodStore {
     /// 档位切换回调：(旧档位, 新档位)
     var onMoodChange: ((Mood, Mood) -> Void)?
 
-    private init() {
+    /// 默认使用标准偏好与系统时钟；测试可注入独立 UserDefaults 与假时钟。
+    init(defaults: UserDefaults = .standard, now: @escaping () -> Date = { Date() }) {
+        self.defaults = defaults
+        self.now = now
+
         if defaults.object(forKey: Keys.value) != nil {
             value = min(100, max(0, defaults.double(forKey: Keys.value)))
         }
         if defaults.object(forKey: Keys.lastDecay) != nil {
+            let current = now()
             lastDecayDate = Date(timeIntervalSinceReferenceDate: defaults.double(forKey: Keys.lastDecay))
-            if lastDecayDate > Date() { lastDecayDate = Date() }   // 防止时钟回拨
+            if lastDecayDate > current { lastDecayDate = current }   // 防止时钟回拨
         }
         if defaults.object(forKey: Keys.weeklyMode) != nil {
             weeklyScheduleEnabled = defaults.bool(forKey: Keys.weeklyMode)
@@ -115,6 +127,20 @@ final class MoodStore {
         }
     }
 
+    /// 用户点击 / 摸摸头：0.35 秒内重复触发返回 false；成功后 +6 并重置衰减计时。
+    /// 自动情绪模式下仍返回 true（让宠物照常跳跃、冒气泡），但数值不变。
+    @discardableResult
+    func interact() -> Bool {
+        let timestamp = now()
+        if let last = lastInteractionAt,
+           timestamp.timeIntervalSince(last) < Self.interactionCooldown {
+            return false
+        }
+        lastInteractionAt = timestamp
+        add(Self.interactionBoost)
+        return true
+    }
+
     /// 增减情绪值（点击互动 +、时间流逝 -）；每日自动情绪模式下不生效
     func add(_ delta: Double) {
         guard !weeklyScheduleEnabled else { return }
@@ -125,24 +151,26 @@ final class MoodStore {
         let old = mood
         value = min(100, max(0, newValue))
         mood = Mood.from(value: value)
+        lastDecayDate = now()
         save()
         if mood != old { onMoodChange?(old, mood) }
     }
 
     /// 每秒调用：自动情绪模式下检查是否跨天；手动模式下做时间衰减
     func tickDecay() {
+        let current = now()
         if weeklyScheduleEnabled {
-            if Self.dayKey(for: Date()) != scheduledDayKey {
+            if Self.dayKey(for: current) != scheduledDayKey {
                 applyScheduledMood(notify: true)
             }
             return
         }
 
-        let elapsed = Date().timeIntervalSince(lastDecayDate)
-        guard elapsed >= decayInterval else { return }
-        let steps = floor(elapsed / decayInterval)
+        let elapsed = current.timeIntervalSince(lastDecayDate)
+        guard elapsed >= Self.decayInterval else { return }
+        let steps = floor(elapsed / Self.decayInterval)
         let old = mood
-        lastDecayDate = lastDecayDate.addingTimeInterval(steps * decayInterval)
+        lastDecayDate = lastDecayDate.addingTimeInterval(steps * Self.decayInterval)
         value = min(100, max(0, value - steps))
         mood = Mood.from(value: value)
         save()
@@ -158,18 +186,18 @@ final class MoodStore {
             applyScheduledMood(notify: true)
         } else {
             // 切回手动模式时重置衰减计时，避免把自动模式期间的时间一次性扣掉
-            lastDecayDate = Date()
+            lastDecayDate = now()
             save()
         }
     }
 
     private func applyScheduledMood(notify: Bool) {
-        let now = Date()
+        let current = now()
         let old = mood
-        let new = Mood.scheduled(for: now)
+        let new = Mood.scheduled(for: current)
         value = new.midValue
         mood = new
-        scheduledDayKey = Self.dayKey(for: now)
+        scheduledDayKey = Self.dayKey(for: current)
         defaults.set(scheduledDayKey, forKey: Keys.scheduledDay)
         save()
         if notify && new != old { onMoodChange?(old, new) }

@@ -13,7 +13,6 @@ final class PetView: NSView {
     private var jumping = false
     private var bubbleText = ""
     private var bubbleAlpha: CGFloat = 0
-    private var lastReactAt: TimeInterval = 0
 
     // MARK: - 情绪
     private let moodStore = MoodStore.shared
@@ -523,13 +522,9 @@ final class PetView: NSView {
     @objc private func react() {
         // 用户点击 / 摸摸头都视为互动，重置久坐计时
         noteSittingReminderInteraction()
-        // 0.35s 冷却，防连点刷情绪
-        let now = Date().timeIntervalSinceReferenceDate
-        guard now - lastReactAt >= 0.35 else { return }
-        lastReactAt = now
-
+        // 0.35s 冷却由 MoodStore 统一管理；自动模式下仍会返回 true 以保持跳跃/气泡反馈
         let before = moodStore.mood
-        moodStore.add(6)
+        guard moodStore.interact() else { return }
         let after = moodStore.mood
 
         if !jumping {
