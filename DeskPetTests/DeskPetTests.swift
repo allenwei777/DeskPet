@@ -940,3 +940,76 @@ private extension String {
         }
     }
 }
+
+final class CoatThemeTests: XCTestCase {
+    private func makeDefaults() -> (UserDefaults, String) {
+        let name = "DeskPetTests.Coat.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return (defaults, name)
+    }
+
+    func testFiveCoatsWithCreamDefault() {
+        XCTAssertEqual(CoatTheme.allCases.count, 5)
+        XCTAssertEqual(CoatTheme.defaultCoat, .cream)
+        XCTAssertEqual(CoatTheme.allCases.first, .cream)
+    }
+
+    func testCoatPreferenceDefaultsAndPersists() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        XCTAssertEqual(AppearancePrefs.loadCoat(from: defaults), .cream)
+        for coat in CoatTheme.allCases {
+            AppearancePrefs.saveCoat(coat, to: defaults)
+            XCTAssertEqual(AppearancePrefs.loadCoat(from: defaults), coat)
+            XCTAssertEqual(defaults.string(forKey: AppearancePrefs.coatKey), coat.rawValue)
+        }
+    }
+
+    func testInvalidStoredCoatFallsBackToCream() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        defaults.set("dragon", forKey: AppearancePrefs.coatKey)
+        XCTAssertEqual(AppearancePrefs.loadCoat(from: defaults), .cream)
+        defaults.set("", forKey: AppearancePrefs.coatKey)
+        XCTAssertEqual(AppearancePrefs.loadCoat(from: defaults), .cream)
+    }
+
+    func testPaletteProvidesAllRequiredColorsAndOnlyTuxedoHasPatches() {
+        for coat in CoatTheme.allCases {
+            let palette = coat.palette
+            XCTAssertNotNil(palette.outline)
+            XCTAssertNotNil(palette.fur)
+            XCTAssertNotNil(palette.earInner)
+            XCTAssertNotNil(palette.ink)
+            XCTAssertNotNil(palette.belly)
+            XCTAssertNotNil(palette.blush)
+            XCTAssertNotNil(palette.nose)
+            XCTAssertNotNil(palette.tail)
+            XCTAssertNotNil(palette.tear)
+            XCTAssertNotNil(palette.heart)
+            if coat == .tuxedo {
+                XCTAssertNotNil(palette.patch)
+            } else {
+                XCTAssertNil(palette.patch, "\(coat) should not draw tuxedo patches")
+            }
+        }
+    }
+
+    func testCoatNamesAndBubbleAreLocalized() {
+        let zh = Strings(language: .simplifiedChinese)
+        let en = Strings(language: .english)
+        XCTAssertEqual(zh.coatName(.cream), "奶油")
+        XCTAssertEqual(en.coatName(.cream), "Cream")
+        XCTAssertEqual(zh.coatName(.tuxedo), "奶牛猫")
+        XCTAssertEqual(en.coatName(.tuxedo), "Tuxedo")
+        XCTAssertEqual(zh.coatChangedBubble(.orange), "毛色：橘猫")
+        XCTAssertEqual(en.coatChangedBubble(.orange), "Coat: Orange")
+        for coat in CoatTheme.allCases {
+            XCTAssertFalse(en.coatName(coat).containsChineseCharacters)
+            XCTAssertFalse(en.coatChangedBubble(coat).containsChineseCharacters)
+        }
+    }
+}
