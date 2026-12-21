@@ -21,8 +21,8 @@ targets:
       properties:
         CFBundleName: DeskPet
         CFBundleDisplayName: DeskPet
-        CFBundleShortVersionString: "0.3.0"
-        CFBundleVersion: "3"
+        CFBundleShortVersionString: "0.4.0"
+        CFBundleVersion: "4"
         LSMinimumSystemVersion: "13.0"
         LSUIElement: true
         NSHighResolutionCapable: true
