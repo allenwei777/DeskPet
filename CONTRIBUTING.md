@@ -42,6 +42,7 @@ xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platfor
    - Smoke test the behavior you changed (drag, click, right-click menu, size, mood switching).
    - Check that saved preferences still work after the app quits and relaunches.
    - Run `xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'` (requires full Xcode) and add tests for new pure logic in `DeskPetTests/`.
+   - Time- and preference-dependent logic should be testable: `MoodStore` accepts an injected clock and `UserDefaults`, so tests use a fake clock and an isolated suite instead of real sleeps or the shared preferences.
    - If you changed visuals, attach a before/after screenshot to the PR.
 6. Open the PR and fill in the template. The `Build` check (including unit tests) must pass before merging.
 

@@ -606,3 +606,199 @@ final class SittingReminderTests: XCTestCase {
         XCTAssertEqual(state.remaining, 60 * 60 - 30)
     }
 }
+
+final class MoodStoreTests: XCTestCase {
+    private final class TestClock {
+        var now: Date
+        init(_ date: Date) { self.now = date }
+        func advance(_ seconds: TimeInterval) { now = now.addingTimeInterval(seconds) }
+    }
+
+    private func fixedDate(day: Int = 16, hour: Int = 12) -> Date {
+        var comps = DateComponents()
+        comps.year = 2026
+        comps.month = 12
+        comps.day = day
+        comps.hour = hour
+        return Calendar.current.date(from: comps)!
+    }
+
+    private func makeSuite() -> (UserDefaults, String) {
+        let name = "DeskPetTests.MoodStore.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return (defaults, name)
+    }
+
+    func testManualInteractionCooldownAndCap() {
+        let clock = TestClock(fixedDate())
+        let (defaults, suite) = makeSuite()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = MoodStore(defaults: defaults, now: { clock.now })
+        store.setWeeklyScheduleEnabled(false)
+        store.set(50)
+
+        XCTAssertTrue(store.interact())
+        XCTAssertEqual(store.value, 56, accuracy: 0.0001)
+        XCTAssertFalse(store.interact(), "immediate second click must be blocked by the 0.35s cooldown")
+        XCTAssertEqual(store.value, 56, accuracy: 0.0001)
+
+        clock.advance(0.34)
+        XCTAssertFalse(store.interact())
+        clock.advance(0.01)
+        XCTAssertTrue(store.interact(), "click at exactly 0.35s is allowed")
+        XCTAssertEqual(store.value, 62, accuracy: 0.0001)
+
+        store.set(98)
+        clock.advance(1)
+        XCTAssertTrue(store.interact())
+        XCTAssertEqual(store.value, 100, accuracy: 0.0001)
+        clock.advance(1)
+        XCTAssertTrue(store.interact())
+        XCTAssertEqual(store.value, 100, accuracy: 0.0001, "interaction cannot exceed 100")
+    }
+
+    func testInteractionResetsDecayClock() {
+        let clock = TestClock(fixedDate())
+        let (defaults, suite) = makeSuite()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = MoodStore(defaults: defaults, now: { clock.now })
+        store.setWeeklyScheduleEnabled(false)
+        store.set(50)
+
+        clock.advance(100)
+        store.tickDecay()
+        XCTAssertEqual(store.value, 50, accuracy: 0.0001)
+        XCTAssertTrue(store.interact())
+        XCTAssertEqual(store.value, 56, accuracy: 0.0001)
+
+        clock.advance(119)
+        store.tickDecay()
+        XCTAssertEqual(store.value, 56, accuracy: 0.0001, "interaction restarts the 2-minute decay window")
+        clock.advance(1)
+        store.tickDecay()
+        XCTAssertEqual(store.value, 55, accuracy: 0.0001)
+    }
+
+    func testManualDecayEveryTwoMinutesPreservesRemainder() {
+        let clock = TestClock(fixedDate())
+        let (defaults, suite) = makeSuite()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = MoodStore(defaults: defaults, now: { clock.now })
+        store.setWeeklyScheduleEnabled(false)
+        store.set(50)
+
+        clock.advance(119)
+        store.tickDecay()
+        XCTAssertEqual(store.value, 50, accuracy: 0.0001)
+        clock.advance(1)
+        store.tickDecay()
+        XCTAssertEqual(store.value, 49, accuracy: 0.0001)
+
+        clock.advance(125)
+        store.tickDecay()
+        XCTAssertEqual(store.value, 48, accuracy: 0.0001)
+        clock.advance(115)
+        store.tickDecay()
+        XCTAssertEqual(store.value, 47, accuracy: 0.0001, "remainder seconds carry over to the next decay step")
+    }
+
+    func testDecayClampsAtZeroAndNotifiesOnMoodChange() {
+        let clock = TestClock(fixedDate())
+        let (defaults, suite) = makeSuite()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = MoodStore(defaults: defaults, now: { clock.now })
+        store.setWeeklyScheduleEnabled(false)
+        store.set(50)
+        var changes: [(Mood, Mood)] = []
+        store.onMoodChange = { changes.append(($0, $1)) }
+
+        // 11 decay steps take 50 -> 39 (40 is still Calm), crossing Calm -> Sad exactly once.
+        clock.advance(120 * 11)
+        store.tickDecay()
+        XCTAssertEqual(store.value, 39, accuracy: 0.0001)
+        XCTAssertEqual(store.mood, .sad)
+        XCTAssertEqual(changes.count, 1)
+        XCTAssertEqual(changes.first?.0, .calm)
+        XCTAssertEqual(changes.first?.1, .sad)
+
+        store.set(3)
+        clock.advance(120 * 10)
+        store.tickDecay()
+        XCTAssertEqual(store.value, 0, accuracy: 0.0001, "decay never goes below 0")
+        XCTAssertEqual(store.mood, .verySad)
+        clock.advance(120 * 5)
+        store.tickDecay()
+        XCTAssertEqual(store.value, 0, accuracy: 0.0001)
+    }
+
+    func testAutoModePausesDecayAndSwitchesAtDayBoundary() {
+        let clock = TestClock(fixedDate(day: 16, hour: 12)) // Wednesday -> Calm
+        let (defaults, suite) = makeSuite()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = MoodStore(defaults: defaults, now: { clock.now })
+        XCTAssertTrue(store.weeklyScheduleEnabled)
+        XCTAssertEqual(store.mood, .calm)
+        XCTAssertEqual(store.value, 50, accuracy: 0.0001)
+
+        var changes: [(Mood, Mood)] = []
+        store.onMoodChange = { changes.append(($0, $1)) }
+
+        clock.advance(10 * 60)
+        store.tickDecay()
+        XCTAssertEqual(store.value, 50, accuracy: 0.0001, "decay is paused in auto mode")
+        XCTAssertTrue(changes.isEmpty)
+
+        clock.advance(24 * 60 * 60) // Thursday -> Happy
+        store.tickDecay()
+        XCTAssertEqual(store.mood, .happy)
+        XCTAssertEqual(store.value, 70, accuracy: 0.0001)
+        XCTAssertEqual(changes.count, 1)
+        XCTAssertEqual(changes.first?.0, .calm)
+        XCTAssertEqual(changes.first?.1, .happy)
+
+        // Switching back to manual resets the decay clock; time spent in auto mode is not deducted.
+        store.setWeeklyScheduleEnabled(false)
+        store.tickDecay()
+        XCTAssertEqual(store.value, 70, accuracy: 0.0001)
+        clock.advance(120)
+        store.tickDecay()
+        XCTAssertEqual(store.value, 69, accuracy: 0.0001)
+    }
+
+    func testAutoModeInteractionStillReturnsTrueButDoesNotChangeValue() {
+        let clock = TestClock(fixedDate())
+        let (defaults, suite) = makeSuite()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = MoodStore(defaults: defaults, now: { clock.now })
+        XCTAssertTrue(store.weeklyScheduleEnabled)
+        XCTAssertEqual(store.value, 50, accuracy: 0.0001)
+
+        XCTAssertTrue(store.interact(), "auto mode clicks still drive hop/bubble feedback")
+        XCTAssertEqual(store.value, 50, accuracy: 0.0001)
+        clock.advance(0.1)
+        XCTAssertFalse(store.interact(), "cooldown still applies in auto mode")
+        XCTAssertEqual(store.value, 50, accuracy: 0.0001)
+    }
+
+    func testMoodPersistsAcrossReinitWithInjectedClock() {
+        let clock = TestClock(fixedDate())
+        let (defaults, suite) = makeSuite()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = MoodStore(defaults: defaults, now: { clock.now })
+        store.setWeeklyScheduleEnabled(false)
+        store.set(50)
+        clock.advance(120)
+        store.tickDecay()
+        XCTAssertEqual(store.value, 49, accuracy: 0.0001)
+
+        let reloaded = MoodStore(defaults: defaults, now: { clock.now })
+        XCTAssertFalse(reloaded.weeklyScheduleEnabled)
+        XCTAssertEqual(reloaded.value, 49, accuracy: 0.0001)
+        XCTAssertEqual(reloaded.mood, .calm)
+
+        clock.advance(120)
+        reloaded.tickDecay()
+        XCTAssertEqual(reloaded.value, 48, accuracy: 0.0001)
+    }
+}

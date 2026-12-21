@@ -32,7 +32,7 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 
 ### v0.4.0 — Quality and tests
 
-- Unit tests for core logic — **started**: `Mood.from`, weekly schedule, edge-snap geometry, clockwise perimeter crawl/corner turns/clamping and nearest-edge snapping, Pomodoro countdown/phase transitions/pause/skip/formatting, sitting-reminder countdown/single-fire/snooze/interval clamping, and `WindowPrefs` persistence are covered in `DeskPetTests` and run in CI; manual-interaction cooldown and decay-clock tests still need a testable clock
+- Unit tests for core logic — done, awaiting v0.4.0 release: `Mood.from`, weekly schedule, manual-interaction +6 / 0.35s cooldown / cap, 2-minute decay cadence with interaction reset and zero clamp, auto-mode pause and day rollover, edge-snap geometry, clockwise perimeter crawl/corner turns/clamping and nearest-edge snapping, Pomodoro countdown/phase transitions/pause/skip/formatting, sitting-reminder countdown/single-fire/snooze/interval clamping, and `WindowPrefs` / `MoodStore` persistence are covered by 48 tests in `DeskPetTests` and run in CI (`MoodStore` uses an injected clock and `UserDefaults`)
 - Run tests in CI on pull requests — done (Build workflow runs `xcodebuild test`)
 - More localized UI strings if needed
 

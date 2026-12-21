@@ -116,7 +116,7 @@ The mood value (0–100) maps to five levels:
 | Sad | 20–39 | Dim eyes without highlights, down-turned mouth, one tear, faint blush |
 | Very Sad | 0–19 | Closed eyes, two tears, crying mouth, no blush, low hop, slowest breathing |
 
-- **Manual mode**: clicking gives +6 (0.35s cooldown); without interaction the value decays by 1 every 2 minutes.
+- **Manual mode**: clicking gives +6 (0.35s cooldown) and restarts the decay window; without interaction the value decays by 1 every 2 minutes.
 - **Daily auto-mood** (on by default) picks the mood by weekday:
 
 | Weekday | Mood |

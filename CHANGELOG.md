@@ -6,7 +6,16 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Fixed
 
+- Manual mood decay now restarts its 2-minute window on click / pet, matching the documented "decays by 1 every 2 minutes without interaction" behavior; setting a mood from the menu and switching from auto mode back to manual also restart the decay clock instead of deducting earlier time
 - Right-clicking the cat while it is crawling now pauses the crawl while the context menu is open (position, crawl phase, and corner-turn progress stay frozen) and resumes the original crawl from the same spot and phase after the menu closes; the `沿屏幕边缘蠕动` preference is unchanged, and turning it off or resetting the position from the menu still stops crawling as expected
+
+### Changed
+
+- `MoodStore` now accepts an injected clock and `UserDefaults` (`MoodStore(defaults:now:)`); the `+6` boost and `0.35s` cooldown moved into `MoodStore.interact()`, while auto-mode clicks still return `true` to keep hop and bubble feedback without changing the value
+
+### Added
+
+- `MoodStoreTests` (7 tests) covering the 0.35s cooldown boundary, +6 boost with 100 cap, interaction resetting the decay window, 2-minute decay cadence and remainder carry-over, zero clamp and mood-change callback, auto-mode decay pause/day rollover/manual switch, auto-mode click feedback, and persistence across reinitialization with an injected clock; test suite is now 48 tests
 
 ## [0.3.0] - 2026-12-21
 
