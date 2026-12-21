@@ -137,39 +137,64 @@ enum WindowPrefs {
         return (originFor(edge: best.edge, frame: frame, visibleFrame: visibleFrame), best.edge)
     }
 
-    /// 沿当前停靠边缘前进一小步（蠕动攀爬用）：保持在边缘上，碰到端点自动反向
-    static func advanceAlongEdge(origin: NSPoint, edge: SeatEdge, distance: CGFloat,
-                                 direction: Int, size: NSSize, visibleFrame: NSRect) -> (origin: NSPoint, direction: Int) {
-        var dir = direction >= 0 ? 1 : -1
-        var next = origin
-        let frame = NSRect(origin: origin, size: size)
-        switch edge {
-        case .bottom, .top:
-            let maxX = max(visibleFrame.minX, visibleFrame.maxX - size.width)
-            var x = origin.x + distance * CGFloat(dir)
-            if x <= visibleFrame.minX {
-                x = visibleFrame.minX
-                dir = 1
-            } else if x >= maxX {
-                x = maxX
-                dir = -1
+    /// 找到窗口最近的屏幕边缘并返回吸附后的位置（不设阈值，用于开启蠕动时立即给出反馈）
+    static func nearestEdgePosition(frame: NSRect, visibleFrame: NSRect) -> (origin: NSPoint, edge: SeatEdge) {
+        var bestEdge: SeatEdge = .bottom
+        var bestOrigin = originFor(edge: .bottom, frame: frame, visibleFrame: visibleFrame)
+        var bestDistance = CGFloat.greatestFiniteMagnitude
+        for edge in [SeatEdge.bottom, .top, .left, .right] {
+            let origin = originFor(edge: edge, frame: frame, visibleFrame: visibleFrame)
+            let distance = hypot(origin.x - frame.minX, origin.y - frame.minY)
+            if distance < bestDistance {
+                bestDistance = distance
+                bestEdge = edge
+                bestOrigin = origin
             }
-            next = originFor(edge: edge, frame: NSRect(origin: NSPoint(x: x, y: frame.minY), size: size),
-                             visibleFrame: visibleFrame)
-        case .left, .right:
-            let maxY = max(visibleFrame.minY, visibleFrame.maxY - size.height)
-            var y = origin.y + distance * CGFloat(dir)
-            if y <= visibleFrame.minY {
-                y = visibleFrame.minY
-                dir = 1
-            } else if y >= maxY {
-                y = maxY
-                dir = -1
-            }
-            next = originFor(edge: edge, frame: NSRect(origin: NSPoint(x: frame.minX, y: y), size: size),
-                             visibleFrame: visibleFrame)
         }
-        return (next, dir)
+        return (bestOrigin, bestEdge)
+    }
+
+    /// 顺时针绕屏幕可见区域边缘前进一小步（蠕动攀爬用）：到角落后切换到下一条边，不原路折返。
+    /// 顺序为 底边（向右）→ 右边（向上）→ 顶边（向左）→ 左边（向下）→ 底边。
+    static func advanceAroundPerimeter(origin: NSPoint, edge: SeatEdge, distance: CGFloat,
+                                       size: NSSize, visibleFrame: NSRect) -> (origin: NSPoint, edge: SeatEdge) {
+        let step = abs(distance)
+        switch edge {
+        case .bottom:
+            let maxX = max(visibleFrame.minX, visibleFrame.maxX - size.width)
+            let x = origin.x + step
+            if x >= maxX {
+                let corner = NSRect(origin: NSPoint(x: maxX, y: origin.y), size: size)
+                return (originFor(edge: .right, frame: corner, visibleFrame: visibleFrame), .right)
+            }
+            return (originFor(edge: .bottom, frame: NSRect(origin: NSPoint(x: x, y: origin.y), size: size),
+                              visibleFrame: visibleFrame), .bottom)
+        case .right:
+            let maxY = max(visibleFrame.minY, visibleFrame.maxY - size.height)
+            let y = origin.y + step
+            if y >= maxY {
+                let corner = NSRect(origin: NSPoint(x: origin.x, y: maxY), size: size)
+                return (originFor(edge: .top, frame: corner, visibleFrame: visibleFrame), .top)
+            }
+            return (originFor(edge: .right, frame: NSRect(origin: NSPoint(x: origin.x, y: y), size: size),
+                              visibleFrame: visibleFrame), .right)
+        case .top:
+            let x = origin.x - step
+            if x <= visibleFrame.minX {
+                let corner = NSRect(origin: NSPoint(x: visibleFrame.minX, y: origin.y), size: size)
+                return (originFor(edge: .left, frame: corner, visibleFrame: visibleFrame), .left)
+            }
+            return (originFor(edge: .top, frame: NSRect(origin: NSPoint(x: x, y: origin.y), size: size),
+                              visibleFrame: visibleFrame), .top)
+        case .left:
+            let y = origin.y - step
+            if y <= visibleFrame.minY {
+                let corner = NSRect(origin: NSPoint(x: origin.x, y: visibleFrame.minY), size: size)
+                return (originFor(edge: .bottom, frame: corner, visibleFrame: visibleFrame), .bottom)
+            }
+            return (originFor(edge: .left, frame: NSRect(origin: NSPoint(x: origin.x, y: y), size: size),
+                              visibleFrame: visibleFrame), .left)
+        }
     }
 }
 
