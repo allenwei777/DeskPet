@@ -27,6 +27,14 @@ jobs:
       - name: Build app
         run: ./build.sh
 
+      - name: Run unit tests
+        run: |
+          xcodebuild test \
+            -project DeskPet.xcodeproj \
+            -scheme DeskPet \
+            -destination 'platform=macOS' \
+            -derivedDataPath build-tests
+
       - name: Verify app bundle
         run: |
           test -x build/Build/Products/Release/DeskPet.app/Contents/MacOS/DeskPet

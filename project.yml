@@ -36,3 +36,25 @@ targets:
         DEVELOPMENT_TEAM: ""
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_HARDENED_RUNTIME: NO
+
+  DeskPetTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: DeskPetTests
+    dependencies:
+      - target: DeskPet
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.allenwei777.deskpet.tests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  DeskPet:
+    build:
+      targets:
+        DeskPet: all
+        DeskPetTests: [test]
+    test:
+      targets:
+        - DeskPetTests

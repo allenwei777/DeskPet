@@ -6,6 +6,14 @@ final class PetWindow: NSWindow {
     override var canBecomeMain: Bool { true }
 }
 
+/// 宠物停靠的屏幕边缘：上 / 下 / 左 / 右（四个方向都用同一套坐姿，按方向旋转）
+enum SeatEdge: String {
+    case bottom
+    case top
+    case left
+    case right
+}
+
 /// 窗口大小与位置的持久化
 enum WindowPrefs {
     /// 绘制用的设计坐标系：所有绘制都基于 200×200，窗口大小 = 200 × scale
@@ -15,6 +23,11 @@ enum WindowPrefs {
     private static let scaleKey = "deskpet.window.scale"
     private static let originXKey = "deskpet.window.origin.x"
     private static let originYKey = "deskpet.window.origin.y"
+    private static let edgeSittingKey = "deskpet.window.edgeSitting"
+    private static let seatEdgeKey = "deskpet.window.seatEdge"
+
+    /// 停靠边缘的吸附阈值（单位：屏幕点）
+    static let snapThreshold: CGFloat = 36
 
     static func loadScale() -> CGFloat {
         let d = UserDefaults.standard
@@ -47,6 +60,70 @@ enum WindowPrefs {
         d.set(Double(origin.x), forKey: originXKey)
         d.set(Double(origin.y), forKey: originYKey)
     }
+
+    /// 坐屏幕边缘：默认关闭，需用户在右键菜单主动开启
+    static func loadEdgeSitting() -> Bool {
+        UserDefaults.standard.bool(forKey: edgeSittingKey)
+    }
+
+    static func saveEdgeSitting(_ enabled: Bool) {
+        UserDefaults.standard.set(enabled, forKey: edgeSittingKey)
+    }
+
+    static func loadSeatEdge() -> SeatEdge? {
+        guard let raw = UserDefaults.standard.string(forKey: seatEdgeKey) else { return nil }
+        return SeatEdge(rawValue: raw)
+    }
+
+    static func saveSeatEdge(_ edge: SeatEdge?) {
+        if let edge = edge {
+            UserDefaults.standard.set(edge.rawValue, forKey: seatEdgeKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: seatEdgeKey)
+        }
+    }
+
+    /// 让窗口贴到指定屏幕边缘（另一个方向夹在可见区域内），返回吸附后的窗口坐标
+    static func originFor(edge: SeatEdge, frame: NSRect, visibleFrame: NSRect) -> NSPoint {
+        let maxX = max(visibleFrame.minX, visibleFrame.maxX - frame.width)
+        let maxY = max(visibleFrame.minY, visibleFrame.maxY - frame.height)
+        let clampedX = min(max(frame.minX, visibleFrame.minX), maxX)
+        let clampedY = min(max(frame.minY, visibleFrame.minY), maxY)
+        switch edge {
+        case .bottom: return NSPoint(x: clampedX, y: visibleFrame.minY)
+        case .top: return NSPoint(x: clampedX, y: visibleFrame.maxY - frame.height)
+        case .left: return NSPoint(x: visibleFrame.minX, y: clampedY)
+        case .right: return NSPoint(x: visibleFrame.maxX - frame.width, y: clampedY)
+        }
+    }
+
+    /// 松手时检测窗口是否靠近某个屏幕的上 / 下 / 左 / 右可见边缘；靠近则返回吸附位置与对应边缘
+    /// 使用 visibleFrame（已避开菜单栏与 Dock），多个屏幕各自独立计算。
+    /// 窗口拖到边缘外（例如越过 Dock 区、菜单栏区或屏幕侧边）仍视为已到达该边缘，距离记 0，
+    /// 这样用户把猫拖到屏幕最底部/最顶部/最左侧/最右侧松手都能吸附，而不是要求精确停在可见区域边界上。
+    static func snapPosition(frame: NSRect, visibleFrame: NSRect,
+                             threshold: CGFloat = snapThreshold) -> (origin: NSPoint, edge: SeatEdge)? {
+        // 对每条边：在可见区域内时算到边的距离；已经跨过边时记 0；完全跑到外侧时算到最近边界的距离
+        let dBottom = frame.minY >= visibleFrame.minY
+            ? frame.minY - visibleFrame.minY
+            : max(0, visibleFrame.minY - frame.maxY)
+        let dTop = frame.maxY <= visibleFrame.maxY
+            ? visibleFrame.maxY - frame.maxY
+            : max(0, frame.minY - visibleFrame.maxY)
+        let dLeft = frame.minX >= visibleFrame.minX
+            ? frame.minX - visibleFrame.minX
+            : max(0, visibleFrame.minX - frame.maxX)
+        let dRight = frame.maxX <= visibleFrame.maxX
+            ? visibleFrame.maxX - frame.maxX
+            : max(0, frame.minX - visibleFrame.maxX)
+
+        let candidates: [(edge: SeatEdge, distance: CGFloat)] = [
+            (.bottom, dBottom), (.top, dTop), (.left, dLeft), (.right, dRight),
+        ]
+        guard let best = candidates.min(by: { $0.distance < $1.distance }),
+              best.distance <= threshold else { return nil }
+        return (originFor(edge: best.edge, frame: frame, visibleFrame: visibleFrame), best.edge)
+    }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -57,7 +134,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let scale = WindowPrefs.loadScale()
         let size = NSSize(width: WindowPrefs.designSize.width * scale,
                           height: WindowPrefs.designSize.height * scale)
-        let origin = WindowPrefs.loadOrigin(for: size) ?? WindowPrefs.defaultOrigin(for: size)
+        let loadedOrigin = WindowPrefs.loadOrigin(for: size)
+        let origin = loadedOrigin ?? WindowPrefs.defaultOrigin(for: size)
 
         let window = PetWindow(contentRect: NSRect(origin: origin, size: size),
                                styleMask: [.borderless],
@@ -72,6 +150,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let petView = PetView(frame: NSRect(origin: .zero, size: size))
         petView.scale = scale
+        // 上次退出时如果是坐在边缘的状态，且功能仍开启、位置仍然有效，就恢复停靠姿态
+        if loadedOrigin != nil, WindowPrefs.loadEdgeSitting() {
+            petView.seatEdge = WindowPrefs.loadSeatEdge()
+        }
         window.contentView = petView
         window.makeKeyAndOrderFront(nil)
 

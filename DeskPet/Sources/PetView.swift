@@ -21,6 +21,11 @@ final class PetView: NSView {
     // MARK: - 大小（1.0 = 标准 200×200 设计尺寸）
     var scale: CGFloat = 1.0
 
+    /// 当前停靠的屏幕边缘；nil 表示自由悬浮
+    var seatEdge: SeatEdge? {
+        didSet { needsDisplay = true }
+    }
+
     private let scalePresets: [(title: String, scale: CGFloat)] = [
         ("超小 50%", 0.5),
         ("小 70%", 0.7),
@@ -114,19 +119,81 @@ final class PetView: NSView {
         let now = NSEvent.mouseLocation
         let dx = now.x - dragStartMouse.x
         let dy = now.y - dragStartMouse.y
-        if abs(dx) > 1 || abs(dy) > 1 { dragging = true }
+        if abs(dx) > 1 || abs(dy) > 1 {
+            dragging = true
+            // 拖离边缘：立刻恢复自由悬浮姿态
+            if seatEdge != nil {
+                seatEdge = nil
+                WindowPrefs.saveSeatEdge(nil)
+            }
+        }
         window?.setFrameOrigin(NSPoint(x: dragStartOrigin.x + dx, y: dragStartOrigin.y + dy))
     }
 
     override func mouseUp(with event: NSEvent) {
         if dragging {
-            // 松手后记住位置，下次启动回到这里
-            if let origin = window?.frame.origin {
-                WindowPrefs.saveOrigin(origin)
+            // 松手后：开启了坐边缘就尝试吸附，否则记住当前位置，下次启动回到这里
+            if !snapToEdgeIfNeeded() {
+                if let origin = window?.frame.origin {
+                    WindowPrefs.saveOrigin(origin)
+                }
             }
         } else {
             react()
         }
+    }
+
+    /// 靠近当前屏幕可见区域的上/下/左/右边缘时吸附并切换坐姿
+    @discardableResult
+    private func snapToEdgeIfNeeded() -> Bool {
+        guard WindowPrefs.loadEdgeSitting(), let window = window else { return false }
+        let frame = window.frame
+        guard let screen = screenContaining(frame),
+              let snap = WindowPrefs.snapPosition(frame: frame, visibleFrame: screen.visibleFrame) else {
+            if seatEdge != nil {
+                seatEdge = nil
+                WindowPrefs.saveSeatEdge(nil)
+            }
+            return false
+        }
+        seatEdge = snap.edge
+        window.setFrameOrigin(snap.origin)
+        WindowPrefs.saveOrigin(snap.origin)
+        WindowPrefs.saveSeatEdge(snap.edge)
+        return true
+    }
+
+    /// 找到窗口当前所在（重叠面积最大）的屏幕；完全不在任何屏幕内时取最近的一块
+    private func screenContaining(_ rect: NSRect) -> NSScreen? {
+        var best: NSScreen?
+        var bestArea: CGFloat = 0
+        for screen in NSScreen.screens {
+            let inter = screen.visibleFrame.intersection(rect)
+            let area = inter.isNull ? 0 : inter.width * inter.height
+            if area > bestArea {
+                bestArea = area
+                best = screen
+            }
+        }
+        if let best = best { return best }
+        return NSScreen.screens.min { a, b in
+            distance(from: rect, to: a.visibleFrame) < distance(from: rect, to: b.visibleFrame)
+        } ?? NSScreen.main
+    }
+
+    private func distance(from rect: NSRect, to other: NSRect) -> CGFloat {
+        let dx = max(other.minX - rect.maxX, rect.minX - other.maxX, 0)
+        let dy = max(other.minY - rect.maxY, rect.minY - other.maxY, 0)
+        return dx + dy
+    }
+
+    /// 大小变化后，如果正在坐边缘，就重新贴紧同一条边缘
+    private func anchorToSeatEdgeIfNeeded() {
+        guard let edge = seatEdge, let window = window, let screen = screenContaining(window.frame) else { return }
+        let origin = WindowPrefs.originFor(edge: edge, frame: window.frame, visibleFrame: screen.visibleFrame)
+        window.setFrameOrigin(origin)
+        WindowPrefs.saveOrigin(origin)
+        WindowPrefs.saveSeatEdge(edge)
     }
 
     override func rightMouseDown(with event: NSEvent) {
@@ -145,6 +212,13 @@ final class PetView: NSView {
         weeklyItem.target = self
         weeklyItem.state = moodStore.weeklyScheduleEnabled ? .on : .off
         menu.addItem(weeklyItem)
+
+        // 贴靠屏幕边缘：默认关闭，主动开启后松手靠近屏幕上/下/左/右边缘才会吸附
+        let edgeItem = NSMenuItem(title: "贴靠屏幕边缘（上 / 下 / 左 / 右）",
+                                  action: #selector(toggleEdgeSitting(_:)), keyEquivalent: "")
+        edgeItem.target = self
+        edgeItem.state = WindowPrefs.loadEdgeSitting() ? .on : .off
+        menu.addItem(edgeItem)
         menu.addItem(.separator())
 
         let petItem = NSMenuItem(title: "摸摸头", action: #selector(react), keyEquivalent: "")
@@ -225,6 +299,22 @@ final class PetView: NSView {
         moodStore.setWeeklyScheduleEnabled(!moodStore.weeklyScheduleEnabled)
     }
 
+    @objc private func toggleEdgeSitting(_ sender: NSMenuItem) {
+        let enabled = !WindowPrefs.loadEdgeSitting()
+        WindowPrefs.saveEdgeSitting(enabled)
+        if enabled {
+            // 开启时如果正好就在边缘附近，立即吸附给用户反馈
+            snapToEdgeIfNeeded()
+        } else if seatEdge != nil {
+            // 关闭时从边缘释放，保持当前位置不变
+            seatEdge = nil
+            WindowPrefs.saveSeatEdge(nil)
+            if let origin = window?.frame.origin {
+                WindowPrefs.saveOrigin(origin)
+            }
+        }
+    }
+
     @objc private func changeScale(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? Double else { return }
         setScale(CGFloat(raw))
@@ -247,12 +337,17 @@ final class PetView: NSView {
 
         scale = newScale
         WindowPrefs.saveScale(newScale)
-        WindowPrefs.saveOrigin(origin)
+        anchorToSeatEdgeIfNeeded()
+        if seatEdge == nil {
+            WindowPrefs.saveOrigin(origin)
+        }
         needsDisplay = true
     }
 
     @objc private func resetPosition() {
         guard let window = window else { return }
+        seatEdge = nil
+        WindowPrefs.saveSeatEdge(nil)
         let origin = WindowPrefs.defaultOrigin(for: window.frame.size)
         window.setFrameOrigin(origin)
         WindowPrefs.saveOrigin(origin)
@@ -276,7 +371,9 @@ final class PetView: NSView {
         ctx.cgContext.scaleBy(x: scale, y: scale)
 
         let cx = WindowPrefs.designSize.width / 2
-        let baseY: CGFloat = 22 + jumpY
+        let centerY = WindowPrefs.designSize.height / 2
+        let seated = seatEdge != nil
+        let baseY: CGFloat = (seated ? 10 : 22) + jumpY
 
         // 情绪影响呼吸节奏：开心时快些，难过时慢些
         let breatheSpeed: CGFloat
@@ -290,20 +387,40 @@ final class PetView: NSView {
         let breathe = 1.0 + sin(time * breatheSpeed) * 0.013
 
         ctx.saveGraphicsState()
+        if let edge = seatEdge {
+            // 四边停靠都用同一套底部坐姿，以窗口中心为轴按吸附方向旋转：
+            // 底边 0°，顶边 180°，左边 -90°，右边 +90°
+            ctx.cgContext.translateBy(x: cx, y: centerY)
+            switch edge {
+            case .bottom: break
+            case .top: ctx.cgContext.rotate(by: .pi)
+            case .left: ctx.cgContext.rotate(by: -.pi / 2)
+            case .right: ctx.cgContext.rotate(by: .pi / 2)
+            }
+            ctx.cgContext.translateBy(x: -cx, y: -centerY)
+        }
         // 以底部中心为锚点做呼吸缩放
         ctx.cgContext.translateBy(x: cx, y: baseY)
         ctx.cgContext.scaleBy(x: 1, y: breathe)
         ctx.cgContext.translateBy(x: -cx, y: -baseY)
-        drawCat(centerX: cx, baseY: baseY)
+        drawCat(centerX: cx, baseY: baseY, seated: seated)
         if moodStore.mood == .superHappy {
-            // 超级快乐：头两侧飘小爱心
+            // 超级快乐：头两侧飘小爱心（随坐姿一起旋转）
             drawHeart(at: NSPoint(x: cx - 86, y: baseY + 112 + sin(time * 3) * 5), size: 14)
             drawHeart(at: NSPoint(x: cx + 80, y: baseY + 98 + cos(time * 2.6) * 5), size: 11)
         }
         ctx.restoreGraphicsState()
 
         if bubbleAlpha > 0 {
-            drawBubble(text: bubbleText, alpha: bubbleAlpha, centerX: cx, baseY: baseY)
+            // 气泡保持正向可读：底边在上方，顶边在下方，左边放上方，右边放下方，尽量不挡住猫
+            switch seatEdge {
+            case .none, .bottom:
+                drawBubble(text: bubbleText, alpha: bubbleAlpha, centerX: cx, bottomY: baseY + 146)
+            case .top, .right:
+                drawBubble(text: bubbleText, alpha: bubbleAlpha, centerX: cx, bottomY: 2, tailUp: true)
+            case .left:
+                drawBubble(text: bubbleText, alpha: bubbleAlpha, centerX: cx, bottomY: 158)
+            }
         }
     }
 
@@ -333,19 +450,25 @@ final class PetView: NSView {
         p.fill()
     }
 
-    private func drawCat(centerX cx: CGFloat, baseY: CGFloat) {
+    private func drawCat(centerX cx: CGFloat, baseY: CGFloat, seated: Bool = false) {
         let mood = moodStore.mood
         let outline = NSColor(calibratedRed: 0.29, green: 0.22, blue: 0.20, alpha: 1)
         let fur = NSColor(calibratedRed: 1.0, green: 0.97, blue: 0.93, alpha: 1)
         let earInner = NSColor(calibratedRed: 1.0, green: 0.78, blue: 0.82, alpha: 1)
         let ink = NSColor(calibratedRed: 0.16, green: 0.13, blue: 0.12, alpha: 1)
 
-        // 尾巴（先画，压在身体后面）
+        // 尾巴（先画，压在身体后面）；坐姿时收拢在身体右下角
         let tail = NSBezierPath()
         tail.move(to: NSPoint(x: cx + 46, y: baseY + 26))
-        tail.curve(to: NSPoint(x: cx + 90, y: baseY + 72),
-                   controlPoint1: NSPoint(x: cx + 78, y: baseY + 14),
-                   controlPoint2: NSPoint(x: cx + 94, y: baseY + 40))
+        if seated {
+            tail.curve(to: NSPoint(x: cx + 70, y: baseY + 4),
+                       controlPoint1: NSPoint(x: cx + 76, y: baseY + 22),
+                       controlPoint2: NSPoint(x: cx + 84, y: baseY + 6))
+        } else {
+            tail.curve(to: NSPoint(x: cx + 90, y: baseY + 72),
+                       controlPoint1: NSPoint(x: cx + 78, y: baseY + 14),
+                       controlPoint2: NSPoint(x: cx + 94, y: baseY + 40))
+        }
         tail.lineWidth = 17
         tail.lineCapStyle = .round
         outline.setStroke()
@@ -404,6 +527,29 @@ final class PetView: NSView {
         let belly = NSBezierPath(ovalIn: NSRect(x: cx - 30, y: baseY + 6, width: 60, height: 46))
         NSColor(calibratedWhite: 1.0, alpha: 0.75).setFill()
         belly.fill()
+
+        // 坐姿的前爪：两只并拢搭在身体前下方（倒挂时变成抓住顶部边缘的爪子）
+        if seated {
+            for pawX in [cx - 34, cx + 10] {
+                let pawRect = NSRect(x: pawX, y: baseY + 1, width: 24, height: 14)
+                let paw = NSBezierPath(roundedRect: pawRect, xRadius: 7, yRadius: 7)
+                fur.setFill()
+                paw.fill()
+                outline.setStroke()
+                paw.lineWidth = 2.5
+                paw.stroke()
+                // 脚趾分隔线
+                let toe = NSBezierPath()
+                toe.move(to: NSPoint(x: pawX + 8, y: baseY + 3))
+                toe.line(to: NSPoint(x: pawX + 8, y: baseY + 8))
+                toe.move(to: NSPoint(x: pawX + 16, y: baseY + 3))
+                toe.line(to: NSPoint(x: pawX + 16, y: baseY + 8))
+                toe.lineWidth = 2
+                toe.lineCapStyle = .round
+                outline.setStroke()
+                toe.stroke()
+            }
+        }
 
         // 腮红：随情绪变淡
         let blushAlpha: CGFloat
@@ -528,7 +674,7 @@ final class PetView: NSView {
         mouth.stroke()
     }
 
-    private func drawBubble(text: String, alpha: CGFloat, centerX cx: CGFloat, baseY: CGFloat) {
+    private func drawBubble(text: String, alpha: CGFloat, centerX cx: CGFloat, bottomY: CGFloat, tailUp: Bool = false) {
         let font = NSFont.systemFont(ofSize: 15, weight: .semibold)
         let attrs: [NSAttributedString.Key: Any] = [
             .font: font,
@@ -540,17 +686,23 @@ final class PetView: NSView {
         let padY: CGFloat = 6
         let bw = textSize.width + padX * 2
         let bh = textSize.height + padY * 2
-        let rect = NSRect(x: cx - bw / 2, y: baseY + 146, width: bw, height: bh)
+        let rect = NSRect(x: cx - bw / 2, y: bottomY, width: bw, height: bh)
 
         let bubble = NSBezierPath(roundedRect: rect, xRadius: bh / 2, yRadius: bh / 2)
         NSColor(calibratedWhite: 1.0, alpha: 0.95 * alpha).setFill()
         bubble.fill()
 
-        // 底部小尖角
+        // 小尖角：普通姿态朝下，顶部停靠时朝上指向猫
         let tip = NSBezierPath()
-        tip.move(to: NSPoint(x: cx - 5, y: rect.minY + 1))
-        tip.line(to: NSPoint(x: cx, y: rect.minY - 7))
-        tip.line(to: NSPoint(x: cx + 5, y: rect.minY + 1))
+        if tailUp {
+            tip.move(to: NSPoint(x: cx - 5, y: rect.maxY - 1))
+            tip.line(to: NSPoint(x: cx, y: rect.maxY + 7))
+            tip.line(to: NSPoint(x: cx + 5, y: rect.maxY - 1))
+        } else {
+            tip.move(to: NSPoint(x: cx - 5, y: rect.minY + 1))
+            tip.line(to: NSPoint(x: cx, y: rect.minY - 7))
+            tip.line(to: NSPoint(x: cx + 5, y: rect.minY + 1))
+        }
         tip.close()
         tip.fill()
 
