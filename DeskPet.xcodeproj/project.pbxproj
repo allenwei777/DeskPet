@@ -12,6 +12,7 @@
 		380E1D54A81EC175D515718D /* PetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D18CA942A5A931CC9B2987A8 /* PetView.swift */; };
 		4C93A726843D95E726E4BFDA /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCF62829BE3C5F5B0FFF4A74 /* main.swift */; };
 		6E402DE1F1BEEECCD5D082A6 /* Mood.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67EC6C6003BF3AFD016B8D76 /* Mood.swift */; };
+		9B8A446180918946BF0CAC86 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8997018AB2C2EBB65CEA66D /* Localization.swift */; };
 		E3810C3B60ED024DE88D7F69 /* SittingReminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A2252213F90D572F7EF22D1 /* SittingReminder.swift */; };
 		F26AC27CBB8B0CF3A35E3CCC /* DeskPetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8D09F7A431A22852FBB0733 /* DeskPetTests.swift */; };
 /* End PBXBuildFile section */
@@ -31,6 +32,7 @@
 		2A2252213F90D572F7EF22D1 /* SittingReminder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SittingReminder.swift; sourceTree = "<group>"; };
 		3D31ACA2303BE7E59920CC25 /* DeskPet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DeskPet.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		67EC6C6003BF3AFD016B8D76 /* Mood.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mood.swift; sourceTree = "<group>"; };
+		A8997018AB2C2EBB65CEA66D /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
 		AF0E5C8706E14C9FFC6D2B91 /* Pomodoro.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pomodoro.swift; sourceTree = "<group>"; };
 		D18CA942A5A931CC9B2987A8 /* PetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PetView.swift; sourceTree = "<group>"; };
 		D8D09F7A431A22852FBB0733 /* DeskPetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskPetTests.swift; sourceTree = "<group>"; };
@@ -77,6 +79,7 @@
 			isa = PBXGroup;
 			children = (
 				E9BE039E6BA2C9D38B2B2804 /* AppDelegate.swift */,
+				A8997018AB2C2EBB65CEA66D /* Localization.swift */,
 				FCF62829BE3C5F5B0FFF4A74 /* main.swift */,
 				67EC6C6003BF3AFD016B8D76 /* Mood.swift */,
 				D18CA942A5A931CC9B2987A8 /* PetView.swift */,
@@ -165,6 +168,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				078B7590600D15D03F223675 /* AppDelegate.swift in Sources */,
+				9B8A446180918946BF0CAC86 /* Localization.swift in Sources */,
 				6E402DE1F1BEEECCD5D082A6 /* Mood.swift in Sources */,
 				380E1D54A81EC175D515718D /* PetView.swift in Sources */,
 				36E50FBDB320785CD1F36DC2 /* Pomodoro.swift in Sources */,

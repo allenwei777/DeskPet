@@ -6,13 +6,6 @@ enum PomodoroPhase: String {
     case focus
     case rest
 
-    var title: String {
-        switch self {
-        case .idle: return "空闲"
-        case .focus: return "专注"
-        case .rest: return "休息"
-        }
-    }
 }
 
 /// 番茄钟阶段切换事件
