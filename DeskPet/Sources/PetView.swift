@@ -15,6 +15,9 @@ final class PetView: NSView {
     private var jumping = false
     private var settleRemaining: CGFloat = 0
     private var bubbleText = ""
+    private var reduceMotionObserver: NSObjectProtocol?
+    /// 系统「减弱动态效果」开启时，保留位移/气泡/贴边蠕动，关闭跳跃、呼吸、伸缩形变、转角补间与装饰浮动
+    private(set) var reduceMotionEnabled = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     private var bubbleAlpha: CGFloat = 0
 
     // MARK: - 情绪
@@ -89,6 +92,14 @@ final class PetView: NSView {
             guard let self else { return }
             let strings = Strings.current
             self.showBubble(strings.moodBubbles(newMood).randomElement() ?? strings.meow)
+            self.notifyAccessibilityStateChanged()
+        }
+        reduceMotionObserver = NotificationCenter.default.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.refreshReduceMotion()
         }
         startAnimation()
         scheduleBlink()
@@ -96,6 +107,63 @@ final class PetView: NSView {
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    deinit {
+        if let observer = reduceMotionObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
+    /// 系统 Reduce Motion 变化时立即收尾装饰动画；关闭时恢复自然动画
+    private func refreshReduceMotion() {
+        let newValue = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        guard newValue != reduceMotionEnabled else { return }
+        reduceMotionEnabled = newValue
+        if reduceMotionEnabled {
+            jumping = false
+            jumpY = 0
+            jumpVel = 0
+            settleRemaining = 0
+            if crawling, let edge = seatEdge {
+                crawlAngle = baseCrawlAngle(for: edge)
+                crawlTurnProgress = 1
+            }
+        }
+        needsDisplay = true
+        updateAnimationCadence()
+    }
+
+    /// 启动一次装饰性跳跃；Reduce Motion 开启时不启动
+    private func startDecorativeJump(velocity: CGFloat) {
+        guard !jumping,
+              let velocity = MotionPolicy.hopVelocity(reduceMotion: reduceMotionEnabled, base: velocity) else {
+            return
+        }
+        jumping = true
+        jumpVel = velocity
+    }
+
+    // MARK: - VoiceOver 辅助功能
+
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .button }
+    override func accessibilityLabel() -> String? { text.petAccessibilityLabel }
+    override func accessibilityRoleDescription() -> String? { text.petAccessibilityRoleDescription }
+    override func accessibilityHelp() -> String? { text.petAccessibilityHelp }
+
+    override func accessibilityValue() -> Any? {
+        text.petAccessibilityValue(mood: displayedMood, coat: coatTheme, isResting: nap.isResting)
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        react()
+        return true
+    }
+
+    /// 毛色、打盹或心情变化时通知 VoiceOver 重新朗读状态值
+    private func notifyAccessibilityStateChanged() {
+        NSAccessibility.post(element: self, notification: .valueChanged)
     }
 
     // MARK: - 动画循环
@@ -169,9 +237,14 @@ final class PetView: NSView {
         }
         if crawling && !mouseIsDown && !contextMenuOpen && !nap.isResting {
             if crawlTurnProgress < 1 {
-                // 到达角落后原地停顿转向：顺时针再转 90°
-                crawlTurnProgress = min(1, crawlTurnProgress + dt / crawlTurnDuration)
-                let eased = crawlTurnProgress * crawlTurnProgress * (3 - 2 * crawlTurnProgress)
+                // 到达角落后原地停顿转向：顺时针再转 90°；Reduce Motion 时立即完成
+                let elapsed = crawlTurnProgress * crawlTurnDuration + dt
+                crawlTurnProgress = MotionPolicy.cornerTurnProgress(
+                    reduceMotion: reduceMotionEnabled,
+                    elapsed: elapsed,
+                    duration: crawlTurnDuration
+                )
+                let eased = MotionPolicy.easedProgress(crawlTurnProgress)
                 crawlAngle = crawlTurnFromAngle + (.pi / 2) * eased
                 if crawlTurnProgress >= 1, let edge = seatEdge {
                     crawlAngle = baseCrawlAngle(for: edge)
@@ -348,8 +421,13 @@ final class PetView: NSView {
             // 到达角落：切换边缘，下一帧开始原地转 90°
             seatEdge = next.edge
             WindowPrefs.saveSeatEdge(next.edge)
-            crawlTurnFromAngle = crawlAngle
-            crawlTurnProgress = 0
+            if MotionPolicy.shouldAnimateCornerTurn(reduceMotion: reduceMotionEnabled) {
+                crawlTurnFromAngle = crawlAngle
+                crawlTurnProgress = 0
+            } else {
+                crawlAngle = baseCrawlAngle(for: next.edge)
+                crawlTurnProgress = 1
+            }
         }
         // 每秒落盘一次位置，避免频繁写偏好（与帧率无关）
         crawlSaveAccumulator += dt
@@ -382,6 +460,31 @@ final class PetView: NSView {
         let dx = max(other.minX - rect.maxX, rect.minX - other.maxX, 0)
         let dy = max(other.minY - rect.maxY, rect.minY - other.maxY, 0)
         return dx + dy
+    }
+
+    /// 屏幕参数变化（分辨率、插拔显示器、菜单栏/Dock 高度变化）后重新归位：
+    /// 贴边状态保持同一条边重新贴紧；自由悬浮状态夹回当前可见区域，避免宠物“丢失”到屏幕外
+    func handleScreenParametersChanged() {
+        guard let window = window, let screen = screenContaining(window.frame) else { return }
+        if let edge = seatEdge {
+            let origin = WindowPrefs.originFor(edge: edge, frame: window.frame, visibleFrame: screen.visibleFrame)
+            window.setFrameOrigin(origin)
+            if crawling {
+                crawlOrigin = window.frame.origin
+                crawlAngle = baseCrawlAngle(for: edge)
+                crawlTurnProgress = 1
+            }
+            WindowPrefs.saveOrigin(origin)
+            WindowPrefs.saveSeatEdge(edge)
+        } else {
+            let origin = WindowPrefs.clampedOrigin(origin: window.frame.origin,
+                                                   size: window.frame.size,
+                                                   visibleFrame: screen.visibleFrame)
+            guard origin != window.frame.origin else { return }
+            window.setFrameOrigin(origin)
+            WindowPrefs.saveOrigin(origin)
+        }
+        needsDisplay = true
     }
 
     /// 大小变化后，如果正在坐边缘，就重新贴紧同一条边缘
@@ -653,16 +756,15 @@ final class PetView: NSView {
         }
         let after = moodStore.mood
 
-        if !jumping {
-            jumping = true
-            switch after {
-            case .superHappy: jumpVel = 5.6
-            case .happy: jumpVel = 4.6
-            case .calm: jumpVel = 4.2
-            case .sad: jumpVel = 2.6
-            case .verySad: jumpVel = 1.6
-            }
+        let jumpBase: CGFloat
+        switch after {
+        case .superHappy: jumpBase = 5.6
+        case .happy: jumpBase = 4.6
+        case .calm: jumpBase = 4.2
+        case .sad: jumpBase = 2.6
+        case .verySad: jumpBase = 1.6
         }
+        startDecorativeJump(velocity: jumpBase)
         if woke {
             // 从打盹中被点醒：显示醒来气泡，平滑过渡回当前情绪
             showBubble(text.napWakeBubble)
@@ -758,10 +860,7 @@ final class PetView: NSView {
         celebrationMood = mood
         celebrationRemaining = 5.0
         showBubble(bubble)
-        if !jumping {
-            jumping = true
-            jumpVel = 4.6
-        }
+        startDecorativeJump(velocity: 4.6)
     }
 
     @objc private func startPomodoro(_ sender: NSMenuItem) {
@@ -827,10 +926,7 @@ final class PetView: NSView {
     private func notifySittingReminder() {
         recordInteraction(showWakeBubble: false)
         showBubble(text.sittingReminderDueBubble)
-        if !jumping {
-            jumping = true
-            jumpVel = 4.6
-        }
+        startDecorativeJump(velocity: 4.6)
     }
 
     /// 点击 / 摸摸头 / 拖动宠物后重置久坐计时（关闭状态下无操作）
@@ -902,6 +998,7 @@ final class PetView: NSView {
         jumpY = 0
         jumpVel = 0
         showBubble(text.napStartBubble)
+        notifyAccessibilityStateChanged()
     }
 
     /// 记录一次互动：重置打盹空闲计时并唤醒；返回是否从打盹中醒来
@@ -911,6 +1008,9 @@ final class PetView: NSView {
         let woke = nap.noteInteraction()
         if woke && showWakeBubble {
             showBubble(text.napWakeBubble)
+        }
+        if woke {
+            notifyAccessibilityStateChanged()
         }
         return woke
     }
@@ -936,6 +1036,7 @@ final class PetView: NSView {
     }
 
     private func startSettleBounce() {
+        guard MotionPolicy.shouldPlaySettleBounce(reduceMotion: reduceMotionEnabled) else { return }
         settleRemaining = SettleBounce.duration
         updateAnimationCadence()
     }
@@ -958,6 +1059,7 @@ final class PetView: NSView {
         coatTheme = coat
         AppearancePrefs.saveCoat(coat)
         showBubble(text.coatChangedBubble(coat))
+        notifyAccessibilityStateChanged()
     }
 
     @objc private func changeLanguage(_ sender: NSMenuItem) {
@@ -965,6 +1067,7 @@ final class PetView: NSView {
               let language = AppLanguage(rawValue: raw) else { return }
         LanguageStore.shared.set(language)
         showBubble(text.languageChangedBubble(language))
+        notifyAccessibilityStateChanged()
     }
 
     /// 切换大小：保持底部中心不动，整体缩放窗口
@@ -1037,7 +1140,12 @@ final class PetView: NSView {
         }
         let effectiveBreatheSpeed: CGFloat = nap.isResting ? 0.5 : breatheSpeed
         let breatheAmplitude: CGFloat = nap.isResting ? 0.009 : 0.013
-        let breathe = 1.0 + sin(time * effectiveBreatheSpeed) * breatheAmplitude
+        let breathe = MotionPolicy.breathingScale(
+            reduceMotion: reduceMotionEnabled,
+            time: time,
+            speed: effectiveBreatheSpeed,
+            amplitude: breatheAmplitude
+        )
 
         ctx.saveGraphicsState()
         if let edge = seatEdge {
@@ -1058,9 +1166,9 @@ final class PetView: NSView {
         }
         if crawling && !nap.isResting {
             // 蠕动：沿边缘方向（局部 X 轴）拉长变窄 / 收缩变宽，形成一伸一缩的蠕动波
-            let creep = sin(crawlPhase)
+            let creep = MotionPolicy.crawlCreep(reduceMotion: reduceMotionEnabled, phase: crawlPhase)
             ctx.cgContext.translateBy(x: cx, y: baseY)
-            ctx.cgContext.scaleBy(x: 1 + 0.11 * creep, y: 1 - 0.05 * creep)
+            ctx.cgContext.scaleBy(x: creep.x, y: creep.y)
             ctx.cgContext.translateBy(x: -cx, y: -baseY)
         }
         // 松手回弹：以底部中心为锚点短暂压缩再恢复，不影响坐标
@@ -1078,8 +1186,10 @@ final class PetView: NSView {
         drawCat(centerX: cx, baseY: baseY, seated: seated, mood: currentMood, palette: palette, dozing: nap.isResting)
         if currentMood == .superHappy && !nap.isResting {
             // 超级快乐：头两侧飘小爱心（随坐姿一起旋转）
-            drawHeart(at: NSPoint(x: cx - 86, y: baseY + 112 + sin(time * 3) * 5), size: 14, color: palette.heart)
-            drawHeart(at: NSPoint(x: cx + 80, y: baseY + 98 + cos(time * 2.6) * 5), size: 11, color: palette.heart)
+            let floatLeft = MotionPolicy.floatOffset(reduceMotion: reduceMotionEnabled, time: time, speed: 3, amplitude: 5)
+            let floatRight = MotionPolicy.floatOffset(reduceMotion: reduceMotionEnabled, time: time, speed: 2.6, amplitude: 5, phase: .pi / 2)
+            drawHeart(at: NSPoint(x: cx - 86, y: baseY + 112 + floatLeft), size: 14, color: palette.heart)
+            drawHeart(at: NSPoint(x: cx + 80, y: baseY + 98 + floatRight), size: 11, color: palette.heart)
         }
         ctx.restoreGraphicsState()
 
@@ -1388,8 +1498,8 @@ final class PetView: NSView {
 
     /// 打盹时在头侧画两颗缓慢上下浮动的 z，随猫的绘制坐标系一起旋转
     private func drawSleepZ(centerX cx: CGFloat, baseY: CGFloat, ink: NSColor) {
-        let float1 = sin(time * 2.2) * 2.5
-        let float2 = cos(time * 1.8) * 2.0
+        let float1 = MotionPolicy.floatOffset(reduceMotion: reduceMotionEnabled, time: time, speed: 2.2, amplitude: 2.5)
+        let float2 = MotionPolicy.floatOffset(reduceMotion: reduceMotionEnabled, time: time, speed: 1.8, amplitude: 2.0, phase: .pi / 2)
         let attrs1: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: 10, weight: .bold),
             .foregroundColor: ink.withAlphaComponent(0.70),

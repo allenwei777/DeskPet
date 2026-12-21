@@ -4,6 +4,14 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 
 ## Released
 
+### v0.7.0 — Compatibility and accessibility (2026-12-21)
+
+- **Reduce Motion (Issue #18)**: reads and observes the macOS Reduce Motion setting live; skips or freezes decorative hops, breathing, crawl wriggle shape changes, corner-turn tweening, settle bounce, floating hearts, and floating dozing `z`s while keeping movement, snapping, crawling, bubbles, and menus working
+- **VoiceOver**: localized accessibility label, role description, help text, live coat/mood/dozing value, value-change announcements, and a press action that pats the cat; standard localized menu items remain readable
+- **Display-change recovery**: unplugging displays, changing resolution, or menu bar/Dock height changes re-anchor seated and crawling cats to the same edge and clamp free-floating cats back into the visible area; notch/menu-bar/Dock avoidance uses `visibleFrame` and `.fullScreenAuxiliary` stays enabled
+- **Coat-switching demo GIF (Issue #20)**: `docs/assets/coat-switch.gif` built from real `PetView` output with all five bilingual coat names, linked from both READMEs and the landing page alongside `coats.png`
+- **Tests and docs**: 11 new tests (suite now 86), bilingual accessibility strings, updated READMEs, landing-page feature cards and gallery, and `MotionPolicy` helper
+
 ### v0.6.0 — Companionship and interaction (2026-12-21)
 
 - **Idle dozing (off by default)**: `Doze when idle` menu toggle with 5 / 10 (default) / 15 / 30-minute idle delay; relaxed closed eyes, floating `z`s, slower breathing, crawling paused; any interaction or pomodoro/sitting-reminder event wakes it with a short bubble; persists in `deskpet.nap.enabled` / `deskpet.nap.idleSeconds`
@@ -51,17 +59,20 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 
 ## Planned
 
-### v0.7.0 — Compatibility and accessibility (planned)
+### Next — community-driven
 
-- **Multi-display, notch, and full-screen edge corrections** for edge sitting and crawling
-- **Reduce Motion**: honor the system accessibility setting and tone down hop/breathing animation
-- **VoiceOver**: accessibility labels for the pet and key menu actions
+No fixed version is promised yet; the next release will be shaped by open issues and feedback. Candidate areas:
+
+- New `good first issue` items and feature proposals from the community
+- Additional automated snapshot/UI checks for drawing, accessibility, and display changes
+- More real demo assets and contributor walkthroughs
 
 ### Ongoing
 
 - Bilingual documentation (English / 简体中文) kept in sync
 - Clear issue triage and labels like `good first issue`
 - Real demo GIFs and screenshots updated when features land
+- Accessibility checks (Reduce Motion, VoiceOver, keyboard/menu navigation) on new features
 
 ## Non-goals
 

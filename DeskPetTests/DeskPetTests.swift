@@ -1221,3 +1221,118 @@ final class AnimationCadenceTests: XCTestCase {
         XCTAssertEqual(dt * 10, 1.0, accuracy: 0.0001)
     }
 }
+
+final class MotionPolicyTests: XCTestCase {
+    func testBreathingStopsUnderReduceMotion() {
+        for time in [CGFloat(0), 0.4, 1.2, 3.1] {
+            XCTAssertEqual(MotionPolicy.breathingScale(reduceMotion: true, time: time, speed: 1.7, amplitude: 0.013), 1)
+            XCTAssertEqual(MotionPolicy.breathingScale(reduceMotion: false, time: 0, speed: 1.7, amplitude: 0.013), 1, accuracy: 0.0001)
+        }
+        let peak = MotionPolicy.breathingScale(reduceMotion: false, time: .pi / 2, speed: 1, amplitude: 0.1)
+        XCTAssertEqual(peak, 1.1, accuracy: 0.0001)
+        let trough = MotionPolicy.breathingScale(reduceMotion: false, time: 3 * .pi / 2, speed: 1, amplitude: 0.1)
+        XCTAssertEqual(trough, 0.9, accuracy: 0.0001)
+    }
+
+    func testCrawlCreepDisabledUnderReduceMotion() {
+        for phase in [CGFloat(0), .pi / 2, .pi, 3 * .pi / 2] {
+            let creep = MotionPolicy.crawlCreep(reduceMotion: true, phase: phase)
+            XCTAssertEqual(creep.x, 1)
+            XCTAssertEqual(creep.y, 1)
+        }
+    }
+
+    func testCrawlCreepStretchAndSquash() {
+        let stretch = MotionPolicy.crawlCreep(reduceMotion: false, phase: .pi / 2)
+        XCTAssertEqual(stretch.x, 1 + MotionPolicy.crawlCreepStretch, accuracy: 0.0001)
+        XCTAssertEqual(stretch.y, 1 - MotionPolicy.crawlCreepSquash, accuracy: 0.0001)
+        let squash = MotionPolicy.crawlCreep(reduceMotion: false, phase: 3 * .pi / 2)
+        XCTAssertEqual(squash.x, 1 - MotionPolicy.crawlCreepStretch, accuracy: 0.0001)
+        XCTAssertEqual(squash.y, 1 + MotionPolicy.crawlCreepSquash, accuracy: 0.0001)
+    }
+
+    func testDecorativeHopAndSettleDisabledUnderReduceMotion() {
+        XCTAssertNil(MotionPolicy.hopVelocity(reduceMotion: true, base: 4.6))
+        XCTAssertEqual(MotionPolicy.hopVelocity(reduceMotion: false, base: 4.6), 4.6)
+        XCTAssertFalse(MotionPolicy.shouldPlaySettleBounce(reduceMotion: true))
+        XCTAssertTrue(MotionPolicy.shouldPlaySettleBounce(reduceMotion: false))
+    }
+
+    func testCornerTurnCompletesImmediatelyUnderReduceMotion() {
+        XCTAssertFalse(MotionPolicy.shouldAnimateCornerTurn(reduceMotion: true))
+        XCTAssertTrue(MotionPolicy.shouldAnimateCornerTurn(reduceMotion: false))
+        XCTAssertEqual(MotionPolicy.cornerTurnProgress(reduceMotion: true, elapsed: 0, duration: 0.24), 1)
+        XCTAssertEqual(MotionPolicy.cornerTurnProgress(reduceMotion: true, elapsed: 0.01, duration: 0.24), 1)
+    }
+
+    func testCornerTurnProgressClampedAndEased() {
+        XCTAssertEqual(MotionPolicy.cornerTurnProgress(reduceMotion: false, elapsed: -0.1, duration: 0.24), 0)
+        XCTAssertEqual(MotionPolicy.cornerTurnProgress(reduceMotion: false, elapsed: 0.12, duration: 0.24), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(MotionPolicy.cornerTurnProgress(reduceMotion: false, elapsed: 0.5, duration: 0.24), 1)
+        XCTAssertEqual(MotionPolicy.cornerTurnProgress(reduceMotion: false, elapsed: 0.1, duration: 0), 1)
+        XCTAssertEqual(MotionPolicy.easedProgress(-1), 0)
+        XCTAssertEqual(MotionPolicy.easedProgress(0.5), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(MotionPolicy.easedProgress(0.25), 0.15625, accuracy: 0.0001)
+        XCTAssertEqual(MotionPolicy.easedProgress(0.75), 0.84375, accuracy: 0.0001)
+        XCTAssertEqual(MotionPolicy.easedProgress(2), 1)
+    }
+
+    func testFloatOffsetDisabledUnderReduceMotion() {
+        XCTAssertEqual(MotionPolicy.floatOffset(reduceMotion: true, time: 1.3, speed: 3, amplitude: 5), 0)
+        XCTAssertEqual(MotionPolicy.floatOffset(reduceMotion: true, time: 2.7, speed: 2.2, amplitude: 2.5, phase: .pi / 2), 0)
+        let rising = MotionPolicy.floatOffset(reduceMotion: false, time: 1, speed: 1, amplitude: 5)
+        XCTAssertEqual(rising, sin(1.0) * 5, accuracy: 0.0001)
+        let peak = MotionPolicy.floatOffset(reduceMotion: false, time: 0, speed: 1, amplitude: 5, phase: .pi / 2)
+        XCTAssertEqual(peak, 5, accuracy: 0.0001)
+    }
+}
+
+final class AccessibilityStringsTests: XCTestCase {
+    func testAccessibilityStringsBothLanguages() {
+        let zh = Strings(language: .simplifiedChinese)
+        let en = Strings(language: .english)
+        XCTAssertEqual(zh.petAccessibilityLabel, "DeskPet 桌面宠物")
+        XCTAssertEqual(en.petAccessibilityLabel, "DeskPet desktop pet")
+        XCTAssertEqual(zh.petAccessibilityRoleDescription, "桌面宠物")
+        XCTAssertEqual(en.petAccessibilityRoleDescription, "Desktop pet")
+        XCTAssertEqual(en.petAccessibilityValue(mood: .happy, coat: .cream, isResting: false),
+                       "Coat: Cream, Mood: Happy")
+        XCTAssertEqual(en.petAccessibilityValue(mood: .verySad, coat: .tuxedo, isResting: true),
+                       "Coat: Tuxedo, Mood: Dozing")
+        XCTAssertEqual(zh.petAccessibilityValue(mood: .superHappy, coat: .black, isResting: false),
+                       "毛色：黑猫，心情：超级快乐")
+        XCTAssertEqual(zh.petAccessibilityValue(mood: .verySad, coat: .tuxedo, isResting: true),
+                       "毛色：奶牛猫，心情：正在打盹")
+        XCTAssertTrue(en.petAccessibilityHelp.contains("right-click"))
+        XCTAssertTrue(zh.petAccessibilityHelp.contains("右键"))
+    }
+}
+
+final class ScreenRecoveryGeometryTests: XCTestCase {
+    func testClampedOriginKeepsWindowInsideVisibleFrame() {
+        let visible = NSRect(x: 0, y: 64, width: 1440, height: 800)
+        let size = NSSize(width: 200, height: 200)
+        XCTAssertEqual(WindowPrefs.clampedOrigin(origin: NSPoint(x: -500, y: -300), size: size, visibleFrame: visible),
+                       NSPoint(x: 0, y: 64))
+        XCTAssertEqual(WindowPrefs.clampedOrigin(origin: NSPoint(x: 2000, y: 2000), size: size, visibleFrame: visible),
+                       NSPoint(x: 1240, y: 664))
+        XCTAssertEqual(WindowPrefs.clampedOrigin(origin: NSPoint(x: 300, y: 400), size: size, visibleFrame: visible),
+                       NSPoint(x: 300, y: 400))
+    }
+
+    func testClampedOriginUsesSecondaryDisplayCoordinates() {
+        let second = NSRect(x: 2560, y: 128, width: 1728, height: 1085)
+        let size = NSSize(width: 200, height: 200)
+        XCTAssertEqual(WindowPrefs.clampedOrigin(origin: NSPoint(x: 100, y: 50), size: size, visibleFrame: second),
+                       NSPoint(x: 2560, y: 128))
+        XCTAssertEqual(WindowPrefs.clampedOrigin(origin: NSPoint(x: 4600, y: 1500), size: size, visibleFrame: second),
+                       NSPoint(x: 4088, y: 1013))
+    }
+
+    func testClampedOriginHandlesVisibleFrameSmallerThanWindow() {
+        let tiny = NSRect(x: 10, y: 20, width: 120, height: 100)
+        let size = NSSize(width: 200, height: 200)
+        XCTAssertEqual(WindowPrefs.clampedOrigin(origin: NSPoint(x: 500, y: 500), size: size, visibleFrame: tiny),
+                       NSPoint(x: 10, y: 20))
+    }
+}
