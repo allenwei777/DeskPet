@@ -1032,7 +1032,7 @@ final class NapStateTests: XCTestCase {
         XCTAssertFalse(state.isResting)
         XCTAssertEqual(state.threshold, 10 * 60)
         XCTAssertEqual(state.idleElapsed, 0)
-        XCTAssertEqual(NapState.thresholdPresets, [5 * 60, 10 * 60, 15 * 60, 30 * 60])
+        XCTAssertEqual(NapState.thresholdPresets, [TimeInterval(5 * 60), TimeInterval(10 * 60), TimeInterval(15 * 60), TimeInterval(30 * 60)])
         XCTAssertTrue(NapState.thresholdPresets.contains(NapState.defaultThreshold))
         state.advance(by: 3600) // value type: copy, no trigger
         XCTAssertFalse(state.isResting)
