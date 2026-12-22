@@ -198,6 +198,20 @@ struct Strings {
         pick("毛色：\(coatName(coat))", "Coat: \(coatName(coat))")
     }
 
+    // MARK: - 自定义宠物图片
+
+    var chooseCustomImage: String { pick("选择图片…", "Choose Image…") }
+    var useBuiltInCat: String { pick("恢复默认猫咪", "Use Built-in Cat") }
+    var customImagePanelTitle: String { pick("选择宠物图片", "Choose a Pet Image") }
+    var customImagePanelMessage: String {
+        pick("图片会复制到本机应用数据目录，仅用于显示桌面宠物。",
+             "The image is copied to local app data and used only to display your desktop pet.")
+    }
+    var customImagePanelPrompt: String { pick("使用图片", "Use Image") }
+    var customImageAppliedBubble: String { pick("新形象已换上～", "New look applied~") }
+    var customImageFailedBubble: String { pick("这张图片读不了，换一张试试～", "Couldn't read that image, try another~") }
+    var builtInCatRestoredBubble: String { pick("恢复默认猫咪～", "Back to the built-in cat~") }
+
     var size: String { pick("大小", "Size") }
 
     func scaleTitle(_ scale: CGFloat) -> String {
@@ -356,13 +370,16 @@ struct Strings {
     var petAccessibilityLabel: String { pick("DeskPet 桌面宠物", "DeskPet desktop pet") }
     var petAccessibilityRoleDescription: String { pick("桌面宠物", "Desktop pet") }
 
-    func petAccessibilityValue(mood: Mood, coat: CoatTheme, isResting: Bool) -> String {
+    func petAccessibilityValue(mood: Mood, coat: CoatTheme, isResting: Bool, hasCustomImage: Bool = false) -> String {
         let state = isResting ? pick("正在打盹", "Dozing") : moodTitle(mood)
+        if hasCustomImage {
+            return pick("自定义图片，心情：\(state)", "Custom image, Mood: \(state)")
+        }
         return pick("毛色：\(coatName(coat))，心情：\(state)", "Coat: \(coatName(coat)), Mood: \(state)")
     }
 
     var petAccessibilityHelp: String {
-        pick("点按摸摸头；右键打开菜单，可切换语言、毛色、贴边蠕动、番茄钟与打盹。",
-             "Press to pat the cat; right-click for the menu to change language, coat, edge crawling, pomodoro, and dozing.")
+        pick("点按摸摸头；右键打开菜单，可切换语言、毛色、自定义图片、贴边蠕动、番茄钟与打盹。",
+             "Press to pat the cat; right-click for the menu to change language, coat, custom image, edge crawling, pomodoro, and dozing.")
     }
 }

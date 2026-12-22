@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 final class PetView: NSView {
     // MARK: - 动画状态
@@ -56,6 +57,11 @@ final class PetView: NSView {
         didSet { needsDisplay = true }
     }
 
+    // MARK: - 自定义宠物图片（可选；仅读取用户主动选择的本地图片）
+    var customPetImage: NSImage? {
+        didSet { needsDisplay = true }
+    }
+
     /// 当前停靠的屏幕边缘；nil 表示自由悬浮
     var seatEdge: SeatEdge? {
         didSet { needsDisplay = true }
@@ -88,6 +94,7 @@ final class PetView: NSView {
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
+        customPetImage = CustomPetImageStore.loadSavedImage()
         moodStore.onMoodChange = { [weak self] _, newMood in
             guard let self else { return }
             let strings = Strings.current
@@ -153,7 +160,10 @@ final class PetView: NSView {
     override func accessibilityHelp() -> String? { text.petAccessibilityHelp }
 
     override func accessibilityValue() -> Any? {
-        text.petAccessibilityValue(mood: displayedMood, coat: coatTheme, isResting: nap.isResting)
+        text.petAccessibilityValue(mood: displayedMood,
+                                   coat: coatTheme,
+                                   isResting: nap.isResting,
+                                   hasCustomImage: customPetImage != nil)
     }
 
     override func accessibilityPerformPress() -> Bool {
@@ -701,6 +711,19 @@ final class PetView: NSView {
         }
         coatItem.submenu = coatMenu
         appearanceMenu.addItem(coatItem)
+        appearanceMenu.addItem(.separator())
+        let chooseImageItem = NSMenuItem(title: t.chooseCustomImage,
+                                         action: #selector(chooseCustomImage(_:)),
+                                         keyEquivalent: "")
+        chooseImageItem.target = self
+        chooseImageItem.state = customPetImage != nil ? .on : .off
+        appearanceMenu.addItem(chooseImageItem)
+        let builtInCatItem = NSMenuItem(title: t.useBuiltInCat,
+                                        action: #selector(useBuiltInCat(_:)),
+                                        keyEquivalent: "")
+        builtInCatItem.target = self
+        builtInCatItem.isEnabled = customPetImage != nil
+        appearanceMenu.addItem(builtInCatItem)
         appearanceItem.submenu = appearanceMenu
         menu.addItem(appearanceItem)
 
@@ -1056,9 +1079,50 @@ final class PetView: NSView {
     @objc private func changeCoat(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String,
               let coat = CoatTheme(rawValue: raw) else { return }
+        if customPetImage != nil {
+            CustomPetImageStore.removeSavedImage()
+            customPetImage = nil
+        }
         coatTheme = coat
         AppearancePrefs.saveCoat(coat)
         showBubble(text.coatChangedBubble(coat))
+        notifyAccessibilityStateChanged()
+    }
+
+    // MARK: - 自定义宠物图片控制
+
+    @objc private func chooseCustomImage(_ sender: NSMenuItem) {
+        let panel = NSOpenPanel()
+        panel.title = text.customImagePanelTitle
+        panel.message = text.customImagePanelMessage
+        panel.prompt = text.customImagePanelPrompt
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.canCreateDirectories = false
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        applyCustomImage(from: url)
+    }
+
+    /// 导入并应用自定义图片；失败时保留原有外观并给出气泡反馈
+    func applyCustomImage(from url: URL) {
+        guard CustomPetImageStore.importImage(from: url) != nil,
+              let image = CustomPetImageStore.loadSavedImage() else {
+            showBubble(text.customImageFailedBubble)
+            return
+        }
+        customPetImage = image
+        showBubble(text.customImageAppliedBubble)
+        notifyAccessibilityStateChanged()
+    }
+
+    @objc private func useBuiltInCat(_ sender: NSMenuItem) {
+        guard customPetImage != nil else { return }
+        CustomPetImageStore.removeSavedImage()
+        customPetImage = nil
+        showBubble(text.builtInCatRestoredBubble)
         notifyAccessibilityStateChanged()
     }
 
@@ -1183,13 +1247,17 @@ final class PetView: NSView {
         ctx.cgContext.translateBy(x: cx, y: baseY)
         ctx.cgContext.scaleBy(x: 1, y: breathe)
         ctx.cgContext.translateBy(x: -cx, y: -baseY)
-        drawCat(centerX: cx, baseY: baseY, seated: seated, mood: currentMood, palette: palette, dozing: nap.isResting)
-        if currentMood == .superHappy && !nap.isResting {
-            // 超级快乐：头两侧飘小爱心（随坐姿一起旋转）
-            let floatLeft = MotionPolicy.floatOffset(reduceMotion: reduceMotionEnabled, time: time, speed: 3, amplitude: 5)
-            let floatRight = MotionPolicy.floatOffset(reduceMotion: reduceMotionEnabled, time: time, speed: 2.6, amplitude: 5, phase: .pi / 2)
-            drawHeart(at: NSPoint(x: cx - 86, y: baseY + 112 + floatLeft), size: 14, color: palette.heart)
-            drawHeart(at: NSPoint(x: cx + 80, y: baseY + 98 + floatRight), size: 11, color: palette.heart)
+        if let custom = customPetImage {
+            drawCustomPet(custom, centerX: cx, baseY: baseY, dozing: nap.isResting)
+        } else {
+            drawCat(centerX: cx, baseY: baseY, seated: seated, mood: currentMood, palette: palette, dozing: nap.isResting)
+            if currentMood == .superHappy && !nap.isResting {
+                // 超级快乐：头两侧飘小爱心（随坐姿一起旋转）
+                let floatLeft = MotionPolicy.floatOffset(reduceMotion: reduceMotionEnabled, time: time, speed: 3, amplitude: 5)
+                let floatRight = MotionPolicy.floatOffset(reduceMotion: reduceMotionEnabled, time: time, speed: 2.6, amplitude: 5, phase: .pi / 2)
+                drawHeart(at: NSPoint(x: cx - 86, y: baseY + 112 + floatLeft), size: 14, color: palette.heart)
+                drawHeart(at: NSPoint(x: cx + 80, y: baseY + 98 + floatRight), size: 11, color: palette.heart)
+            }
         }
         ctx.restoreGraphicsState()
 
@@ -1230,6 +1298,18 @@ final class PetView: NSView {
         p.close()
         color.setFill()
         p.fill()
+    }
+
+    private func drawCustomPet(_ image: NSImage, centerX cx: CGFloat, baseY: CGFloat, dozing: Bool) {
+        let bounds = NSRect(x: cx - 68, y: baseY + 4, width: 136, height: 136)
+        let rect = CustomPetImageFit.rect(sourceSize: image.size, in: bounds)
+        if rect.width > 0, rect.height > 0 {
+            let hints: [NSImageRep.HintKey: Any] = [.interpolation: NSImageInterpolation.high.rawValue]
+            image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1.0, respectFlipped: false, hints: hints)
+        }
+        if dozing {
+            drawSleepZ(centerX: cx, baseY: baseY, ink: coatTheme.palette.ink)
+        }
     }
 
     private func drawCat(centerX cx: CGFloat, baseY: CGFloat, seated: Bool = false,
