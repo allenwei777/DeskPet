@@ -2,7 +2,7 @@
 
 **简体中文** · [English](README.md) · [项目介绍页](https://allenwei777.github.io/DeskPet/)
 
-一个 macOS 桌面宠物：透明无边框、始终置顶、跨桌面空间、可拖拽、点击有反应，不占 Dock 图标。支持中英双语界面与五套毛色，可选坐在屏幕边缘、沿边缘蠕动攀爬；尊重系统「减弱动态效果」并支持 VoiceOver，情绪会随星期自动变化。
+一个 macOS 桌面宠物：透明无边框、始终置顶、跨桌面空间、可拖拽、点击有反应，不占 Dock 图标。支持中英双语界面与五套毛色，可选坐在屏幕边缘、沿边缘蠕动攀爬，也可以选一张本地图片作为自定义宠物；尊重系统「减弱动态效果」并支持 VoiceOver，情绪会随星期自动变化。
 
 ![DeskPet 截图](docs/assets/screenshot.png)
 
@@ -18,6 +18,7 @@
 - 按住拖动到任意位置，松手后记住位置；重启恢复
 - 中英双语界面（简体中文 / English）：默认跟随系统语言，右键菜单可即时切换；菜单、气泡、倒计时标题同步切换并记住选择
 - 五套毛色主题：奶油（默认）/ 橘猫 / 奶牛猫 / 黑猫 / 白猫，只换纯矢量调色板，情绪和动作不变
+- 可选自定义宠物图片（默认关闭）：右键 → **外观 → 选择图片…** 选一张本地图片，压缩成本机 PNG（长边 ≤1024px）后替换内置猫咪显示；拖拽、贴边、蠕动、回弹、打盹 `z`、气泡、减弱动态效果和 VoiceOver 都继续生效，不联网不上传
 - 单击跳一下 + 冒气泡，右键打开菜单
 - 大小五档：超小 50% / 小 70% / 标准 100% / 大 140% / 超大 180%
 - 可选屏幕边缘贴靠（默认关闭）：松手在屏幕任意一边附近，猫咪会贴靠过去，四边都用同一套坐姿按方向旋转；拖走即恢复悬浮
@@ -59,6 +60,15 @@
 ![五套毛色主题：奶油、橘猫、奶牛猫、黑猫、白猫](docs/assets/coats.png)
 
 ![五套毛色循环切换演示 GIF](docs/assets/coat-switch.gif)
+
+### 自定义宠物图片（可选，默认关闭）
+
+想让桌面换成别的角色？可以自己选一张图：
+
+- 右键 → **外观 → 选择图片…**，选择任意 macOS 能打开的图片（PNG、JPEG、HEIC、GIF 首帧、TIFF）。窗口背景保持透明，透明底 PNG / HEIC 效果最好。
+- 原文件不会被修改：DeskPet 会把图片压缩成长边不超过 1024px 的 PNG 副本，保存到 `~/Library/Application Support/DeskPet/custom-pet.png`，下次启动自动恢复；不会上传到任何地方。
+- 图片会按比例缩放并底部居中，仅替换内置矢量猫咪的绘制；拖拽、贴边与蠕动旋转 / 伸缩、松手回弹、打盹 `z`、气泡、菜单、减弱动态效果与 VoiceOver 都继续生效。上传的是静态图片，情绪仍会改变气泡和行为，但不会重画图片表情。
+- 重新选择图片会覆盖副本；点 **恢复默认猫咪**（或切换内置毛色）会删除副本并回到矢量猫咪。图片无法读取时，当前外观保持不变并冒气泡提示。
 
 ### 大小与位置
 
@@ -170,9 +180,9 @@
 ## 隐私
 
 - **不联网**：无任何网络请求代码
-- **不读取本地文件**：不访问桌面、文档、下载等目录
+- **不主动读取本地文件**：不会扫描桌面、文档、下载等目录；只读取你在系统选图面板里主动选择的那一张图片，且绝不上传
 - **不申请任何系统权限**：不使用摄像头、麦克风、通讯录、辅助功能等
-- 唯一写入：`~/Library/Preferences/com.allenwei777.deskpet.plist`（保存大小、位置、情绪、界面语言、毛色及贴边 / 蠕动 / 久坐提醒 / 打盹偏好）
+- **仅本机写入**：`~/Library/Preferences/com.allenwei777.deskpet.plist` 保存大小、位置、情绪、界面语言、毛色及贴边 / 蠕动 / 久坐提醒 / 打盹偏好；只有主动使用自定义图片时，才额外保存一份压缩 PNG 副本到 `~/Library/Application Support/DeskPet/custom-pet.png`（恢复默认猫咪时删除）
 - 无第三方依赖、无统计上报
 
 ## 从源码构建
@@ -192,7 +202,7 @@ open build/DeskPet.app # 运行
 
 也可以直接用 Xcode 打开 `DeskPet.xcodeproj` 运行。
 
-单元测试（需要完整 Xcode）：`xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`；当前共 86 个测试，覆盖情绪逻辑、贴边吸附与蠕动、蠕动速度、屏幕变化归位几何、番茄钟、久坐提醒、打盹状态与偏好、回弹数学、动画帧率策略、Reduce Motion 策略、语言解析与双语文案、无障碍文案、毛色主题；提交 PR 时 CI 会自动运行。
+单元测试（需要完整 Xcode）：`xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`；当前共 95 个测试，覆盖情绪逻辑、贴边吸附与蠕动、蠕动速度、屏幕变化归位几何、番茄钟、久坐提醒、打盹状态与偏好、回弹数学、动画帧率策略、Reduce Motion 策略、语言解析与双语文案、无障碍文案、毛色主题、自定义图片适配/导入/回退；提交 PR 时 CI 会自动运行。
 
 ## 目录结构
 
@@ -210,6 +220,7 @@ DeskPet/
     NapState.swift      空闲打盹状态机与偏好持久化
     CompanionMotion.swift 松手回弹数学与动画帧率策略
     MotionPolicy.swift  「减弱动态效果」动画策略
+    CustomPetImage.swift 自定义图片存取、压缩与等比适配
   DeskPet/Info.plist    由 xcodegen 从 project.yml 生成
   DeskPetTests/         核心逻辑 XCTest 单元测试
   DeskPet.xcodeproj/    Xcode 工程（由 xcodegen 生成）

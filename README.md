@@ -8,7 +8,7 @@
 
 **English** · [简体中文](README.zh-CN.md) · [项目介绍页 / Website](https://allenwei777.github.io/DeskPet/)
 
-A tiny cat that lives on your macOS desktop. It is transparent, always on top, draggable anywhere, can optionally sit on — or slowly inch along — the edge of your screen, speaks English or Simplified Chinese, comes in five coat colors, respects macOS Reduce Motion, works with VoiceOver, and its mood changes with the day of the week.
+A tiny cat that lives on your macOS desktop. It is transparent, always on top, draggable anywhere, can optionally sit on — or slowly inch along — the edge of your screen, speaks English or Simplified Chinese, comes in five coat colors, can wear a custom image you pick locally, respects macOS Reduce Motion, works with VoiceOver, and its mood changes with the day of the week.
 
 ![DeskPet screenshot](docs/assets/screenshot.png)
 
@@ -21,6 +21,7 @@ A tiny cat that lives on your macOS desktop. It is transparent, always on top, d
 - **Transparent floating window**: borderless, always on top, and visible across every desktop space; no Dock icon.
 - **Bilingual UI (Simplified Chinese / English)**: follows your system language by default and switches instantly from the right-click menu; menus, bubbles, and status titles are all localized, and the choice is remembered.
 - **Five coat themes**: Cream (default), Orange, Tuxedo, Black, and White — pure vector palettes that keep the same moods and animations.
+- **Optional custom pet image** (off by default): right-click → **Appearance → Choose Image…** picks a local image, copies a downscaled PNG (longest side ≤1024 px) into app data, and renders it in place of the built-in cat while keeping dragging, edge sitting/crawling, bounce, dozing `z`s, bubbles, Reduce Motion, and VoiceOver working. Nothing is uploaded.
 - **Drag anywhere**: grab the cat and drop it anywhere; the position is remembered across restarts. Reset it from the menu at any time.
 - **Five sizes**: 50% / 70% / 100% / 140% / 180%, scaling around the bottom center.
 - **Optional screen-edge resting** (off by default): release the cat near any of the four edges of a display and it settles there — the same seated pose is rotated to face inward from the bottom, top, left, or right edge. Drag it away to float freely again.
@@ -32,8 +33,8 @@ A tiny cat that lives on your macOS desktop. It is transparent, always on top, d
 - **Accessible by default**: honors the macOS **Reduce Motion** setting live (no relaunch needed) by disabling hops, breathing, crawl wriggle shape changes, corner tweens, settle bounce, and decorative floating while keeping movement, snapping, crawling, bubbles, and menus intact; **VoiceOver** announces the pet with localized coat/mood/dozing state and a press action to pat it.
 - **Five moods**: Super Happy, Happy, Calm, Sad, Very Sad, each with its own face, motion, and speech bubbles.
 - **Weekly automatic mood** (on by default): the cat's mood follows the weekday, going from Monday's Very Sad to Friday's Super Happy.
-- **Purely native**: Swift + AppKit, drawn entirely with `NSBezierPath`. No third-party dependencies, no XIB, no images, less than 200 KB.
-- **Private by design**: no network code, no file access, no system permissions. The only file it writes is its own preferences plist.
+- **Purely native**: Swift + AppKit, the built-in cat is drawn entirely with `NSBezierPath`. No third-party dependencies, no XIB, no bundled image assets, less than 200 KB.
+- **Private by design**: no network code, no automatic file access, no system permissions. It reads only an image you explicitly pick and writes only its preferences plist plus that optional image copy.
 
 ## Install
 
@@ -64,6 +65,15 @@ Right-click → **Appearance → Coat** offers five vector coats: **Cream** (def
 ![Five coat themes: Cream, Orange, Tuxedo, Black, White](docs/assets/coats.png)
 
 ![Coat-switching demo GIF](docs/assets/coat-switch.gif)
+
+### Custom pet image (optional, off by default)
+
+Want a different character on your desktop? Bring your own image:
+
+- Right-click → **Appearance → Choose Image…** and pick any image macOS can open (PNG, JPEG, HEIC, GIF first frame, TIFF). Transparent PNG/HEIC images look best because the window background stays transparent.
+- The selected file is never modified: DeskPet saves a PNG copy (longest side capped at 1024 px) to `~/Library/Application Support/DeskPet/custom-pet.png` and restores it on the next launch. Nothing is uploaded or sent anywhere.
+- The image is fitted proportionally inside the design canvas and anchored at the bottom center. It replaces only the built-in vector cat drawing; dragging, edge snapping/crawling rotation and creep, drag-release bounce, dozing `z`s, speech bubbles, menu actions, Reduce Motion, and VoiceOver all keep working. The uploaded picture itself is static: moods still change bubbles and behavior, but they do not redraw the image's expression.
+- Choosing another image replaces the saved copy; **Use Built-in Cat** (or picking a built-in coat) deletes the saved copy and returns to the vector cat. If an image cannot be read, the current appearance stays unchanged and a short bubble explains the failure.
 
 ### Size and position
 
@@ -175,9 +185,9 @@ The mood value (0–100) maps to five levels:
 ## Privacy
 
 - **No network**: there is no networking code at all.
-- **No local files**: it does not read Desktop, Documents, Downloads, or any other folder.
+- **No automatic file access**: DeskPet never scans Desktop, Documents, Downloads, or any other folder. The only file it reads is the custom image you explicitly choose in the system open panel, and that image is never uploaded.
 - **No system permissions**: no camera, microphone, contacts, accessibility, notifications, or anything else.
-- **Only local write**: `~/Library/Preferences/com.allenwei777.deskpet.plist` stores size, position, mood, language, coat, and edge/crawl/reminder/nap preferences.
+- **Only local writes**: `~/Library/Preferences/com.allenwei777.deskpet.plist` stores size, position, mood, language, coat, and edge/crawl/reminder/nap preferences; only if you choose a custom image, one downscaled PNG copy is saved at `~/Library/Application Support/DeskPet/custom-pet.png` (deleted when you restore the built-in cat).
 - **No third-party dependencies, no tracking.**
 
 ## Build from source
@@ -195,7 +205,7 @@ open build/DeskPet.app # run
 - With only Command Line Tools, it falls back to compiling directly with `swiftc`.
 - `package.sh` compiles arm64 and x86_64 separately and merges them into a universal binary with `lipo`.
 - You can also open `DeskPet.xcodeproj` in Xcode and run it there.
-- Run the unit tests (requires full Xcode): `xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`. The suite currently has 86 tests covering mood logic, edge snapping/crawling, crawl speed, display-change recovery geometry, pomodoro, sitting reminder, nap state/preferences, settle bounce math, animation cadence, Reduce Motion policy, language resolution/localized strings, accessibility strings, and coat themes; pull requests run them automatically in CI.
+- Run the unit tests (requires full Xcode): `xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`. The suite currently has 95 tests covering mood logic, edge snapping/crawling, crawl speed, display-change recovery geometry, pomodoro, sitting reminder, nap state/preferences, settle bounce math, animation cadence, Reduce Motion policy, language resolution/localized strings, accessibility strings, coat themes, and custom image fitting/import/fallback; pull requests run them automatically in CI.
 
 ## Project structure
 
@@ -213,6 +223,7 @@ DeskPet/
     NapState.swift       Idle dozing state machine and preference persistence
     CompanionMotion.swift Settle bounce math and animation cadence policy
     MotionPolicy.swift   Reduce Motion animation policy
+    CustomPetImage.swift Custom image storage, normalization, and fit geometry
   DeskPet/Info.plist     Generated by xcodegen from project.yml
   DeskPetTests/          XCTest unit tests for core logic
   DeskPet.xcodeproj/     Xcode project (generated by xcodegen)

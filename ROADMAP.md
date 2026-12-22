@@ -4,6 +4,13 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 
 ## Released
 
+### v0.8.0 — Custom pet image (2026-12-22)
+
+- **Optional custom image**: right-click → **Appearance → Choose Image…** picks a local image through the system open panel and renders it in place of the built-in vector cat; **Use Built-in Cat** or picking a coat restores the vector cat
+- **Local-only processing**: ImageIO normalizes orientation and caps the longest side at 1024 px, then writes one PNG copy to `~/Library/Application Support/DeskPet/custom-pet.png`; the original file is untouched, nothing is uploaded, and invalid files preserve the current appearance
+- **Behavior preserved**: proportional bottom-center fit, dragging, edge sitting/crawling transforms, settle bounce, dozing `z` overlay, bubbles, Reduce Motion, and VoiceOver all continue to work; the uploaded picture stays static and moods affect bubbles/behavior only
+- **Tests and docs**: 9 new tests (suite now 95), bilingual strings, README/landing-page/privacy updates
+
 ### v0.7.0 — Compatibility and accessibility (2026-12-21)
 
 - **Reduce Motion (Issue #18)**: reads and observes the macOS Reduce Motion setting live; skips or freezes decorative hops, breathing, crawl wriggle shape changes, corner-turn tweening, settle bounce, floating hearts, and floating dozing `z`s while keeping movement, snapping, crawling, bubbles, and menus working
