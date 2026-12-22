@@ -1,4 +1,5 @@
 import XCTest
+import AppKit
 @testable import DeskPet
 
 final class MoodTests: XCTestCase {
@@ -1334,5 +1335,134 @@ final class ScreenRecoveryGeometryTests: XCTestCase {
         let size = NSSize(width: 200, height: 200)
         XCTAssertEqual(WindowPrefs.clampedOrigin(origin: NSPoint(x: 500, y: 500), size: size, visibleFrame: tiny),
                        NSPoint(x: 10, y: 20))
+    }
+}
+
+final class CustomPetImageTests: XCTestCase {
+    private func makeTemporaryDirectory() -> URL {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("deskpet-custom-image-tests-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        return dir
+    }
+
+    private func writeTestPNG(width: Int, height: Int, to url: URL) {
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height,
+                                   bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                   colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        rep.size = NSSize(width: width, height: height)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)!
+        NSColor.systemOrange.setFill()
+        NSBezierPath(rect: NSRect(x: 0, y: 0, width: width, height: height)).fill()
+        NSGraphicsContext.restoreGraphicsState()
+        try! rep.representation(using: .png, properties: [:])!.write(to: url)
+    }
+
+    func testFitWideImagePreservesAspectAndBottomAlignment() {
+        let bounds = CGRect(x: 32, y: 26, width: 136, height: 136)
+        let rect = CustomPetImageFit.rect(sourceSize: CGSize(width: 200, height: 100), in: bounds)
+        XCTAssertEqual(rect.width, 136, accuracy: 0.001)
+        XCTAssertEqual(rect.height, 68, accuracy: 0.001)
+        XCTAssertEqual(rect.midX, bounds.midX, accuracy: 0.001)
+        XCTAssertEqual(rect.minY, bounds.minY, accuracy: 0.001)
+    }
+
+    func testFitTallImagePreservesAspectAndBottomAlignment() {
+        let bounds = CGRect(x: 32, y: 26, width: 136, height: 136)
+        let rect = CustomPetImageFit.rect(sourceSize: CGSize(width: 100, height: 200), in: bounds)
+        XCTAssertEqual(rect.width, 68, accuracy: 0.001)
+        XCTAssertEqual(rect.height, 136, accuracy: 0.001)
+        XCTAssertEqual(rect.midX, bounds.midX, accuracy: 0.001)
+        XCTAssertEqual(rect.minY, bounds.minY, accuracy: 0.001)
+    }
+
+    func testFitSquareImageFillsBounds() {
+        let bounds = CGRect(x: 32, y: 26, width: 136, height: 136)
+        let rect = CustomPetImageFit.rect(sourceSize: CGSize(width: 512, height: 512), in: bounds)
+        XCTAssertEqual(rect, bounds)
+    }
+
+    func testFitRejectsZeroOrNegativeSizes() {
+        let bounds = CGRect(x: 0, y: 0, width: 136, height: 136)
+        XCTAssertEqual(CustomPetImageFit.rect(sourceSize: .zero, in: bounds), .zero)
+        XCTAssertEqual(CustomPetImageFit.rect(sourceSize: CGSize(width: -10, height: 20), in: bounds), .zero)
+        XCTAssertEqual(CustomPetImageFit.rect(sourceSize: CGSize(width: 20, height: 20),
+                                               in: CGRect(x: 0, y: 0, width: 0, height: 136)), .zero)
+    }
+
+    func testNormalizesAndDownscalesToPNG() {
+        let dir = makeTemporaryDirectory()
+        let source = dir.appendingPathComponent("source.png")
+        writeTestPNG(width: 160, height: 80, to: source)
+
+        let data = CustomPetImageStore.normalizedPNGData(from: source, maxPixelSize: 64)
+        XCTAssertNotNil(data)
+        let rep = NSBitmapImageRep(data: data!)
+        XCTAssertEqual(rep?.pixelsWide, 64)
+        XCTAssertEqual(rep?.pixelsHigh, 32)
+        XCTAssertGreaterThan(data?.count ?? 0, 0)
+    }
+
+    func testImportAndLoadSavedImagePersistsPNG() {
+        let dir = makeTemporaryDirectory()
+        let source = dir.appendingPathComponent("source.png")
+        writeTestPNG(width: 160, height: 80, to: source)
+        let saveDir = dir.appendingPathComponent("AppSupport", isDirectory: true)
+
+        let saved = CustomPetImageStore.importImage(from: source, into: saveDir)
+        XCTAssertEqual(saved, CustomPetImageStore.savedImageURL(in: saveDir))
+        XCTAssertEqual(saved?.lastPathComponent, "custom-pet.png")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: saved?.path ?? ""))
+        let image = CustomPetImageStore.loadSavedImage(in: saveDir)
+        XCTAssertNotNil(image)
+        XCTAssertGreaterThan(image?.size.width ?? 0, 0)
+        XCTAssertGreaterThan(image?.size.height ?? 0, 0)
+        XCTAssertNotNil(NSImage(contentsOf: saved!))
+    }
+
+    func testImportFailureKeepsExistingSavedImage() {
+        let dir = makeTemporaryDirectory()
+        let source = dir.appendingPathComponent("source.png")
+        writeTestPNG(width: 120, height: 90, to: source)
+        let saveDir = dir.appendingPathComponent("AppSupport", isDirectory: true)
+        XCTAssertNotNil(CustomPetImageStore.importImage(from: source, into: saveDir))
+        let savedURL = CustomPetImageStore.savedImageURL(in: saveDir)
+        let originalData = try! Data(contentsOf: savedURL)
+
+        let bad = dir.appendingPathComponent("broken.png")
+        try! Data("not an image".utf8).write(to: bad)
+        XCTAssertNil(CustomPetImageStore.importImage(from: bad, into: saveDir))
+        XCTAssertEqual(try! Data(contentsOf: savedURL), originalData)
+        XCTAssertNotNil(CustomPetImageStore.loadSavedImage(in: saveDir))
+    }
+
+    func testRemoveSavedImageFallsBackToNoCustomImage() {
+        let dir = makeTemporaryDirectory()
+        let source = dir.appendingPathComponent("source.png")
+        writeTestPNG(width: 80, height: 80, to: source)
+        let saveDir = dir.appendingPathComponent("AppSupport", isDirectory: true)
+        XCTAssertNotNil(CustomPetImageStore.importImage(from: source, into: saveDir))
+        CustomPetImageStore.removeSavedImage(in: saveDir)
+        XCTAssertNil(CustomPetImageStore.loadSavedImage(in: saveDir))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.savedImageURL(in: saveDir).path))
+    }
+
+    func testCustomImageStringsAndAccessibilityValue() {
+        let zh = Strings(language: .simplifiedChinese)
+        let en = Strings(language: .english)
+        XCTAssertEqual(en.chooseCustomImage, "Choose Image…")
+        XCTAssertEqual(zh.chooseCustomImage, "选择图片…")
+        XCTAssertEqual(en.useBuiltInCat, "Use Built-in Cat")
+        XCTAssertEqual(zh.useBuiltInCat, "恢复默认猫咪")
+        XCTAssertEqual(en.customImageAppliedBubble, "New look applied~")
+        XCTAssertEqual(en.customImageFailedBubble, "Couldn't read that image, try another~")
+        XCTAssertEqual(en.petAccessibilityValue(mood: .happy, coat: .cream, isResting: false, hasCustomImage: true),
+                       "Custom image, Mood: Happy")
+        XCTAssertEqual(zh.petAccessibilityValue(mood: .verySad, coat: .cream, isResting: true, hasCustomImage: true),
+                       "自定义图片，心情：正在打盹")
+        XCTAssertTrue(en.petAccessibilityHelp.contains("custom image"))
+        XCTAssertTrue(zh.petAccessibilityHelp.contains("自定义图片"))
     }
 }
