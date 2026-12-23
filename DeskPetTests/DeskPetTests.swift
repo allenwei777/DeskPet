@@ -1361,6 +1361,10 @@ final class CustomPetImageTests: XCTestCase {
         return rep.representation(using: .png, properties: [:])!
     }
 
+    private func makeItem(id: String, data: Data) -> CustomPetImageLibraryItem {
+        CustomPetImageLibraryItem(id: id, data: data, image: NSImage(data: data)!)
+    }
+
     private func writeTestPNG(width: Int, height: Int, to url: URL) {
         try! makePNGData(color: .systemOrange, width: width, height: height).write(to: url)
     }
@@ -1445,77 +1449,149 @@ final class CustomPetImageTests: XCTestCase {
         XCTAssertNil(CustomPetImageStore.normalizedPNGData(from: transparent))
     }
 
-    func testSaveAndLoadPerMoodImages() {
-        let dir = makeTemporaryDirectory()
-        let happyData = makePNGData(color: .systemOrange, width: 30, height: 24)
-        let sadData = makePNGData(color: .systemBlue, width: 20, height: 30)
-        XCTAssertTrue(CustomPetImageStore.savePNGData([.happy: happyData, .sad: sadData], in: dir))
+    func testIsValidItemIDRejectsPathTraversalAndSeparators() {
+        XCTAssertTrue(CustomPetImageStore.isValidItemID("img-123_abc"))
+        XCTAssertTrue(CustomPetImageStore.isValidItemID("legacy-1"))
+        XCTAssertFalse(CustomPetImageStore.isValidItemID(""))
+        XCTAssertFalse(CustomPetImageStore.isValidItemID("../evil"))
+        XCTAssertFalse(CustomPetImageStore.isValidItemID("a/b"))
+        XCTAssertFalse(CustomPetImageStore.isValidItemID("a\\b"))
+        XCTAssertFalse(CustomPetImageStore.isValidItemID("a b"))
+        XCTAssertFalse(CustomPetImageStore.isValidItemID(String(repeating: "a", count: 81)))
+    }
 
-        let loaded = CustomPetImageStore.loadSavedPNGData(in: dir)
-        XCTAssertEqual(loaded.count, 2)
-        XCTAssertEqual(loaded[.happy], happyData)
-        XCTAssertEqual(loaded[.sad], sadData)
-        XCTAssertNil(loaded[.calm])
+    func testSaveAndLoadLibraryWithReusedImageForSeveralMoods() {
+        let dir = makeTemporaryDirectory()
+        let dataA = makePNGData(color: .systemOrange, width: 30, height: 24)
+        let dataB = makePNGData(color: .systemBlue, width: 20, height: 30)
+        let library = CustomPetImageLibrary(
+            items: [makeItem(id: "img-a", data: dataA), makeItem(id: "img-b", data: dataB)],
+            assignments: [.happy: "img-a", .sad: "img-b", .calm: "img-a"]
+        )
+        XCTAssertTrue(CustomPetImageStore.saveLibrary(library, in: dir))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: CustomPetImageStore.manifestURL(in: dir).path))
+
+        let loaded = CustomPetImageStore.loadLibrary(in: dir)
+        XCTAssertEqual(loaded.items.map { $0.id }, ["img-a", "img-b"])
+        XCTAssertEqual(loaded.items[0].data, dataA)
+        XCTAssertEqual(loaded.items[1].data, dataB)
+        XCTAssertEqual(loaded.assignments, [.happy: "img-a", .sad: "img-b", .calm: "img-a"])
+        XCTAssertNil(loaded.assignments[.verySad])
 
         let images = CustomPetImageStore.loadSavedImages(in: dir)
-        XCTAssertEqual(Set(images.keys), Set([Mood.happy, Mood.sad]))
+        XCTAssertEqual(Set(images.keys), Set([Mood.happy, Mood.sad, Mood.calm]))
         XCTAssertNotNil(images[.happy])
         XCTAssertNotNil(images[.sad])
-        XCTAssertEqual(images[.happy]?.size.width, 30)
-        XCTAssertEqual(images[.happy]?.size.height, 24)
+        XCTAssertNotNil(images[.calm])
     }
 
-    func testSaveRemovesUnselectedMoodsAndLegacy() {
+    func testSaveLibraryRemovesUnreferencedImagesAndLegacyFiles() {
         let dir = makeTemporaryDirectory()
-        let first = makePNGData(color: .systemOrange)
-        XCTAssertTrue(CustomPetImageStore.savePNGData([.happy: first, .sad: first, .calm: first], in: dir))
-        try! first.write(to: CustomPetImageStore.legacyImageURL(in: dir))
+        let dataA = makePNGData(color: .systemOrange)
+        let dataB = makePNGData(color: .systemPurple)
+        let first = CustomPetImageLibrary(
+            items: [makeItem(id: "img-a", data: dataA), makeItem(id: "img-b", data: dataB)],
+            assignments: [.happy: "img-a"]
+        )
+        XCTAssertTrue(CustomPetImageStore.saveLibrary(first, in: dir))
+        // Simulate legacy files present after an older build
+        let legacyData = makePNGData(color: .systemGreen)
+        try! legacyData.write(to: CustomPetImageStore.legacyImageURL(in: dir))
+        try! legacyData.write(to: CustomPetImageStore.legacyPerMoodImageURL(for: .sad, in: dir))
 
-        let newHappy = makePNGData(color: .systemPurple, width: 28, height: 22)
-        XCTAssertTrue(CustomPetImageStore.savePNGData([.happy: newHappy], in: dir))
+        let second = CustomPetImageLibrary(
+            items: [makeItem(id: "img-b", data: dataB)],
+            assignments: [.calm: "img-b"]
+        )
+        XCTAssertTrue(CustomPetImageStore.saveLibrary(second, in: dir))
 
-        let loaded = CustomPetImageStore.loadSavedPNGData(in: dir)
-        XCTAssertEqual(loaded.count, 1)
-        XCTAssertEqual(loaded[.happy], newHappy)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.savedImageURL(for: .sad, in: dir).path))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.savedImageURL(for: .calm, in: dir).path))
+        let loaded = CustomPetImageStore.loadLibrary(in: dir)
+        XCTAssertEqual(loaded.items.map { $0.id }, ["img-b"])
+        XCTAssertEqual(loaded.assignments, [.calm: "img-b"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.itemURL(id: "img-a", in: dir).path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: CustomPetImageStore.itemURL(id: "img-b", in: dir).path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.legacyImageURL(in: dir).path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.legacyPerMoodImageURL(for: .sad, in: dir).path))
     }
 
-    func testLegacySingleImageFallbackMapsToAllMoods() {
+    func testLibraryLoadIgnoresInvalidItemsAndDanglingAssignments() {
+        let dir = makeTemporaryDirectory()
+        let data = makePNGData(color: .systemOrange)
+        let library = CustomPetImageLibrary(
+            items: [makeItem(id: "img-ok", data: data), makeItem(id: "../bad", data: data)],
+            assignments: [.happy: "img-ok", .sad: "missing-id"]
+        )
+        XCTAssertTrue(CustomPetImageStore.saveLibrary(library, in: dir))
+        let loaded = CustomPetImageStore.loadLibrary(in: dir)
+        XCTAssertEqual(loaded.items.map { $0.id }, ["img-ok"])
+        XCTAssertEqual(loaded.assignments, [.happy: "img-ok"])
+        XCTAssertNil(loaded.assignments[.sad])
+    }
+
+    func testLegacySingleImageMapsToAllMoodsAndMigratesOnSave() {
         let dir = makeTemporaryDirectory()
         let legacyData = makePNGData(color: .systemGreen, width: 24, height: 24)
         try! legacyData.write(to: CustomPetImageStore.legacyImageURL(in: dir))
 
-        let loaded = CustomPetImageStore.loadSavedPNGData(in: dir)
-        XCTAssertEqual(loaded.count, Mood.allCases.count)
+        let loaded = CustomPetImageStore.loadLibrary(in: dir)
+        XCTAssertEqual(loaded.items.count, 1)
+        XCTAssertEqual(loaded.items[0].data, legacyData)
+        XCTAssertEqual(loaded.assignments.count, Mood.allCases.count)
         for mood in Mood.allCases {
-            XCTAssertEqual(loaded[mood], legacyData)
+            XCTAssertEqual(loaded.assignments[mood], loaded.items[0].id)
         }
         let images = CustomPetImageStore.loadSavedImages(in: dir)
         XCTAssertEqual(images.count, Mood.allCases.count)
-        for mood in Mood.allCases {
-            XCTAssertNotNil(images[mood])
-        }
+
+        XCTAssertTrue(CustomPetImageStore.saveLibrary(loaded, in: dir))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.legacyImageURL(in: dir).path))
+        let reloaded = CustomPetImageStore.loadLibrary(in: dir)
+        XCTAssertEqual(reloaded.items.count, 1)
+        XCTAssertEqual(reloaded.assignments.count, Mood.allCases.count)
     }
 
-    func testSaveFailsWhenDirectoryIsAFile() {
+    func testLegacyPerMoodFilesMigrateAndDeduplicateIdenticalData() {
+        let dir = makeTemporaryDirectory()
+        let dataA = makePNGData(color: .systemOrange)
+        let dataB = makePNGData(color: .systemBlue)
+        try! dataA.write(to: CustomPetImageStore.legacyPerMoodImageURL(for: .happy, in: dir))
+        try! dataA.write(to: CustomPetImageStore.legacyPerMoodImageURL(for: .superHappy, in: dir))
+        try! dataB.write(to: CustomPetImageStore.legacyPerMoodImageURL(for: .calm, in: dir))
+
+        let loaded = CustomPetImageStore.loadLibrary(in: dir)
+        XCTAssertEqual(loaded.items.count, 2)
+        XCTAssertEqual(loaded.assignments[.happy], loaded.assignments[.superHappy])
+        XCTAssertNotEqual(loaded.assignments[.happy], loaded.assignments[.calm])
+        XCTAssertNil(loaded.assignments[.sad])
+        XCTAssertNil(loaded.assignments[.verySad])
+    }
+
+    func testSaveLibraryFailsWhenDirectoryIsAFile() {
         let dir = makeTemporaryDirectory()
         let notDirectory = dir.appendingPathComponent("not-a-directory")
         try! Data("x".utf8).write(to: notDirectory)
-        XCTAssertFalse(CustomPetImageStore.savePNGData([.happy: makePNGData(color: .systemOrange)], in: notDirectory))
+        let library = CustomPetImageLibrary(
+            items: [makeItem(id: "img-a", data: makePNGData(color: .systemOrange))],
+            assignments: [.happy: "img-a"]
+        )
+        XCTAssertFalse(CustomPetImageStore.saveLibrary(library, in: notDirectory))
     }
 
-    func testRemoveAllSavedImages() {
+    func testRemoveAllSavedImagesClearsLibraryManifestAndLegacy() {
         let dir = makeTemporaryDirectory()
         let data = makePNGData(color: .systemOrange)
-        XCTAssertTrue(CustomPetImageStore.savePNGData([.happy: data, .sad: data], in: dir))
+        let library = CustomPetImageLibrary(
+            items: [makeItem(id: "img-a", data: data)],
+            assignments: [.happy: "img-a"]
+        )
+        XCTAssertTrue(CustomPetImageStore.saveLibrary(library, in: dir))
         try! data.write(to: CustomPetImageStore.legacyImageURL(in: dir))
 
         CustomPetImageStore.removeAllSavedImages(in: dir)
-        XCTAssertTrue(CustomPetImageStore.loadSavedPNGData(in: dir).isEmpty)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.savedImageURL(for: .happy, in: dir).path))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.savedImageURL(for: .sad, in: dir).path))
+        XCTAssertTrue(CustomPetImageStore.loadLibrary(in: dir).items.isEmpty)
+        XCTAssertTrue(CustomPetImageStore.loadSavedImages(in: dir).isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.libraryDirectoryURL(in: dir).path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.manifestURL(in: dir).path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.legacyImageURL(in: dir).path))
     }
 
@@ -1528,8 +1604,22 @@ final class CustomPetImageTests: XCTestCase {
         XCTAssertEqual(zh.useBuiltInCat, "恢复默认猫咪")
         XCTAssertEqual(en.customImageEditorTitle, "Custom Pet Images")
         XCTAssertEqual(zh.customImageEditorTitle, "自定义宠物图片")
-        XCTAssertEqual(en.customImageEditorSubtitle, "Choose an image for each mood. Moods without an image use the built-in cat.")
-        XCTAssertEqual(zh.customImageEditorSubtitle, "为每种情绪选择一张图片；未设置的情绪会使用内置猫咪。")
+        XCTAssertEqual(en.customImageEditorHint, "Switch moods at the top, then right-click any image below to assign it to any mood.")
+        XCTAssertEqual(zh.customImageEditorHint, "顶部切换心情，右键下方图库中的任意图片可设置为任意情绪的图片。")
+        XCTAssertEqual(en.customImageEditorCurrentImageLabel(.happy), "Happy · Current image")
+        XCTAssertEqual(zh.customImageEditorCurrentImageLabel(.happy), "快乐 · 当前图片")
+        XCTAssertEqual(en.customImageEditorClearCurrentButton, "Use Built-in Cat for This Mood")
+        XCTAssertEqual(zh.customImageEditorClearCurrentButton, "此情绪使用内置猫咪")
+        XCTAssertEqual(en.customImageEditorLibraryTitle(count: 3), "Image Library (3)")
+        XCTAssertEqual(zh.customImageEditorLibraryTitle(count: 3), "图片库（3）")
+        XCTAssertEqual(en.customImageEditorAddButton, "Add Images…")
+        XCTAssertEqual(zh.customImageEditorAddButton, "添加图片…")
+        XCTAssertEqual(en.customImageEditorSetAsHeader, "Set as Mood Image")
+        XCTAssertEqual(en.customImageEditorAssignToMood(.happy), "Set as Happy image")
+        XCTAssertEqual(zh.customImageEditorAssignToMood(.happy), "设为「快乐」图片")
+        XCTAssertEqual(en.customImageEditorRemoveFromLibrary, "Remove from Library")
+        XCTAssertEqual(zh.customImageEditorRemoveFromLibrary, "从图库移除")
+        XCTAssertEqual(en.customImageEditorImportSkipped(count: 2), "Skipped 2 unreadable image(s).")
         XCTAssertEqual(en.customImageAppliedBubble, "Custom images updated~")
         XCTAssertEqual(en.customImageFailedBubble, "Couldn't read that image, try another~")
         XCTAssertEqual(en.customImageSaveFailedBubble, "Couldn't save the images, try again~")
