@@ -8,6 +8,7 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 
 - **Optional custom image**: right-click → **Appearance → Choose Image…** picks a local image through the system open panel, trims transparent padding, and renders it in place of the built-in vector cat; when seated the artwork sits flush against all four screen edges; **Use Built-in Cat** or picking a coat restores the vector cat
 - **Local-only processing**: ImageIO normalizes orientation and caps the longest side at 1024 px, then writes one PNG copy to `~/Library/Application Support/DeskPet/custom-pet.png`; the original file is untouched, nothing is uploaded, and invalid files preserve the current appearance
+- **Crawl direction corrected**: edge crawling now travels true clockwise around the perimeter (bottom → left → top → right → bottom) with clockwise 90° corner turns
 - **Behavior preserved**: proportional bottom-center fit, dragging, edge sitting/crawling transforms, settle bounce, dozing `z` overlay, bubbles, Reduce Motion, and VoiceOver all continue to work; the uploaded picture stays static and moods affect bubbles/behavior only
 - **Tests and docs**: 11 new tests (suite now 97), bilingual strings, README/landing-page/privacy updates
 
@@ -50,7 +51,7 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 ### v0.2.0 — More alive on the desktop (2026-12-21)
 
 - **Screen-edge sitting**: opt-in snap within 36 pt of any of the four visible edges, one seated pose rotated to face inward, drag-away release, multi-display visible frames, preference persistence
-- **Edge crawling (climbing)**: opt-in inchworm-style crawl clockwise around all four screen edges (bottom → right → top → left → loop), smooth 90° pause-and-turn at each corner, slow pulsed movement with adjustable speed presets (慢 0.6× / 标准 1× / 快 1.5× / 飞快 2×), enabling from off-edge snaps to the nearest visible edge with a speech bubble, drag cancels immediately, separate persisted preferences
+- **Edge crawling (climbing)**: opt-in inchworm-style crawl around all four screen edges (bottom → right → top → left → loop; direction corrected to true clockwise in v0.8.0), smooth 90° pause-and-turn at each corner, slow pulsed movement with adjustable speed presets (慢 0.6× / 标准 1× / 快 1.5× / 飞快 2×), enabling from off-edge snaps to the nearest visible edge with a speech bubble, drag cancels immediately, separate persisted preferences
 - **Opt-in only**: disabled by default; enable from the right-click menu
 - **Known limitation**: multi-display setups, the notch, and full-screen apps rely on visible-frame clamping; notch and full-screen edge cases remain open to feedback
 

@@ -15,6 +15,11 @@ All notable changes to this project are documented in this file. The format foll
 - Bilingual menu, panel, and bubble strings plus VoiceOver value (`Custom image, Mood: …` / `自定义图片，心情：…` and help text) for the custom image state
 - `CustomPetImageTests` (11 tests) covering proportional/bottom-aligned fit geometry, invalid sizes, PNG normalization/downscaling, import/load/remove, failed replacement preserving the existing copy, and localized strings/accessibility value; test suite is now 97 tests
 
+### Fixed
+
+- **Crawl direction**: screen-edge crawling now moves true clockwise around the visible perimeter — bottom edge right → left, left edge bottom → top, top edge left → right, right edge top → bottom — and turns 90° clockwise at each corner (previous order was bottom → right → top → left, which visually ran counterclockwise)
+- Custom image import automatically trims transparent margins and seated custom images anchor flush to the window edge (zero edge gap); details above
+
 ### Changed
 
 - Privacy copy now states the exact boundary: no automatic folder scanning and no network upload; only the explicitly chosen image is read and one downscaled local copy is written when custom images are enabled
@@ -106,7 +111,7 @@ All notable changes to this project are documented in this file. The format foll
 - GitHub Actions release workflow: pushing a `v*` tag packages `DeskPet.zip` and `DeskPet.dmg` and creates a GitHub Release with generated notes
 - Opt-in **screen-edge resting**: right-click menu toggle `贴靠屏幕边缘（上 / 下 / 左 / 右）`, snap on release within 36 pt of any of the four visible edges (top / bottom / left / right); one seated pose rotated by edge (bottom 0°, top 180°, left/right ±90°), drag-away release, edge anchoring on resize, persisted edge preference, multi-display visible-frame handling, upright speech bubbles
 - `docs/assets/edge-sit.png` showing all four edge poses
-- Opt-in **screen-edge crawling (climbing)**: right-click menu toggle `沿屏幕边缘蠕动`, inchworm-style stretch/contract animation **clockwise around all four visible edges** (bottom → right → top → left → loop), smooth 90° pause-and-turn at each corner, slow pulsed movement with adjustable speed presets (`慢 0.6×` / `标准 1×` / `快 1.5×` / `飞快 2×`), enabling while away from an edge snaps to the nearest visible edge and shows a `出发～` bubble, drag cancels immediately, click reactions preserved, multi-display visible-frame handling, persisted `deskpet.window.edgeClimbing` and `deskpet.window.crawlSpeedMultiplier` preferences
+- Opt-in **screen-edge crawling (climbing)**: right-click menu toggle `沿屏幕边缘蠕动`, inchworm-style stretch/contract animation **clockwise around all four visible edges** (v0.2.0 originally moved bottom → right → top → left; corrected to true clockwise bottom → left → top → right in v0.8.0), smooth 90° pause-and-turn at each corner, slow pulsed movement with adjustable speed presets (`慢 0.6×` / `标准 1×` / `快 1.5×` / `飞快 2×`), enabling while away from an edge snaps to the nearest visible edge and shows a `出发～` bubble, drag cancels immediately, click reactions preserved, multi-display visible-frame handling, persisted `deskpet.window.edgeClimbing` and `deskpet.window.crawlSpeedMultiplier` preferences
 - `docs/assets/edge-crawl.gif` showing bottom-edge and left-edge crawling
 - XCTest target `DeskPetTests` covering mood thresholds, weekly schedule, edge-snap geometry, clockwise perimeter crawl/corner turns/clamping and nearest-edge snapping, crawl speed presets/clamping, and `WindowPrefs` persistence; Build workflow now runs `xcodebuild test`
 
