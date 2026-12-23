@@ -1,5 +1,4 @@
 import AppKit
-import UniformTypeIdentifiers
 
 final class PetView: NSView {
     // MARK: - 动画状态
@@ -57,8 +56,8 @@ final class PetView: NSView {
         didSet { needsDisplay = true }
     }
 
-    // MARK: - 自定义宠物图片（可选；仅读取用户主动选择的本地图片）
-    var customPetImage: NSImage? {
+    // MARK: - 自定义宠物图片（可选；按情绪分别保存；仅读取用户主动选择的本地图片）
+    var customPetImages: [Mood: NSImage] = [:] {
         didSet { needsDisplay = true }
     }
 
@@ -94,7 +93,7 @@ final class PetView: NSView {
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        customPetImage = CustomPetImageStore.loadSavedImage()
+        customPetImages = CustomPetImageStore.loadSavedImages()
         moodStore.onMoodChange = { [weak self] _, newMood in
             guard let self else { return }
             let strings = Strings.current
@@ -163,7 +162,7 @@ final class PetView: NSView {
         text.petAccessibilityValue(mood: displayedMood,
                                    coat: coatTheme,
                                    isResting: nap.isResting,
-                                   hasCustomImage: customPetImage != nil)
+                                   hasCustomImage: customPetImages[displayedMood] != nil)
     }
 
     override func accessibilityPerformPress() -> Bool {
@@ -716,13 +715,13 @@ final class PetView: NSView {
                                          action: #selector(chooseCustomImage(_:)),
                                          keyEquivalent: "")
         chooseImageItem.target = self
-        chooseImageItem.state = customPetImage != nil ? .on : .off
+        chooseImageItem.state = customPetImages.isEmpty ? .off : .on
         appearanceMenu.addItem(chooseImageItem)
         let builtInCatItem = NSMenuItem(title: t.useBuiltInCat,
                                         action: #selector(useBuiltInCat(_:)),
                                         keyEquivalent: "")
         builtInCatItem.target = self
-        builtInCatItem.isEnabled = customPetImage != nil
+        builtInCatItem.isEnabled = !customPetImages.isEmpty
         appearanceMenu.addItem(builtInCatItem)
         appearanceItem.submenu = appearanceMenu
         menu.addItem(appearanceItem)
@@ -1079,9 +1078,9 @@ final class PetView: NSView {
     @objc private func changeCoat(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String,
               let coat = CoatTheme(rawValue: raw) else { return }
-        if customPetImage != nil {
-            CustomPetImageStore.removeSavedImage()
-            customPetImage = nil
+        if !customPetImages.isEmpty {
+            CustomPetImageStore.removeAllSavedImages()
+            customPetImages = [:]
         }
         coatTheme = coat
         AppearancePrefs.saveCoat(coat)
@@ -1092,36 +1091,23 @@ final class PetView: NSView {
     // MARK: - 自定义宠物图片控制
 
     @objc private func chooseCustomImage(_ sender: NSMenuItem) {
-        let panel = NSOpenPanel()
-        panel.title = text.customImagePanelTitle
-        panel.message = text.customImagePanelMessage
-        panel.prompt = text.customImagePanelPrompt
-        panel.allowedContentTypes = [.image]
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        panel.canChooseFiles = true
-        panel.canCreateDirectories = false
-        NSApp.activate(ignoringOtherApps: true)
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        applyCustomImage(from: url)
-    }
-
-    /// 导入并应用自定义图片；失败时保留原有外观并给出气泡反馈
-    func applyCustomImage(from url: URL) {
-        guard CustomPetImageStore.importImage(from: url) != nil,
-              let image = CustomPetImageStore.loadSavedImage() else {
-            showBubble(text.customImageFailedBubble)
-            return
+        let editor = CustomPetImageEditorController(
+            initialData: CustomPetImageStore.loadSavedPNGData()
+        ) { [weak self] images in
+            guard let self else { return false }
+            guard CustomPetImageStore.savePNGData(images) else { return false }
+            self.customPetImages = CustomPetImageStore.loadSavedImages()
+            self.showBubble(Strings.current.customImageAppliedBubble)
+            self.notifyAccessibilityStateChanged()
+            return true
         }
-        customPetImage = image
-        showBubble(text.customImageAppliedBubble)
-        notifyAccessibilityStateChanged()
+        _ = editor.runModal()
     }
 
     @objc private func useBuiltInCat(_ sender: NSMenuItem) {
-        guard customPetImage != nil else { return }
-        CustomPetImageStore.removeSavedImage()
-        customPetImage = nil
+        guard !customPetImages.isEmpty else { return }
+        CustomPetImageStore.removeAllSavedImages()
+        customPetImages = [:]
         showBubble(text.builtInCatRestoredBubble)
         notifyAccessibilityStateChanged()
     }
@@ -1247,7 +1233,7 @@ final class PetView: NSView {
         ctx.cgContext.translateBy(x: cx, y: baseY)
         ctx.cgContext.scaleBy(x: 1, y: breathe)
         ctx.cgContext.translateBy(x: -cx, y: -baseY)
-        if let custom = customPetImage {
+        if let custom = customPetImages[currentMood] {
             drawCustomPet(custom, centerX: cx, baseY: baseY, seated: seated, dozing: nap.isResting)
         } else {
             drawCat(centerX: cx, baseY: baseY, seated: seated, mood: currentMood, palette: palette, dozing: nap.isResting)

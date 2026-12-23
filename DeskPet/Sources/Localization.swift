@@ -200,7 +200,7 @@ struct Strings {
 
     // MARK: - 自定义宠物图片
 
-    var chooseCustomImage: String { pick("选择图片…", "Choose Image…") }
+    var chooseCustomImage: String { pick("自定义图片…", "Custom Images…") }
     var useBuiltInCat: String { pick("恢复默认猫咪", "Use Built-in Cat") }
     var customImagePanelTitle: String { pick("选择宠物图片", "Choose a Pet Image") }
     var customImagePanelMessage: String {
@@ -208,7 +208,18 @@ struct Strings {
              "The image is copied to local app data and used only to display your desktop pet.")
     }
     var customImagePanelPrompt: String { pick("使用图片", "Use Image") }
-    var customImageAppliedBubble: String { pick("新形象已换上～", "New look applied~") }
+    var customImageEditorTitle: String { pick("自定义宠物图片", "Custom Pet Images") }
+    var customImageEditorSubtitle: String {
+        pick("为每种情绪选择一张图片；未设置的情绪会使用内置猫咪。",
+             "Choose an image for each mood. Moods without an image use the built-in cat.")
+    }
+    var customImageEditorChooseButton: String { pick("选择…", "Choose…") }
+    var customImageEditorClearButton: String { pick("清除", "Clear") }
+    var customImageEditorBuiltInPlaceholder: String { pick("内置猫咪", "Built-in cat") }
+    var customImageEditorSaveButton: String { pick("保存", "Save") }
+    var customImageEditorCancelButton: String { pick("取消", "Cancel") }
+    var customImageSaveFailedBubble: String { pick("图片保存失败，请重试～", "Couldn't save the images, try again~") }
+    var customImageAppliedBubble: String { pick("自定义图片已更新～", "Custom images updated~") }
     var customImageFailedBubble: String { pick("这张图片读不了，换一张试试～", "Couldn't read that image, try another~") }
     var builtInCatRestoredBubble: String { pick("恢复默认猫咪～", "Back to the built-in cat~") }
 

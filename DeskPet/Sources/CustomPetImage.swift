@@ -2,11 +2,13 @@ import AppKit
 import ImageIO
 
 /// 自定义宠物图片：仅读取用户通过系统选图面板明确选择的文件，
-/// 压缩为最长边不超过 1024px 的本地 PNG 后保存到应用数据目录。
+/// 按情绪保存为最长边不超过 1024px 的本地 PNG 到应用数据目录。
 enum CustomPetImageStore {
     static let maxPixelSize = 1024
     static let directoryName = "DeskPet"
-    static let fileName = "custom-pet.png"
+    /// 旧版单图文件名；读取时作为全部情绪的兜底，保存新多图配置后移除
+    static let legacyFileName = "custom-pet.png"
+    private static let perMoodPrefix = "custom-pet-"
 
     static func defaultDirectoryURL(fileManager: FileManager = .default) -> URL {
         let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -15,8 +17,22 @@ enum CustomPetImageStore {
         return base.appendingPathComponent(directoryName, isDirectory: true)
     }
 
-    static func savedImageURL(in directory: URL = defaultDirectoryURL()) -> URL {
-        directory.appendingPathComponent(fileName, isDirectory: false)
+    private static func fileKey(for mood: Mood) -> String {
+        switch mood {
+        case .verySad: return "verySad"
+        case .sad: return "sad"
+        case .calm: return "calm"
+        case .happy: return "happy"
+        case .superHappy: return "superHappy"
+        }
+    }
+
+    static func savedImageURL(for mood: Mood, in directory: URL = defaultDirectoryURL()) -> URL {
+        directory.appendingPathComponent("\(perMoodPrefix)\(fileKey(for: mood)).png", isDirectory: false)
+    }
+
+    static func legacyImageURL(in directory: URL = defaultDirectoryURL()) -> URL {
+        directory.appendingPathComponent(legacyFileName, isDirectory: false)
     }
 
     /// 把用户选中的任意系统可解码图片规范化为本地 PNG；失败时返回 nil 且不覆盖旧图
@@ -77,34 +93,66 @@ enum CustomPetImageStore {
         return image.cropping(to: rect)
     }
 
-    /// 读取并复制选中的图片到应用数据目录；成功返回保存路径
-    static func importImage(from sourceURL: URL, into directory: URL = defaultDirectoryURL()) -> URL? {
-        guard let pngData = normalizedPNGData(from: sourceURL) else { return nil }
+    /// 读取已保存的自定义图片数据；若只有旧版单图，则映射到全部五种情绪
+    static func loadSavedPNGData(in directory: URL = defaultDirectoryURL()) -> [Mood: Data] {
+        var result: [Mood: Data] = [:]
+        for mood in Mood.allCases {
+            let url = savedImageURL(for: mood, in: directory)
+            if let data = try? Data(contentsOf: url), !data.isEmpty {
+                result[mood] = data
+            }
+        }
+        if result.isEmpty {
+            let legacyURL = legacyImageURL(in: directory)
+            if let data = try? Data(contentsOf: legacyURL), !data.isEmpty {
+                for mood in Mood.allCases { result[mood] = data }
+            }
+        }
+        return result
+    }
+
+    /// 保存一组情绪图片；传 nil / 省略的情绪会删除对应旧图，旧版单图也会被清理
+    @discardableResult
+    static func savePNGData(_ images: [Mood: Data], in directory: URL = defaultDirectoryURL()) -> Bool {
         let fileManager = FileManager.default
         do {
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-            let destination = savedImageURL(in: directory)
-            try pngData.write(to: destination, options: .atomic)
-            return destination
+            for mood in Mood.allCases {
+                let url = savedImageURL(for: mood, in: directory)
+                if let data = images[mood] {
+                    try data.write(to: url, options: .atomic)
+                } else if fileManager.fileExists(atPath: url.path) {
+                    try fileManager.removeItem(at: url)
+                }
+            }
+            let legacyURL = legacyImageURL(in: directory)
+            if fileManager.fileExists(atPath: legacyURL.path) {
+                try fileManager.removeItem(at: legacyURL)
+            }
+            return true
         } catch {
-            return nil
+            return false
         }
     }
 
-    static func loadSavedImage(in directory: URL = defaultDirectoryURL()) -> NSImage? {
-        let url = savedImageURL(in: directory)
-        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        guard let image = NSImage(contentsOf: url), image.size.width > 0, image.size.height > 0 else {
-            return nil
+    static func loadSavedImages(in directory: URL = defaultDirectoryURL()) -> [Mood: NSImage] {
+        var result: [Mood: NSImage] = [:]
+        for (mood, data) in loadSavedPNGData(in: directory) {
+            if let image = NSImage(data: data), image.size.width > 0, image.size.height > 0 {
+                result[mood] = image
+            }
         }
-        return image
+        return result
     }
 
-    static func removeSavedImage(in directory: URL = defaultDirectoryURL()) {
-        try? FileManager.default.removeItem(at: savedImageURL(in: directory))
+    static func removeAllSavedImages(in directory: URL = defaultDirectoryURL()) {
+        let fileManager = FileManager.default
+        for mood in Mood.allCases {
+            try? fileManager.removeItem(at: savedImageURL(for: mood, in: directory))
+        }
+        try? fileManager.removeItem(at: legacyImageURL(in: directory))
     }
 }
-
 /// 自定义图片在 200×200 设计画布内的等比适配几何（纯逻辑，便于单测）
 enum CustomPetImageFit {
     /// 在给定绘制区域内等比缩放并水平居中、底部对齐
