@@ -1714,3 +1714,56 @@ final class CustomPetImageTests: XCTestCase {
         XCTAssertTrue(zh.petAccessibilityHelp.contains("自定义图片"))
     }
 }
+
+final class PetSettingsTests: XCTestCase {
+    func testSettingsStringsAreBilingual() {
+        let zh = Strings(language: .simplifiedChinese)
+        let en = Strings(language: .english)
+        XCTAssertEqual(en.settingsTitle, "Settings…")
+        XCTAssertEqual(zh.settingsTitle, "设置…")
+        XCTAssertEqual(en.settingsWindowTitle, "DeskPet Settings")
+        XCTAssertEqual(zh.settingsTabMoodAppearance, "心情与外观")
+        XCTAssertEqual(en.settingsTabMoodAppearance, "Mood & Appearance")
+        XCTAssertEqual(en.settingsTabDesktop, "Desktop")
+        XCTAssertEqual(en.settingsTabFocus, "Focus & Reminders")
+        XCTAssertEqual(en.settingsTabGeneral, "General")
+        XCTAssertEqual(en.settingsMoodValue(.happy, value: 70, auto: true), "Happy · 70/100 · auto")
+        XCTAssertEqual(zh.settingsMoodValue(.happy, value: 70, auto: true), "快乐 · 70/100 · 每日自动")
+        XCTAssertEqual(en.settingsMoodValue(.calm, value: 50, auto: false), "Calm · 50/100")
+        XCTAssertEqual(en.settingsSectionMood, "Mood")
+        XCTAssertEqual(en.settingsSectionAppearance, "Appearance")
+        XCTAssertEqual(en.settingsSectionEdge, "Screen Edges")
+        XCTAssertEqual(en.settingsSectionNap, "Doze When Idle")
+        XCTAssertEqual(en.settingsSectionPomodoro, "Pomodoro")
+        XCTAssertEqual(en.settingsSectionSitting, "Sitting Reminder")
+        XCTAssertEqual(en.settingsSectionLanguage, "Language")
+        XCTAssertEqual(en.settingsSectionPosition, "Position")
+        XCTAssertEqual(en.settingsSectionAbout, "About")
+        XCTAssertEqual(en.settingsStatus, "Status")
+        XCTAssertEqual(zh.settingsLanguageLabel, "界面语言")
+        XCTAssertEqual(en.settingsLanguageLabel, "Interface language")
+        XCTAssertEqual(en.settingsPrivacyNote.contains("No network"), true)
+        XCTAssertEqual(zh.settingsPrivacyNote.contains("不联网"), true)
+        XCTAssertEqual(en.pomodoroMenuLabel, "Pomodoro")
+        XCTAssertEqual(zh.sittingReminderLabel, "久坐提醒")
+        XCTAssertEqual(WindowPrefs.scalePresets, [0.5, 0.7, 1.0, 1.4, 1.8])
+        let values = [
+            zh.settingsWindowTitle, en.settingsWindowTitle,
+            zh.settingsTabMoodAppearance, en.settingsTabMoodAppearance,
+            zh.settingsTabDesktop, en.settingsTabDesktop,
+            zh.settingsTabFocus, en.settingsTabFocus,
+            zh.settingsTabGeneral, en.settingsTabGeneral,
+            zh.settingsManualMoodHint, en.settingsManualMoodHint,
+            zh.settingsCustomImagesNote, en.settingsCustomImagesNote,
+            zh.settingsEdgeNote, en.settingsEdgeNote,
+            zh.settingsNapNote, en.settingsNapNote,
+            zh.settingsPomodoroNote, en.settingsPomodoroNote,
+            zh.settingsSittingNote, en.settingsSittingNote,
+            zh.settingsResetPositionNote, en.settingsResetPositionNote,
+            zh.settingsPrivacyNote, en.settingsPrivacyNote,
+            zh.pomodoroMenuLabel, en.pomodoroMenuLabel,
+            zh.sittingReminderLabel, en.sittingReminderLabel,
+        ]
+        XCTAssertTrue(values.allSatisfy { !$0.isEmpty })
+    }
+}

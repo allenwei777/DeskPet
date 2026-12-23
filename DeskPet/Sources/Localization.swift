@@ -400,6 +400,71 @@ struct Strings {
     var napStartBubble: String { pick("呼噜…先眯一会儿～", "Zzz... dozing off~") }
     var napWakeBubble: String { pick("唔…醒啦～", "Yawn... I'm awake~") }
 
+    // MARK: - 设置窗口
+
+    var settingsTitle: String { pick("设置…", "Settings…") }
+    var settingsWindowTitle: String { pick("DeskPet 设置", "DeskPet Settings") }
+    var settingsTabMoodAppearance: String { pick("心情与外观", "Mood & Appearance") }
+    var settingsTabDesktop: String { pick("桌面行为", "Desktop") }
+    var settingsTabFocus: String { pick("专注与提醒", "Focus & Reminders") }
+    var settingsTabGeneral: String { pick("通用", "General") }
+    var settingsSectionMood: String { pick("心情", "Mood") }
+    var settingsSectionAppearance: String { pick("外观", "Appearance") }
+    var settingsSectionEdge: String { pick("屏幕边缘", "Screen Edges") }
+    var settingsSectionNap: String { pick("空闲打盹", "Doze When Idle") }
+    var settingsSectionPomodoro: String { pick("番茄钟", "Pomodoro") }
+    var settingsSectionSitting: String { pick("久坐提醒", "Sitting Reminder") }
+    var settingsSectionLanguage: String { pick("语言", "Language") }
+    var settingsSectionPosition: String { pick("位置", "Position") }
+    var settingsSectionAbout: String { pick("关于", "About") }
+    var settingsCurrentMood: String { pick("当前心情", "Current mood") }
+    func settingsMoodValue(_ mood: Mood, value: Int, auto: Bool) -> String {
+        let suffix = auto ? pick(" · 每日自动", " · auto") : ""
+        return "\(moodTitle(mood)) · \(value)/100\(suffix)"
+    }
+    var settingsManualMood: String { pick("手动切换心情", "Set mood manually") }
+    var settingsManualMoodHint: String {
+        pick("关闭「每日自动情绪」后可手动切换五档心情。",
+             "Turn off Daily auto mood to switch between the five moods manually.")
+    }
+    var settingsCoat: String { pick("毛色", "Coat") }
+    var settingsCustomImages: String { pick("自定义宠物图片", "Custom pet images") }
+    var settingsCustomImagesNote: String {
+        pick("图片仅保存在本机，不联网、不上传。",
+             "Images stay on this Mac; nothing is uploaded.")
+    }
+    var settingsScale: String { pick("大小", "Size") }
+    var settingsEdgeNote: String {
+        pick("开启蠕动后会把宠物贴到最近边缘并顺时针蠕动；也可在右键菜单快速开关。",
+             "Crawling snaps the pet to the nearest edge and moves clockwise; you can also toggle it from the right-click menu.")
+    }
+    var settingsNapNote: String {
+        pick("连续无互动达到等待时间后进入打盹；任意点击、拖动或右键都会唤醒。",
+             "After the idle delay the pet dozes; any click, drag, or right-click wakes it.")
+    }
+    var settingsPomodoroNote: String {
+        pick("默认 25 分钟专注 + 5 分钟休息；阶段切换会冒气泡并短暂露出快乐表情。",
+             "25 min focus + 5 min break; phase changes show a bubble and a brief happy expression.")
+    }
+    var settingsSittingNote: String {
+        pick("不使用系统通知或额外权限，只通过宠物气泡和跳跃提醒。",
+             "No system notifications or extra permissions; reminders use only the pet's bubble and hop.")
+    }
+    var settingsLanguageLabel: String { pick("界面语言", "Interface language") }
+    var settingsResetPositionLabel: String { pick("宠物位置", "Pet position") }
+    var settingsResetPositionNote: String {
+        pick("让宠物回到主屏幕右下角并取消贴边状态。",
+             "Return the pet to the main screen's bottom-right corner and clear edge seating.")
+    }
+    var settingsStatus: String { pick("状态", "Status") }
+    var settingsVersion: String { pick("版本", "Version") }
+    var settingsPrivacyNote: String {
+        pick("全部设置、位置与自定义图片只保存在本机；不联网、不上传、不申请系统权限。自定义图片只读取你在弹窗中主动添加的文件。",
+             "All settings, position, and custom images stay on this Mac. No network, uploads, or system permissions; custom images read only files you add in the dialog.")
+    }
+    var pomodoroMenuLabel: String { pick("番茄钟", "Pomodoro") }
+    var sittingReminderLabel: String { pick("久坐提醒", "Sitting reminder") }
+
     // MARK: - VoiceOver 辅助功能
 
     var petAccessibilityLabel: String { pick("DeskPet 桌面宠物", "DeskPet desktop pet") }
@@ -414,7 +479,7 @@ struct Strings {
     }
 
     var petAccessibilityHelp: String {
-        pick("点按摸摸头；右键打开菜单，可切换语言、毛色、自定义图片、贴边蠕动、番茄钟与打盹。",
-             "Press to pat the cat; right-click for the menu to change language, coat, custom image, edge crawling, pomodoro, and dozing.")
+        pick("点按摸摸头；右键打开菜单，或按 Command 逗号打开设置，可调整语言、毛色、自定义图片、贴边蠕动、番茄钟与打盹。",
+             "Press to pat the cat; right-click for the menu or press Command-Comma for Settings to change language, coat, custom image, edge crawling, pomodoro, and dozing.")
     }
 }

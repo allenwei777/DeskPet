@@ -24,6 +24,8 @@ enum WindowPrefs {
     /// 绘制用的设计坐标系：所有绘制都基于 200×200，窗口大小 = 200 × scale
     static let designSize = NSSize(width: 200, height: 200)
     static let defaultScale: CGFloat = 1.0
+    /// 大小菜单与设置窗口共用的档位
+    static let scalePresets: [CGFloat] = [0.5, 0.7, 1.0, 1.4, 1.8]
 
     private static let scaleKey = "deskpet.window.scale"
     private static let originXKey = "deskpet.window.origin.x"

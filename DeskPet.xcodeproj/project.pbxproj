@@ -16,6 +16,7 @@
 		9B207EF393B637AB948AA5F8 /* CustomPetImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53F4DB5B7E4D754565AC8964 /* CustomPetImage.swift */; };
 		9B8A446180918946BF0CAC86 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8997018AB2C2EBB65CEA66D /* Localization.swift */; };
 		B9F6FBF062C7885E193B8A38 /* CustomPetImageEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CED924166422052EFE4AB4D /* CustomPetImageEditor.swift */; };
+		C3688CFB0BA331B888B8B0B6 /* PetSettingsWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05CB4949D74BE33AC2B6FE85 /* PetSettingsWindow.swift */; };
 		D32865F96CE514DA23D66684 /* CompanionMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19C65B7A952AF46B01BF6A6 /* CompanionMotion.swift */; };
 		E3810C3B60ED024DE88D7F69 /* SittingReminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A2252213F90D572F7EF22D1 /* SittingReminder.swift */; };
 		F26AC27CBB8B0CF3A35E3CCC /* DeskPetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8D09F7A431A22852FBB0733 /* DeskPetTests.swift */; };
@@ -34,6 +35,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		05CB4949D74BE33AC2B6FE85 /* PetSettingsWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PetSettingsWindow.swift; sourceTree = "<group>"; };
 		2344BA039564AEEBB9FD2F85 /* DeskPetTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DeskPetTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2A2252213F90D572F7EF22D1 /* SittingReminder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SittingReminder.swift; sourceTree = "<group>"; };
 		2CED924166422052EFE4AB4D /* CustomPetImageEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomPetImageEditor.swift; sourceTree = "<group>"; };
@@ -100,6 +102,7 @@
 				67EC6C6003BF3AFD016B8D76 /* Mood.swift */,
 				6691BFB89109C1DC7B5ECE9B /* MotionPolicy.swift */,
 				F073C943660BD3D94045A790 /* NapState.swift */,
+				05CB4949D74BE33AC2B6FE85 /* PetSettingsWindow.swift */,
 				D18CA942A5A931CC9B2987A8 /* PetView.swift */,
 				AF0E5C8706E14C9FFC6D2B91 /* Pomodoro.swift */,
 				2A2252213F90D572F7EF22D1 /* SittingReminder.swift */,
@@ -194,6 +197,7 @@
 				6E402DE1F1BEEECCD5D082A6 /* Mood.swift in Sources */,
 				F3CAA88AEFC1A0A34792462F /* MotionPolicy.swift in Sources */,
 				FFE3B07B32E344515367FDF7 /* NapState.swift in Sources */,
+				C3688CFB0BA331B888B8B0B6 /* PetSettingsWindow.swift in Sources */,
 				380E1D54A81EC175D515718D /* PetView.swift in Sources */,
 				36E50FBDB320785CD1F36DC2 /* Pomodoro.swift in Sources */,
 				E3810C3B60ED024DE88D7F69 /* SittingReminder.swift in Sources */,
