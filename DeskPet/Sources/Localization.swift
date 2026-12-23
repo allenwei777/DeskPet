@@ -210,8 +210,8 @@ struct Strings {
     var customImagePanelPrompt: String { pick("添加", "Add") }
     var customImageEditorTitle: String { pick("自定义宠物图片", "Custom Pet Images") }
     var customImageEditorHint: String {
-        pick("顶部切换心情，右键下方图库中的任意图片可设置为任意情绪的图片。",
-             "Switch moods at the top, then right-click any image below to assign it to any mood.")
+        pick("顶部切换心情，点击图库图片可设为当前情绪的图片，右键可设置成任意情绪的图片。",
+             "Switch moods at the top, click an image to set it for the current mood, or right-click any image to assign it to any mood.")
     }
     func customImageEditorCurrentImageLabel(_ mood: Mood) -> String {
         pick("\(moodTitle(mood)) · 当前图片", "\(moodTitle(mood)) · Current image")
@@ -224,8 +224,8 @@ struct Strings {
     }
     var customImageEditorAddButton: String { pick("添加图片…", "Add Images…") }
     var customImageEditorLibraryHint: String {
-        pick("右键任意图片可设置成任意情绪的图片；同一张图可被多个情绪复用，不用重复上传，随时自由搭配。",
-             "Right-click any image to assign it to any mood. The same image can be reused across moods, so you can change combinations without uploading again.")
+        pick("点击图片可设为当前情绪的图片，右键任意图片可设置成任意情绪的图片；同一张图可被多个情绪复用，不用重复上传，随时自由搭配。",
+             "Click an image to set it for the current mood, or right-click any image to assign it to any mood. The same image can be reused across moods, so you can change combinations without uploading again.")
     }
     var customImageEditorEmptyLibrary: String {
         pick("还没有图片，点「添加图片…」可一次选择多张图片。",

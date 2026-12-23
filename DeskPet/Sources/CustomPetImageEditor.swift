@@ -123,15 +123,33 @@ final class CustomPetLibraryItemView: NSView {
         didSet { needsDisplay = true }
     }
     var menuProvider: ((String) -> NSMenu?)?
+    var onClick: ((String) -> Void)?
 
     init(frame frameRect: NSRect, item: CustomPetImageLibraryItem) {
         self.item = item
         super.init(frame: frameRect)
         toolTip = item.id
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        onClick?(item.id)
+    }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .pointingHand)
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        onClick?(item.id)
+        return true
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
@@ -192,6 +210,7 @@ final class CustomPetLibraryGridView: NSView {
                 assignments: [Mood: String],
                 activeMood: Mood,
                 width: CGFloat,
+                onClick: @escaping (String) -> Void,
                 menuProvider: @escaping (String) -> NSMenu?) {
         subviews.forEach { $0.removeFromSuperview() }
         let columns = 6
@@ -212,6 +231,7 @@ final class CustomPetLibraryGridView: NSView {
             let view = CustomPetLibraryItemView(frame: NSRect(x: x, y: y, width: side, height: side), item: item)
             view.assignedMoods = moodOrder.filter { assignments[$0] == item.id }
             view.isActiveAssignment = assignments[activeMood] == item.id
+            view.onClick = onClick
             view.menuProvider = menuProvider
             addSubview(view)
         }
@@ -407,9 +427,12 @@ final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
         libraryGrid?.reload(items: libraryItems,
                             assignments: assignments,
                             activeMood: activeMood,
-                            width: gridWidth) { [weak self] id in
+                            width: gridWidth,
+                            onClick: { [weak self] id in
+            self?.assignToActiveMood(id)
+        }, menuProvider: { [weak self] id in
             self?.makeContextMenu(for: id)
-        }
+        })
     }
 
     private func makeContextMenu(for itemID: String) -> NSMenu {
@@ -506,6 +529,13 @@ final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
             }
             self.updateActiveMoodUI()
         }
+    }
+
+    private func assignToActiveMood(_ itemID: String) {
+        guard libraryItems.contains(where: { $0.id == itemID }) else { return }
+        assignments[activeMood] = itemID
+        updateActiveMoodUI()
+        setStatus("", isError: false)
     }
 
     @objc private func assignFromMenu(_ sender: NSMenuItem) {
