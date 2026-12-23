@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DeskPet · 住在 Mac 桌面上的小猫</title>
-<meta name="description" content="DeskPet 是一只住在 macOS 桌面上的小猫：透明置顶、随便拖到任何角落、五档大小、五档情绪，支持中英双语、五套毛色、空闲打盹，尊重系统减弱动态效果并支持 VoiceOver，还会跟着星期自动换心情。纯原生 Swift 手绘，不联网、不读文件、不要权限。开源免费下载。">
+<meta name="description" content="DeskPet 是一只住在 macOS 桌面上的小猫：透明置顶、随便拖到任何角落、可贴靠四边去散步、五档大小与情绪、中英双语、五套毛色、五种情绪自定义图片、番茄钟与久坐提醒、空闲打盹，并配备 macOS 系统设置风格的六分区设置窗口（可拖动调高度）；支持系统减弱动态效果与 VoiceOver。纯原生 Swift 手绘，不联网、不主动读文件，默认不申请系统权限（可选的系统通知仅在主动开启时请求）。开源免费下载。">
 <meta property="og:title" content="DeskPet · 住在 Mac 桌面上的小猫">
-<meta property="og:description" content="透明置顶、随便拖、五档情绪、中英双语、五套毛色、空闲打盹、减弱动态效果与 VoiceOver 支持、每日自动心情。纯原生 Swift 手绘，开源免费。">
+<meta property="og:description" content="透明置顶、随便拖、贴边坐与去散步、五档情绪、中英双语、五套毛色、自定义图片图库、番茄钟与久坐提醒、macOS 风格设置窗口与可选系统通知。纯原生 Swift 手绘，开源免费。">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M20 42 L28 12 L44 32 Z' fill='%23FFF7ED' stroke='%234A3333' stroke-width='4'/%3E%3Cpath d='M80 42 L72 12 L56 32 Z' fill='%23FFF7ED' stroke='%234A3333' stroke-width='4'/%3E%3Cellipse cx='50' cy='58' rx='34' ry='30' fill='%23FFF7ED' stroke='%234A3333' stroke-width='4'/%3E%3Ccircle cx='38' cy='55' r='3.5' fill='%232A211F'/%3E%3Ccircle cx='62' cy='55' r='3.5' fill='%232A211F'/%3E%3Cpath d='M44 66 Q50 72 56 66' fill='none' stroke='%234A3333' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
@@ -190,6 +190,7 @@ footer .foot-line{margin:4px 0}
     </div>
     <nav class="nav-links">
       <a href="#features">功能</a>
+      <a href="#settings">设置</a>
       <a href="#moods">情绪</a>
       <a href="#install">安装</a>
       <a href="https://github.com/allenwei777/DeskPet" target="_blank" rel="noopener">GitHub</a>
@@ -204,17 +205,20 @@ footer .foot-line{margin:4px 0}
     <div>
       <div class="eyebrow">🐱 macOS 桌面宠物 · 开源免费</div>
       <h1>一只住在你桌面上、<br><em>随你摆布</em>的小猫</h1>
-      <p class="hero-sub">透明置顶、不抢焦点，想拖到哪就放到哪。五档大小、五档情绪，支持中英双语、五套毛色、空闲打盹、系统减弱动态效果与 VoiceOver，还会跟着今天是周几自动换心情。</p>
+      <p class="hero-sub">透明置顶、不抢焦点，想拖到哪就放到哪。贴边坐、顺时针去散步，五档大小与情绪，支持中英双语、五套毛色、五种情绪自定义图片、番茄钟与久坐提醒、空闲打盹；还有一个像 macOS 系统设置的侧栏设置窗口，连可选系统通知都一并收好。</p>
       <div class="tags">
         <span class="tag">🔒 不联网</span>
-        <span class="tag">📁 不读文件</span>
-        <span class="tag">🛡 不要权限</span>
+        <span class="tag">📁 不主动读文件</span>
+        <span class="tag">🛡 默认零权限</span>
         <span class="tag">📦 不到 200 KB</span>
         <span class="tag">🧩 无第三方依赖</span>
         <span class="tag">🌐 中英双语</span>
         <span class="tag">🎨 五套毛色</span>
         <span class="tag">😴 空闲打盹</span>
         <span class="tag">♿ 无障碍支持</span>
+        <span class="tag">🖼 自定义图片</span>
+        <span class="tag">⚙️ 设置窗口</span>
+        <span class="tag">🔔 可选系统通知</span>
       </div>
       <div class="hero-actions">
         <a class="btn btn-primary" href="https://github.com/allenwei777/DeskPet/releases/latest" target="_blank" rel="noopener">⬇ 下载 macOS 版</a>
@@ -249,28 +253,43 @@ footer .foot-line{margin:4px 0}
       </div>
       <div class="feature">
         <div class="feature-icon">🧲</div>
-        <h3>贴边坐、沿边蠕动</h3>
-        <p>右键可选「贴靠屏幕边缘」，上、下、左、右都能坐；再开「沿屏幕边缘蠕动」，小猫会一伸一缩地沿屏幕四边顺时针转圈爬行，在角落平滑转向，速度还分四档可调。</p>
+        <h3>贴边坐、去散步</h3>
+        <p>右键可选「贴靠屏幕边缘」，上、下、左、右都能坐；再开「去散步」，小猫会一伸一缩地沿屏幕四边顺时针转圈溜达（散步中右键菜单会变成「歇会」），在角落平滑转向，速度还分四档可调。</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">⚙️</div>
+        <h3>macOS 风格设置窗口</h3>
+        <p>点「设置…」或按 ⌘, 打开左侧带彩色图标的六分区侧栏：心情与外观、自定义图片、桌面行为、专注与提醒、通知、通用；圆角分组卡片配上原生开关和下拉菜单，窗口还可拖动上下边缘调高度，内容会跟着自适应伸展。</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🔔</div>
+        <h3>可选系统通知</h3>
+        <p>番茄钟阶段结束与久坐提醒默认只冒气泡；想更醒目，可在设置窗口「通知」页主动开启 macOS 系统通知——只有开启时才会请求通知权限，默认保持关闭。</p>
       </div>
       <div class="feature">
         <div class="feature-icon">🌐</div>
         <h3>中英双语界面</h3>
-        <p>默认跟随系统语言，右键「Language / 语言」一键切换简体中文或 English；菜单、气泡、倒计时标题即时生效并记住选择。</p>
+        <p>默认跟随系统语言，可在设置窗口「通用」中一键切换简体中文或 English；设置窗口、菜单、气泡、倒计时标题即时生效并记住选择。</p>
       </div>
       <div class="feature">
         <div class="feature-icon">🎨</div>
         <h3>五套毛色主题</h3>
-        <p>右键「外观 → 毛色」可选奶油、橘猫、奶牛猫、黑猫、白猫五套纯矢量配色，只换颜色，情绪和动作完全不变。</p>
+        <p>在设置窗口「心情与外观」中可选奶油、橘猫、奶牛猫、黑猫、白猫五套纯矢量配色，只换颜色，情绪和动作完全不变。</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">🖼</div>
+        <h3>自定义宠物图片</h3>
+        <p>设置窗口左侧「自定义图片」页（内置，不再新开窗口）：上方五个小预览卡片一次看全所有心情当前图片；图片库支持一次添加多张本地图，新添加的图片会立即保存到图库；左键点击图片可设为当前情绪的图片，右键还可设为任意情绪的图片，情绪分配点「保存更改」后生效；自动裁边压缩并仅保存在本机，不联网不上传。</p>
       </div>
       <div class="feature">
         <div class="feature-icon">🍅</div>
         <h3>番茄钟，陪你专注</h3>
-        <p>右键开始 25 分钟专注，菜单直接显示剩余时间；专注后自动进入 5 分钟休息，结束时冒气泡、蹦一下，不打扰也不改情绪。</p>
+        <p>右键菜单或设置窗口「专注与提醒」开始 25 分钟专注，状态行直接显示剩余时间；专注后自动进入 5 分钟休息，结束时冒气泡、蹦一下（开启系统通知后还会收到通知），不打扰也不改情绪。</p>
       </div>
       <div class="feature">
         <div class="feature-icon">🧘</div>
         <h3>久坐提醒，起身动一动</h3>
-        <p>右键一键开启，间隔可选 30 / 45 / 60 / 90 分钟；到点冒个气泡、蹦一下提醒你起身拉伸，可暂缓 10 分钟或点击小猫重新计时，不弹系统通知。</p>
+        <p>设置窗口「专注与提醒」一键开启，间隔可选 30 / 45 / 60 / 90 分钟；到点冒个气泡、蹦一下提醒你起身拉伸，可暂缓 10 分钟或点击小猫重新计时；默认用气泡提醒，也可在「通知」页开启可选的 macOS 系统通知。</p>
       </div>
       <div class="feature">
         <div class="feature-icon">😴</div>
@@ -280,22 +299,22 @@ footer .foot-line{margin:4px 0}
       <div class="feature">
         <div class="feature-icon">🌙</div>
         <h3>松手回弹，安静省电</h3>
-        <p>拖拽松手会轻轻压缩回弹，不改变保存的位置；没有跳跃、蠕动、气泡或庆祝动画时帧率自动从 30fps 降到 10fps。</p>
+        <p>拖拽松手会轻轻压缩回弹，不改变保存的位置；没有跳跃、去散步、气泡或庆祝动画时帧率自动从 30fps 降到 10fps。</p>
       </div>
       <div class="feature">
         <div class="feature-icon">♿</div>
         <h3>尊重减弱动态效果，支持 VoiceOver</h3>
-        <p>跟随 macOS「减弱动态效果」实时生效：跳过跳跃、呼吸、伸缩形变、转角补间与装饰浮动，保留位移、贴边、蠕动和气泡；VoiceOver 可读出毛色、心情与打盹状态，并点按摸摸头。</p>
+        <p>跟随 macOS「减弱动态效果」实时生效：跳过跳跃、呼吸、伸缩形变、转角补间与装饰浮动，保留位移、贴边、去散步和气泡；VoiceOver 可读出毛色、心情与打盹状态，并点按摸摸头。</p>
       </div>
       <div class="feature">
         <div class="feature-icon">🖥</div>
         <h3>换屏不丢猫</h3>
-        <p>插拔显示器、切换分辨率或菜单栏 / Dock 高度变化后，坐姿与蠕动会自动重新贴紧同一边缘；自由悬浮被留在屏幕外时也会夹回可见区域。</p>
+        <p>插拔显示器、切换分辨率或菜单栏 / Dock 高度变化后，坐姿与去散步会自动重新贴紧同一边缘；自由悬浮被留在屏幕外时也会夹回可见区域。</p>
       </div>
       <div class="feature">
         <div class="feature-icon">📏</div>
         <h3>五档大小随你挑</h3>
-        <p>超小 50% 到超大 180%，右键菜单切换，缩放时底部中心不动、不会乱跑。</p>
+        <p>超小 50% 到超大 180%，在设置窗口「心情与外观」中切换，缩放时底部中心不动、不会乱跑。</p>
       </div>
       <div class="feature">
         <div class="feature-icon">😊</div>
@@ -315,7 +334,7 @@ footer .foot-line{margin:4px 0}
       <div class="feature">
         <div class="feature-icon">🪶</div>
         <h3>轻巧又不打扰</h3>
-        <p>不占 Dock 图标、不抢焦点、置顶飘在桌面最上层；右键菜单里点「退出」才退出。</p>
+        <p>不占 Dock 图标、不抢焦点、置顶飘在桌面最上层；右键菜单精简为高频操作（摸摸头、番茄钟、贴边/去散步、设置、重置位置、退出），所有低频设置都收进设置窗口，点「退出」才退出。</p>
       </div>
     </div>
   </div>
@@ -327,7 +346,7 @@ footer .foot-line{margin:4px 0}
     <div class="section-head">
       <div class="kicker">Language &amp; coats</div>
       <h2>中英双语，五种毛色</h2>
-      <p>界面语言和毛色都能在右键菜单里即时切换，并保存在本机偏好中；不增加任何权限、网络请求或第三方依赖。</p>
+      <p>界面语言和毛色都能在设置窗口里即时切换，并保存在本机偏好中；不增加任何权限、网络请求或第三方依赖。</p>
     </div>
     <div class="showcase">
       <figure class="showcase-item">
@@ -340,7 +359,24 @@ footer .foot-line{margin:4px 0}
       </figure>
       <figure class="showcase-item wide">
         <img src="assets/coat-switch.gif" alt="五套毛色循环切换演示：奶油、橘猫、奶牛猫、黑猫、白猫" loading="lazy">
-        <figcaption>毛色切换演示（真实 PetView 渲染）：右键「外观 → 毛色」即可即时切换，右侧高亮当前毛色，五套毛色自动循环展示。</figcaption>
+        <figcaption>毛色切换演示（真实 PetView 渲染）：在设置窗口「心情与外观 → 毛色」即时切换，五套毛色自动循环展示。</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 设置窗口 ===== -->
+<section class="section" id="settings">
+  <div class="container">
+    <div class="section-head">
+      <div class="kicker">Settings</div>
+      <h2>一个像 macOS 系统设置的设置窗口</h2>
+      <p>低频选项都收进了这扇原生侧栏窗口：左侧六个分区、右侧圆角分组卡片，开关与下拉沿用系统控件；拖动上下边缘就能调高度，内容布局会跟着伸展，自定义图片管理也直接嵌在「自定义图片」页，不再另开弹窗。</p>
+    </div>
+    <div class="showcase">
+      <figure class="showcase-item wide">
+        <img src="assets/settings-window.png" alt="macOS 系统设置风格的 DeskPet 设置窗口：左侧心情与外观、自定义图片、桌面行为、专注与提醒、通知、通用六个分区，右侧圆角分组卡片" loading="lazy">
+        <figcaption>设置窗口（<code>⌘,</code>）：心情与外观、自定义图片、桌面行为、专注与提醒、通知、通用。窗口支持高度拖拽调整，每个页面直接从分组卡片开始；右上角通知页默认关闭系统通知，只在主动开启时申请权限。</figcaption>
       </figure>
     </div>
   </div>
@@ -395,7 +431,7 @@ footer .foot-line{margin:4px 0}
     <div class="section-head">
       <div class="kicker">Weekly mood</div>
       <h2>它替你过星期几</h2>
-      <p>默认开启「每日自动情绪」，按星期自动落到对应档位；右键菜单里可以随时切换或关掉改成手动模式。</p>
+      <p>默认开启「每日自动情绪」，按星期自动落到对应档位；设置窗口「心情与外观」里可以随时切换或关掉改成手动模式。</p>
     </div>
     <div class="week">
       <div class="day"><div class="day-name">周一</div><div class="day-mood"><span class="mood-dot" style="background:#9C8AD6"></span><span>非常悲伤</span></div></div>
@@ -448,7 +484,7 @@ footer .foot-line{margin:4px 0}
           <li>小猫会直接出现在桌面右下角，Dock 里没有图标</li>
           <li>按住左键拖动，放到哪就停在哪</li>
           <li>左键点一下是摸摸头；<b>右键</b>打开菜单</li>
-          <li>右键菜单里可以切换语言、毛色、大小、情绪、重置位置、退出</li>
+          <li>右键菜单只保留高频操作（摸摸头、番茄钟、贴边/去散步、设置、重置位置、退出）；点「设置…」或按 ⌘, 打开 macOS 系统设置风格的侧栏窗口（可拖动上下边缘调高度），统一管理心情外观、自定义图片、桌面行为、专注提醒、系统通知与语言</li>
           <li>想卸载：把「应用程序」里的 DeskPet 拖进废纸篓即可</li>
         </ul>
         <div class="aside-cta">
@@ -463,7 +499,7 @@ footer .foot-line{margin:4px 0}
 <section class="section" id="privacy">
   <div class="container">
     <div class="privacy">
-      <h2>🔐 关于隐私，它什么都不碰</h2>
+      <h2>🔐 关于隐私，它只做最少的事</h2>
       <p class="privacy-sub">这个项目没有服务器、没有统计、没有账号。代码全部开源，欢迎任何人审计。</p>
       <div class="privacy-grid">
         <div class="privacy-item">
@@ -471,16 +507,16 @@ footer .foot-line{margin:4px 0}
           <p>没有任何网络请求代码，断网也照常运行。</p>
         </div>
         <div class="privacy-item">
-          <div class="p-head"><span>📁</span><span>不读本地文件</span></div>
-          <p>不访问桌面、文档、下载等任何目录。</p>
+          <div class="p-head"><span>📁</span><span>不主动读文件</span></div>
+          <p>不会扫描任何目录；只读取你在设置窗口「自定义图片」页里主动添加的图片，绝不上传。</p>
         </div>
         <div class="privacy-item">
-          <div class="p-head"><span>🛡</span><span>不申请系统权限</span></div>
-          <p>不用摄像头、麦克风、通讯录、辅助功能、定位。</p>
+          <div class="p-head"><span>🛡</span><span>默认不申请系统权限</span></div>
+          <p>不用摄像头、麦克风、通讯录、辅助功能、定位；macOS 通知权限仅在「通知」页主动开启系统通知时请求，默认关闭。</p>
         </div>
         <div class="privacy-item">
-          <div class="p-head"><span>📍</span><span>唯一记录：系统偏好</span></div>
-          <p>只把大小、位置、情绪保存在系统偏好 <code>~/Library/Preferences/com.allenwei777.deskpet.plist</code>，每个用户各存各的。</p>
+          <div class="p-head"><span>📍</span><span>只写本机小文件</span></div>
+          <p>偏好保存在 <code>~/Library/Preferences/com.allenwei777.deskpet.plist</code>；只有添加自定义图片时才把图库图片压缩保存到 <code>~/Library/Application Support/DeskPet/custom-images/</code>，并用 <code>custom-images.json</code> 记录情绪分配，恢复默认猫咪即删除整个图库。</p>
         </div>
       </div>
     </div>

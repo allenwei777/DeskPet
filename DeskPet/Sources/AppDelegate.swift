@@ -1,4 +1,5 @@
 import AppKit
+import UserNotifications
 
 final class PetWindow: NSWindow {
     // 无边框窗口默认不接受点击，重写后鼠标事件才能进来
@@ -24,6 +25,8 @@ enum WindowPrefs {
     /// 绘制用的设计坐标系：所有绘制都基于 200×200，窗口大小 = 200 × scale
     static let designSize = NSSize(width: 200, height: 200)
     static let defaultScale: CGFloat = 1.0
+    /// 大小菜单与设置窗口共用的档位
+    static let scalePresets: [CGFloat] = [0.5, 0.7, 1.0, 1.4, 1.8]
 
     private static let scaleKey = "deskpet.window.scale"
     private static let originXKey = "deskpet.window.origin.x"
@@ -220,45 +223,47 @@ enum WindowPrefs {
     }
 
     /// 顺时针绕屏幕可见区域边缘前进一小步（蠕动攀爬用）：到角落后切换到下一条边，不原路折返。
-    /// 顺序为 底边（向右）→ 右边（向上）→ 顶边（向左）→ 左边（向下）→ 底边。
+    /// 真正的视觉顺时针：底边向左 → 左边向上 → 顶边向右 → 右边向下 → 回到底边。
     static func advanceAroundPerimeter(origin: NSPoint, edge: SeatEdge, distance: CGFloat,
                                        size: NSSize, visibleFrame: NSRect) -> (origin: NSPoint, edge: SeatEdge) {
         let step = abs(distance)
         switch edge {
         case .bottom:
-            let maxX = max(visibleFrame.minX, visibleFrame.maxX - size.width)
-            let x = origin.x + step
-            if x >= maxX {
-                let corner = NSRect(origin: NSPoint(x: maxX, y: origin.y), size: size)
-                return (originFor(edge: .right, frame: corner, visibleFrame: visibleFrame), .right)
+            let minX = visibleFrame.minX
+            let x = origin.x - step
+            if x <= minX {
+                let corner = NSRect(origin: NSPoint(x: minX, y: origin.y), size: size)
+                return (originFor(edge: .left, frame: corner, visibleFrame: visibleFrame), .left)
             }
             return (originFor(edge: .bottom, frame: NSRect(origin: NSPoint(x: x, y: origin.y), size: size),
                               visibleFrame: visibleFrame), .bottom)
-        case .right:
+        case .left:
             let maxY = max(visibleFrame.minY, visibleFrame.maxY - size.height)
             let y = origin.y + step
             if y >= maxY {
                 let corner = NSRect(origin: NSPoint(x: origin.x, y: maxY), size: size)
                 return (originFor(edge: .top, frame: corner, visibleFrame: visibleFrame), .top)
             }
-            return (originFor(edge: .right, frame: NSRect(origin: NSPoint(x: origin.x, y: y), size: size),
-                              visibleFrame: visibleFrame), .right)
+            return (originFor(edge: .left, frame: NSRect(origin: NSPoint(x: origin.x, y: y), size: size),
+                              visibleFrame: visibleFrame), .left)
         case .top:
-            let x = origin.x - step
-            if x <= visibleFrame.minX {
-                let corner = NSRect(origin: NSPoint(x: visibleFrame.minX, y: origin.y), size: size)
-                return (originFor(edge: .left, frame: corner, visibleFrame: visibleFrame), .left)
+            let maxX = max(visibleFrame.minX, visibleFrame.maxX - size.width)
+            let x = origin.x + step
+            if x >= maxX {
+                let corner = NSRect(origin: NSPoint(x: maxX, y: origin.y), size: size)
+                return (originFor(edge: .right, frame: corner, visibleFrame: visibleFrame), .right)
             }
             return (originFor(edge: .top, frame: NSRect(origin: NSPoint(x: x, y: origin.y), size: size),
                               visibleFrame: visibleFrame), .top)
-        case .left:
+        case .right:
+            let minY = visibleFrame.minY
             let y = origin.y - step
-            if y <= visibleFrame.minY {
-                let corner = NSRect(origin: NSPoint(x: origin.x, y: visibleFrame.minY), size: size)
+            if y <= minY {
+                let corner = NSRect(origin: NSPoint(x: origin.x, y: minY), size: size)
                 return (originFor(edge: .bottom, frame: corner, visibleFrame: visibleFrame), .bottom)
             }
-            return (originFor(edge: .left, frame: NSRect(origin: NSPoint(x: origin.x, y: y), size: size),
-                              visibleFrame: visibleFrame), .left)
+            return (originFor(edge: .right, frame: NSRect(origin: NSPoint(x: origin.x, y: y), size: size),
+                              visibleFrame: visibleFrame), .right)
         }
     }
 }
@@ -298,6 +303,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         self.window = window
         self.petView = petView
+        // 允许应用在前台时也显示系统通知横幅（仅用户开启系统通知后才会发送）
+        UNUserNotificationCenter.current().delegate = self
         // 切换分辨率、插拔显示器或菜单栏/Dock 变化后，把宠物重新归位到可见屏幕
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
@@ -316,5 +323,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
+    }
+}
+
+
+extension AppDelegate: UNUserNotificationCenterDelegate {
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound])
     }
 }

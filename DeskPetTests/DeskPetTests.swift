@@ -1,4 +1,5 @@
 import XCTest
+import AppKit
 @testable import DeskPet
 
 final class MoodTests: XCTestCase {
@@ -151,54 +152,55 @@ final class EdgeCrawlTests: XCTestCase {
     private let windowSize = NSSize(width: 200, height: 200)
 
     func testAdvanceAroundPerimeterStepsClockwise() {
+        // Visual clockwise: bottom moves left, left moves up, top moves right, right moves down.
         let bottom = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: 300, y: 64), edge: .bottom,
                                                         distance: 20, size: windowSize, visibleFrame: visible)
-        XCTAssertEqual(bottom.origin, NSPoint(x: 320, y: 64))
+        XCTAssertEqual(bottom.origin, NSPoint(x: 280, y: 64))
         XCTAssertEqual(bottom.edge, .bottom)
-
-        let right = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: 1240, y: 300), edge: .right,
-                                                       distance: 20, size: windowSize, visibleFrame: visible)
-        XCTAssertEqual(right.origin, NSPoint(x: 1240, y: 320))
-        XCTAssertEqual(right.edge, .right)
-
-        let top = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: 700, y: 664), edge: .top,
-                                                     distance: 20, size: windowSize, visibleFrame: visible)
-        XCTAssertEqual(top.origin, NSPoint(x: 680, y: 664))
-        XCTAssertEqual(top.edge, .top)
 
         let left = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: 0, y: 400), edge: .left,
                                                       distance: 20, size: windowSize, visibleFrame: visible)
-        XCTAssertEqual(left.origin, NSPoint(x: 0, y: 380))
+        XCTAssertEqual(left.origin, NSPoint(x: 0, y: 420))
         XCTAssertEqual(left.edge, .left)
+
+        let top = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: 700, y: 664), edge: .top,
+                                                     distance: 20, size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(top.origin, NSPoint(x: 720, y: 664))
+        XCTAssertEqual(top.edge, .top)
+
+        let right = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: 1240, y: 300), edge: .right,
+                                                       distance: 20, size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(right.origin, NSPoint(x: 1240, y: 280))
+        XCTAssertEqual(right.edge, .right)
     }
 
-    func testAdvanceAroundPerimeterTurnsAtEachCorner() {
+    func testAdvanceAroundPerimeterTurnsAtEachCornerClockwise() {
         let maxX = visible.maxX - windowSize.width
         let maxY = visible.maxY - windowSize.height
 
-        let bottomToRight = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: maxX, y: visible.minY),
-                                                               edge: .bottom, distance: 20,
-                                                               size: windowSize, visibleFrame: visible)
-        XCTAssertEqual(bottomToRight.origin, NSPoint(x: maxX, y: visible.minY))
-        XCTAssertEqual(bottomToRight.edge, .right)
-
-        let rightToTop = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: maxX, y: maxY),
-                                                            edge: .right, distance: 20,
-                                                            size: windowSize, visibleFrame: visible)
-        XCTAssertEqual(rightToTop.origin, NSPoint(x: maxX, y: maxY))
-        XCTAssertEqual(rightToTop.edge, .top)
-
-        let topToLeft = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: visible.minX, y: maxY),
-                                                           edge: .top, distance: 20,
-                                                           size: windowSize, visibleFrame: visible)
-        XCTAssertEqual(topToLeft.origin, NSPoint(x: visible.minX, y: maxY))
-        XCTAssertEqual(topToLeft.edge, .left)
-
-        let leftToBottom = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: visible.minX, y: visible.minY),
-                                                              edge: .left, distance: 20,
+        let bottomToLeft = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: visible.minX, y: visible.minY),
+                                                              edge: .bottom, distance: 20,
                                                               size: windowSize, visibleFrame: visible)
-        XCTAssertEqual(leftToBottom.origin, NSPoint(x: visible.minX, y: visible.minY))
-        XCTAssertEqual(leftToBottom.edge, .bottom)
+        XCTAssertEqual(bottomToLeft.origin, NSPoint(x: visible.minX, y: visible.minY))
+        XCTAssertEqual(bottomToLeft.edge, .left)
+
+        let leftToTop = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: visible.minX, y: maxY),
+                                                           edge: .left, distance: 20,
+                                                           size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(leftToTop.origin, NSPoint(x: visible.minX, y: maxY))
+        XCTAssertEqual(leftToTop.edge, .top)
+
+        let topToRight = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: maxX, y: maxY),
+                                                            edge: .top, distance: 20,
+                                                            size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(topToRight.origin, NSPoint(x: maxX, y: maxY))
+        XCTAssertEqual(topToRight.edge, .right)
+
+        let rightToBottom = WindowPrefs.advanceAroundPerimeter(origin: NSPoint(x: maxX, y: visible.minY),
+                                                               edge: .right, distance: 20,
+                                                               size: windowSize, visibleFrame: visible)
+        XCTAssertEqual(rightToBottom.origin, NSPoint(x: maxX, y: visible.minY))
+        XCTAssertEqual(rightToBottom.edge, .bottom)
     }
 
     func testPerimeterLoopVisitsAllEdgesAndStaysOnEdge() {
@@ -877,6 +879,14 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(en.moodTitle(.calm), "Calm")
         XCTAssertEqual(zh.quit, "退出")
         XCTAssertEqual(en.quit, "Quit")
+        XCTAssertEqual(zh.edgeClimbing, "去散步")
+        XCTAssertEqual(en.edgeClimbing, "Go for a walk")
+        XCTAssertEqual(zh.edgeClimbingStop, "歇会")
+        XCTAssertEqual(en.edgeClimbingStop, "Take a break")
+        XCTAssertEqual(zh.edgeClimbStartedBubble, "去散步啦～")
+        XCTAssertEqual(en.edgeClimbStartedBubble, "Out for a walk~")
+        XCTAssertEqual(zh.edgeClimbStoppedBubble, "歇会儿～")
+        XCTAssertEqual(en.edgeClimbStoppedBubble, "Taking a break~")
         XCTAssertEqual(zh.crawlSpeedPresetTitle(0.6), "慢（0.6×）")
         XCTAssertEqual(en.crawlSpeedPresetTitle(0.6), "Slow (0.6×)")
         XCTAssertEqual(zh.crawlSpeedPresetTitle(1.0), "标准（1×）")
@@ -910,7 +920,8 @@ final class LocalizationTests: XCTestCase {
     func testEnglishMenuStringsAvoidChineseCharacters() {
         let en = Strings(language: .english)
         let values = [
-            en.weeklySchedule, en.edgeSitting, en.edgeClimbing, en.crawlSpeed,
+            en.weeklySchedule, en.edgeSitting, en.edgeClimbing, en.edgeClimbingStop,
+            en.edgeClimbStartedBubble, en.edgeClimbStoppedBubble, en.crawlSpeed,
             en.patHead, en.setMoodTest, en.appearance, en.size,
             en.resetPosition, en.quit, en.focusFinishedBubble, en.restFinishedBubble,
             en.pomodoroPausedBubble, en.pomodoroStoppedBubble, en.sittingReminderEnable,
@@ -1334,5 +1345,471 @@ final class ScreenRecoveryGeometryTests: XCTestCase {
         let size = NSSize(width: 200, height: 200)
         XCTAssertEqual(WindowPrefs.clampedOrigin(origin: NSPoint(x: 500, y: 500), size: size, visibleFrame: tiny),
                        NSPoint(x: 10, y: 20))
+    }
+}
+
+final class CustomPetImageTests: XCTestCase {
+    private func makeTemporaryDirectory() -> URL {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("deskpet-custom-image-tests-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        return dir
+    }
+
+    private func makePNGData(color: NSColor, width: Int = 40, height: Int = 40) -> Data {
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height,
+                                   bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                   colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        rep.size = NSSize(width: width, height: height)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)!
+        color.setFill()
+        NSBezierPath(rect: NSRect(x: 0, y: 0, width: width, height: height)).fill()
+        NSGraphicsContext.restoreGraphicsState()
+        return rep.representation(using: .png, properties: [:])!
+    }
+
+    private func makeItem(id: String, data: Data) -> CustomPetImageLibraryItem {
+        CustomPetImageLibraryItem(id: id, data: data, image: NSImage(data: data)!)
+    }
+
+    private func writeTestPNG(width: Int, height: Int, to url: URL) {
+        try! makePNGData(color: .systemOrange, width: width, height: height).write(to: url)
+    }
+
+    private func writeTransparentTestPNG(width: Int, height: Int, opaqueRect: CGRect, to url: URL) {
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height,
+                                   bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                   colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        rep.size = NSSize(width: width, height: height)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)!
+        let cg = NSGraphicsContext.current!.cgContext
+        cg.clear(CGRect(x: 0, y: 0, width: width, height: height))
+        NSColor.systemOrange.setFill()
+        NSBezierPath(rect: opaqueRect).fill()
+        NSGraphicsContext.restoreGraphicsState()
+        try! rep.representation(using: .png, properties: [:])!.write(to: url)
+    }
+
+    func testFitWideImagePreservesAspectAndBottomAlignment() {
+        let bounds = CGRect(x: 32, y: 26, width: 136, height: 136)
+        let rect = CustomPetImageFit.rect(sourceSize: CGSize(width: 200, height: 100), in: bounds)
+        XCTAssertEqual(rect.width, 136, accuracy: 0.001)
+        XCTAssertEqual(rect.height, 68, accuracy: 0.001)
+        XCTAssertEqual(rect.midX, bounds.midX, accuracy: 0.001)
+        XCTAssertEqual(rect.minY, bounds.minY, accuracy: 0.001)
+    }
+
+    func testFitTallImagePreservesAspectAndBottomAlignment() {
+        let bounds = CGRect(x: 32, y: 26, width: 136, height: 136)
+        let rect = CustomPetImageFit.rect(sourceSize: CGSize(width: 100, height: 200), in: bounds)
+        XCTAssertEqual(rect.width, 68, accuracy: 0.001)
+        XCTAssertEqual(rect.height, 136, accuracy: 0.001)
+        XCTAssertEqual(rect.midX, bounds.midX, accuracy: 0.001)
+        XCTAssertEqual(rect.minY, bounds.minY, accuracy: 0.001)
+    }
+
+    func testFitSquareImageFillsBounds() {
+        let bounds = CGRect(x: 32, y: 26, width: 136, height: 136)
+        let rect = CustomPetImageFit.rect(sourceSize: CGSize(width: 512, height: 512), in: bounds)
+        XCTAssertEqual(rect, bounds)
+    }
+
+    func testFitRejectsZeroOrNegativeSizes() {
+        let bounds = CGRect(x: 0, y: 0, width: 136, height: 136)
+        XCTAssertEqual(CustomPetImageFit.rect(sourceSize: .zero, in: bounds), .zero)
+        XCTAssertEqual(CustomPetImageFit.rect(sourceSize: CGSize(width: -10, height: 20), in: bounds), .zero)
+        XCTAssertEqual(CustomPetImageFit.rect(sourceSize: CGSize(width: 20, height: 20),
+                                               in: CGRect(x: 0, y: 0, width: 0, height: 136)), .zero)
+    }
+
+    func testNormalizesAndDownscalesToPNG() {
+        let dir = makeTemporaryDirectory()
+        let source = dir.appendingPathComponent("source.png")
+        writeTestPNG(width: 160, height: 80, to: source)
+
+        let data = CustomPetImageStore.normalizedPNGData(from: source, maxPixelSize: 64)
+        XCTAssertNotNil(data)
+        let rep = NSBitmapImageRep(data: data!)
+        XCTAssertEqual(rep?.pixelsWide, 64)
+        XCTAssertEqual(rep?.pixelsHigh, 32)
+        XCTAssertGreaterThan(data?.count ?? 0, 0)
+    }
+
+    func testNormalizesAndTrimsTransparentMargins() {
+        let dir = makeTemporaryDirectory()
+        let source = dir.appendingPathComponent("padded.png")
+        writeTransparentTestPNG(width: 100, height: 100,
+                                opaqueRect: CGRect(x: 35, y: 40, width: 30, height: 20),
+                                to: source)
+        let data = CustomPetImageStore.normalizedPNGData(from: source, maxPixelSize: 100)
+        XCTAssertNotNil(data)
+        let rep = NSBitmapImageRep(data: data!)
+        XCTAssertEqual(rep?.pixelsWide, 30)
+        XCTAssertEqual(rep?.pixelsHigh, 20)
+    }
+
+    func testNormalizesRejectsFullyTransparentImage() {
+        let dir = makeTemporaryDirectory()
+        let transparent = dir.appendingPathComponent("transparent.png")
+        writeTransparentTestPNG(width: 32, height: 32, opaqueRect: .zero, to: transparent)
+        XCTAssertNil(CustomPetImageStore.normalizedPNGData(from: transparent))
+    }
+
+    func testIsValidItemIDRejectsPathTraversalAndSeparators() {
+        XCTAssertTrue(CustomPetImageStore.isValidItemID("img-123_abc"))
+        XCTAssertTrue(CustomPetImageStore.isValidItemID("legacy-1"))
+        XCTAssertFalse(CustomPetImageStore.isValidItemID(""))
+        XCTAssertFalse(CustomPetImageStore.isValidItemID("../evil"))
+        XCTAssertFalse(CustomPetImageStore.isValidItemID("a/b"))
+        XCTAssertFalse(CustomPetImageStore.isValidItemID("a\\b"))
+        XCTAssertFalse(CustomPetImageStore.isValidItemID("a b"))
+        XCTAssertFalse(CustomPetImageStore.isValidItemID(String(repeating: "a", count: 81)))
+    }
+
+    func testSaveAndLoadLibraryWithReusedImageForSeveralMoods() {
+        let dir = makeTemporaryDirectory()
+        let dataA = makePNGData(color: .systemOrange, width: 30, height: 24)
+        let dataB = makePNGData(color: .systemBlue, width: 20, height: 30)
+        let library = CustomPetImageLibrary(
+            items: [makeItem(id: "img-a", data: dataA), makeItem(id: "img-b", data: dataB)],
+            assignments: [.happy: "img-a", .sad: "img-b", .calm: "img-a"]
+        )
+        XCTAssertTrue(CustomPetImageStore.saveLibrary(library, in: dir))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: CustomPetImageStore.manifestURL(in: dir).path))
+
+        let loaded = CustomPetImageStore.loadLibrary(in: dir)
+        XCTAssertEqual(loaded.items.map { $0.id }, ["img-a", "img-b"])
+        XCTAssertEqual(loaded.items[0].data, dataA)
+        XCTAssertEqual(loaded.items[1].data, dataB)
+        XCTAssertEqual(loaded.assignments, [.happy: "img-a", .sad: "img-b", .calm: "img-a"])
+        XCTAssertNil(loaded.assignments[.verySad])
+
+        let images = CustomPetImageStore.loadSavedImages(in: dir)
+        XCTAssertEqual(Set(images.keys), Set([Mood.happy, Mood.sad, Mood.calm]))
+        XCTAssertNotNil(images[.happy])
+        XCTAssertNotNil(images[.sad])
+        XCTAssertNotNil(images[.calm])
+    }
+
+    func testSaveLibraryRemovesUnreferencedImagesAndLegacyFiles() {
+        let dir = makeTemporaryDirectory()
+        let dataA = makePNGData(color: .systemOrange)
+        let dataB = makePNGData(color: .systemPurple)
+        let first = CustomPetImageLibrary(
+            items: [makeItem(id: "img-a", data: dataA), makeItem(id: "img-b", data: dataB)],
+            assignments: [.happy: "img-a"]
+        )
+        XCTAssertTrue(CustomPetImageStore.saveLibrary(first, in: dir))
+        // Simulate legacy files present after an older build
+        let legacyData = makePNGData(color: .systemGreen)
+        try! legacyData.write(to: CustomPetImageStore.legacyImageURL(in: dir))
+        try! legacyData.write(to: CustomPetImageStore.legacyPerMoodImageURL(for: .sad, in: dir))
+
+        let second = CustomPetImageLibrary(
+            items: [makeItem(id: "img-b", data: dataB)],
+            assignments: [.calm: "img-b"]
+        )
+        XCTAssertTrue(CustomPetImageStore.saveLibrary(second, in: dir))
+
+        let loaded = CustomPetImageStore.loadLibrary(in: dir)
+        XCTAssertEqual(loaded.items.map { $0.id }, ["img-b"])
+        XCTAssertEqual(loaded.assignments, [.calm: "img-b"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.itemURL(id: "img-a", in: dir).path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: CustomPetImageStore.itemURL(id: "img-b", in: dir).path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.legacyImageURL(in: dir).path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.legacyPerMoodImageURL(for: .sad, in: dir).path))
+    }
+
+    func testLibraryLoadIgnoresInvalidItemsAndDanglingAssignments() {
+        let dir = makeTemporaryDirectory()
+        let data = makePNGData(color: .systemOrange)
+        let library = CustomPetImageLibrary(
+            items: [makeItem(id: "img-ok", data: data), makeItem(id: "../bad", data: data)],
+            assignments: [.happy: "img-ok", .sad: "missing-id"]
+        )
+        XCTAssertTrue(CustomPetImageStore.saveLibrary(library, in: dir))
+        let loaded = CustomPetImageStore.loadLibrary(in: dir)
+        XCTAssertEqual(loaded.items.map { $0.id }, ["img-ok"])
+        XCTAssertEqual(loaded.assignments, [.happy: "img-ok"])
+        XCTAssertNil(loaded.assignments[.sad])
+    }
+
+    func testLegacySingleImageMapsToAllMoodsAndMigratesOnSave() {
+        let dir = makeTemporaryDirectory()
+        let legacyData = makePNGData(color: .systemGreen, width: 24, height: 24)
+        try! legacyData.write(to: CustomPetImageStore.legacyImageURL(in: dir))
+
+        let loaded = CustomPetImageStore.loadLibrary(in: dir)
+        XCTAssertEqual(loaded.items.count, 1)
+        XCTAssertEqual(loaded.items[0].data, legacyData)
+        XCTAssertEqual(loaded.assignments.count, Mood.allCases.count)
+        for mood in Mood.allCases {
+            XCTAssertEqual(loaded.assignments[mood], loaded.items[0].id)
+        }
+        let images = CustomPetImageStore.loadSavedImages(in: dir)
+        XCTAssertEqual(images.count, Mood.allCases.count)
+
+        XCTAssertTrue(CustomPetImageStore.saveLibrary(loaded, in: dir))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.legacyImageURL(in: dir).path))
+        let reloaded = CustomPetImageStore.loadLibrary(in: dir)
+        XCTAssertEqual(reloaded.items.count, 1)
+        XCTAssertEqual(reloaded.assignments.count, Mood.allCases.count)
+    }
+
+    func testLegacyPerMoodFilesMigrateAndDeduplicateIdenticalData() {
+        let dir = makeTemporaryDirectory()
+        let dataA = makePNGData(color: .systemOrange)
+        let dataB = makePNGData(color: .systemBlue)
+        try! dataA.write(to: CustomPetImageStore.legacyPerMoodImageURL(for: .happy, in: dir))
+        try! dataA.write(to: CustomPetImageStore.legacyPerMoodImageURL(for: .superHappy, in: dir))
+        try! dataB.write(to: CustomPetImageStore.legacyPerMoodImageURL(for: .calm, in: dir))
+
+        let loaded = CustomPetImageStore.loadLibrary(in: dir)
+        XCTAssertEqual(loaded.items.count, 2)
+        XCTAssertEqual(loaded.assignments[.happy], loaded.assignments[.superHappy])
+        XCTAssertNotEqual(loaded.assignments[.happy], loaded.assignments[.calm])
+        XCTAssertNil(loaded.assignments[.sad])
+        XCTAssertNil(loaded.assignments[.verySad])
+    }
+
+    func testSaveLibraryFailsWhenDirectoryIsAFile() {
+        let dir = makeTemporaryDirectory()
+        let notDirectory = dir.appendingPathComponent("not-a-directory")
+        try! Data("x".utf8).write(to: notDirectory)
+        let library = CustomPetImageLibrary(
+            items: [makeItem(id: "img-a", data: makePNGData(color: .systemOrange))],
+            assignments: [.happy: "img-a"]
+        )
+        XCTAssertFalse(CustomPetImageStore.saveLibrary(library, in: notDirectory))
+    }
+
+    func testRemoveAllSavedImagesClearsLibraryManifestAndLegacy() {
+        let dir = makeTemporaryDirectory()
+        let data = makePNGData(color: .systemOrange)
+        let library = CustomPetImageLibrary(
+            items: [makeItem(id: "img-a", data: data)],
+            assignments: [.happy: "img-a"]
+        )
+        XCTAssertTrue(CustomPetImageStore.saveLibrary(library, in: dir))
+        try! data.write(to: CustomPetImageStore.legacyImageURL(in: dir))
+
+        CustomPetImageStore.removeAllSavedImages(in: dir)
+        XCTAssertTrue(CustomPetImageStore.loadLibrary(in: dir).items.isEmpty)
+        XCTAssertTrue(CustomPetImageStore.loadSavedImages(in: dir).isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.libraryDirectoryURL(in: dir).path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.manifestURL(in: dir).path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.legacyImageURL(in: dir).path))
+    }
+
+    func testAddItemsPersistsImmediatelyWithoutChangingSavedAssignments() {
+        let dir = makeTemporaryDirectory()
+        let dataA = makePNGData(color: .systemOrange, width: 30, height: 24)
+        let dataB = makePNGData(color: .systemBlue, width: 24, height: 30)
+        let dataC = makePNGData(color: .systemTeal, width: 28, height: 28)
+        let initial = CustomPetImageLibrary(
+            items: [makeItem(id: "img-a", data: dataA)],
+            assignments: [.happy: "img-a", .calm: "img-a"]
+        )
+        XCTAssertTrue(CustomPetImageStore.saveLibrary(initial, in: dir))
+
+        XCTAssertTrue(CustomPetImageStore.addItems([
+            makeItem(id: "img-b", data: dataB),
+            makeItem(id: "img-c", data: dataC)
+        ], in: dir))
+
+        let loaded = CustomPetImageStore.loadLibrary(in: dir)
+        XCTAssertEqual(loaded.items.map { $0.id }, ["img-a", "img-b", "img-c"])
+        XCTAssertEqual(loaded.items[1].data, dataB)
+        XCTAssertEqual(loaded.items[2].data, dataC)
+        XCTAssertEqual(loaded.assignments, [.happy: "img-a", .calm: "img-a"])
+        XCTAssertNil(loaded.assignments[.sad])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: CustomPetImageStore.itemURL(id: "img-b", in: dir).path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: CustomPetImageStore.itemURL(id: "img-c", in: dir).path))
+        XCTAssertEqual(Set(CustomPetImageStore.loadSavedImages(in: dir).keys), Set([Mood.happy, Mood.calm]))
+    }
+
+    func testAddItemsMigratesLegacyLibraryAndKeepsLegacyAssignments() {
+        let dir = makeTemporaryDirectory()
+        let legacyData = makePNGData(color: .systemGreen, width: 24, height: 24)
+        let newData = makePNGData(color: .systemPurple, width: 26, height: 22)
+        try! legacyData.write(to: CustomPetImageStore.legacyImageURL(in: dir))
+
+        XCTAssertTrue(CustomPetImageStore.addItems([makeItem(id: "img-new", data: newData)], in: dir))
+
+        let loaded = CustomPetImageStore.loadLibrary(in: dir)
+        XCTAssertEqual(loaded.items.count, 2)
+        XCTAssertEqual(loaded.items.last?.id, "img-new")
+        XCTAssertEqual(loaded.items.last?.data, newData)
+        XCTAssertEqual(loaded.assignments.count, Mood.allCases.count)
+        let legacyID = loaded.assignments[.happy]
+        XCTAssertNotNil(legacyID)
+        XCTAssertNotEqual(legacyID, "img-new")
+        for mood in Mood.allCases {
+            XCTAssertEqual(loaded.assignments[mood], legacyID)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.legacyImageURL(in: dir).path))
+    }
+
+    func testAddItemsRejectsInvalidIDsWithoutWriting() {
+        let dir = makeTemporaryDirectory()
+        let data = makePNGData(color: .systemOrange)
+        XCTAssertFalse(CustomPetImageStore.addItems([makeItem(id: "../bad", data: data)], in: dir))
+        XCTAssertTrue(CustomPetImageStore.loadLibrary(in: dir).items.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.manifestURL(in: dir).path))
+    }
+
+    func testAddItemsRollsBackWrittenFilesWhenManifestOrFileWriteFails() {
+        let dir = makeTemporaryDirectory()
+        let dataA = makePNGData(color: .systemOrange)
+        let dataB = makePNGData(color: .systemBlue)
+        let dataC = makePNGData(color: .systemTeal)
+        XCTAssertTrue(CustomPetImageStore.saveLibrary(
+            CustomPetImageLibrary(items: [makeItem(id: "img-a", data: dataA)], assignments: [.happy: "img-a"]),
+            in: dir
+        ))
+        // Make one destination path a directory so writing that PNG fails after an earlier item succeeds
+        let blockedURL = CustomPetImageStore.itemURL(id: "img-blocked", in: dir)
+        try! FileManager.default.createDirectory(at: blockedURL, withIntermediateDirectories: true)
+
+        XCTAssertFalse(CustomPetImageStore.addItems([
+            makeItem(id: "img-first", data: dataB),
+            makeItem(id: "img-blocked", data: dataC)
+        ], in: dir))
+
+        let loaded = CustomPetImageStore.loadLibrary(in: dir)
+        XCTAssertEqual(loaded.items.map { $0.id }, ["img-a"])
+        XCTAssertEqual(loaded.assignments, [.happy: "img-a"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.itemURL(id: "img-first", in: dir).path))
+    }
+
+    func testCustomImageStringsAndAccessibilityValue() {
+        let zh = Strings(language: .simplifiedChinese)
+        let en = Strings(language: .english)
+        XCTAssertEqual(en.chooseCustomImage, "Custom Images…")
+        XCTAssertEqual(zh.chooseCustomImage, "自定义图片…")
+        XCTAssertEqual(en.useBuiltInCat, "Use Built-in Cat")
+        XCTAssertEqual(zh.useBuiltInCat, "恢复默认猫咪")
+        XCTAssertEqual(en.customImageEditorTitle, "Custom Pet Images")
+        XCTAssertEqual(zh.customImageEditorTitle, "自定义宠物图片")
+        XCTAssertEqual(en.customImageEditorHint, "Switch moods at the top, click an image to set it for the current mood, or right-click any image to assign it to any mood.")
+        XCTAssertEqual(zh.customImageEditorHint, "顶部切换心情，点击图库图片可设为当前情绪的图片，右键可设置成任意情绪的图片。")
+        XCTAssertEqual(en.customImageEditorCurrentImageLabel(.happy), "Happy · Current image")
+        XCTAssertEqual(zh.customImageEditorCurrentImageLabel(.happy), "快乐 · 当前图片")
+        XCTAssertEqual(en.customImageEditorClearCurrentButton, "Use Built-in Cat for This Mood")
+        XCTAssertEqual(zh.customImageEditorClearCurrentButton, "此情绪使用内置猫咪")
+        XCTAssertEqual(en.customImageEditorLibraryTitle(count: 3), "Image Library (3)")
+        XCTAssertEqual(zh.customImageEditorLibraryTitle(count: 3), "图片库（3）")
+        XCTAssertEqual(en.customImageEditorAddButton, "Add Images…")
+        XCTAssertEqual(en.customImageEditorLibraryHint, "Click an image to set it for the current mood, or right-click to assign it to any mood. Added images are saved immediately; mood assignments take effect when you click Save Changes.")
+        XCTAssertEqual(zh.customImageEditorLibraryHint, "点击图片设为当前情绪的图片，右键可设为任意情绪；添加图片会立即保存到图库，情绪分配点「保存更改」后生效。")
+        XCTAssertEqual(zh.customImageEditorAddButton, "添加图片…")
+        XCTAssertEqual(en.customImageEditorSetAsHeader, "Set as Mood Image")
+        XCTAssertEqual(en.customImageEditorAssignToMood(.happy), "Set as Happy image")
+        XCTAssertEqual(zh.customImageEditorAssignToMood(.happy), "设为「快乐」图片")
+        XCTAssertEqual(en.customImageEditorRemoveFromLibrary, "Remove from Library")
+        XCTAssertEqual(zh.customImageEditorRemoveFromLibrary, "从图库移除")
+        XCTAssertEqual(en.customImageEditorImportSkipped(count: 2), "Skipped 2 unreadable image(s).")
+        XCTAssertEqual(en.customImageAppliedBubble, "Custom images updated~")
+        XCTAssertEqual(en.customImageFailedBubble, "Couldn't read that image, try another~")
+        XCTAssertEqual(en.customImageSaveFailedBubble, "Couldn't save the images, try again~")
+        XCTAssertEqual(en.petAccessibilityValue(mood: .happy, coat: .cream, isResting: false, hasCustomImage: true),
+                       "Custom image, Mood: Happy")
+        XCTAssertEqual(zh.petAccessibilityValue(mood: .verySad, coat: .cream, isResting: true, hasCustomImage: true),
+                       "自定义图片，心情：正在打盹")
+        XCTAssertTrue(en.petAccessibilityHelp.contains("custom image"))
+        XCTAssertTrue(zh.petAccessibilityHelp.contains("自定义图片"))
+    }
+}
+
+final class PetSettingsTests: XCTestCase {
+    func testSettingsStringsAreBilingual() {
+        let zh = Strings(language: .simplifiedChinese)
+        let en = Strings(language: .english)
+        XCTAssertEqual(en.settingsTitle, "Settings…")
+        XCTAssertEqual(zh.settingsTitle, "设置…")
+        XCTAssertEqual(en.settingsWindowTitle, "DeskPet Settings")
+        XCTAssertEqual(zh.settingsTabMoodAppearance, "心情与外观")
+        XCTAssertEqual(en.settingsTabMoodAppearance, "Mood & Appearance")
+        XCTAssertEqual(en.settingsTabCustomImages, "Custom Images")
+        XCTAssertEqual(zh.settingsTabCustomImages, "自定义图片")
+        XCTAssertEqual(en.settingsTabDesktop, "Desktop")
+        XCTAssertEqual(en.settingsTabFocus, "Focus & Reminders")
+        XCTAssertEqual(en.settingsTabNotifications, "Notifications")
+        XCTAssertEqual(zh.settingsTabNotifications, "通知")
+        XCTAssertEqual(en.settingsTabGeneral, "General")
+        XCTAssertEqual(en.settingsSectionSystemNotifications, "System Notifications")
+        XCTAssertEqual(en.settingsSystemNotificationsSwitch, "Use system notifications")
+        XCTAssertEqual(en.customImageEditorSaveChangesButton, "Save Changes")
+        XCTAssertEqual(zh.customImageEditorSaveChangesButton, "保存更改")
+        XCTAssertEqual(en.customImageEditorRevertButton, "Revert")
+        XCTAssertEqual(zh.customImageEditorRevertButton, "还原")
+        XCTAssertEqual(SystemNotificationPrefs.enabledKey, "deskpet.notifications.enabled")
+        XCTAssertEqual(en.settingsMoodValue(.happy, value: 70, auto: true), "Happy · 70/100 · auto")
+        XCTAssertEqual(zh.settingsMoodValue(.happy, value: 70, auto: true), "快乐 · 70/100 · 每日自动")
+        XCTAssertEqual(en.settingsMoodValue(.calm, value: 50, auto: false), "Calm · 50/100")
+        XCTAssertEqual(en.settingsSectionMood, "Mood")
+        XCTAssertEqual(en.settingsSectionAppearance, "Appearance")
+        XCTAssertEqual(en.settingsSectionEdge, "Screen Edges")
+        XCTAssertEqual(en.settingsSectionNap, "Doze When Idle")
+        XCTAssertEqual(en.settingsSectionPomodoro, "Pomodoro")
+        XCTAssertEqual(en.settingsSectionSitting, "Sitting Reminder")
+        XCTAssertEqual(en.settingsSectionLanguage, "Language")
+        XCTAssertEqual(en.settingsSectionPosition, "Position")
+        XCTAssertEqual(en.settingsSectionAbout, "About")
+        XCTAssertEqual(en.settingsStatus, "Status")
+        XCTAssertEqual(zh.settingsLanguageLabel, "界面语言")
+        XCTAssertEqual(en.settingsLanguageLabel, "Interface language")
+        XCTAssertEqual(en.settingsPrivacyNote.contains("No network"), true)
+        XCTAssertEqual(zh.settingsPrivacyNote.contains("不联网"), true)
+        XCTAssertEqual(en.pomodoroMenuLabel, "Pomodoro")
+        XCTAssertEqual(zh.sittingReminderLabel, "久坐提醒")
+        XCTAssertEqual(WindowPrefs.scalePresets, [0.5, 0.7, 1.0, 1.4, 1.8])
+        let values = [
+            zh.settingsWindowTitle, en.settingsWindowTitle,
+            zh.settingsTabMoodAppearance, en.settingsTabMoodAppearance,
+            zh.settingsTabCustomImages, en.settingsTabCustomImages,
+            zh.settingsTabDesktop, en.settingsTabDesktop,
+            zh.settingsTabFocus, en.settingsTabFocus,
+            zh.settingsTabNotifications, en.settingsTabNotifications,
+            zh.settingsTabGeneral, en.settingsTabGeneral,
+            zh.settingsPageMoodSubtitle, en.settingsPageMoodSubtitle,
+            zh.settingsPageCustomImagesSubtitle, en.settingsPageCustomImagesSubtitle,
+            zh.settingsPageDesktopSubtitle, en.settingsPageDesktopSubtitle,
+            zh.settingsPageFocusSubtitle, en.settingsPageFocusSubtitle,
+            zh.settingsPageNotificationsSubtitle, en.settingsPageNotificationsSubtitle,
+            zh.settingsPageGeneralSubtitle, en.settingsPageGeneralSubtitle,
+            zh.settingsNotificationsOff, en.settingsNotificationsOff,
+            zh.settingsNotificationsPending, en.settingsNotificationsPending,
+            zh.settingsNotificationsOn, en.settingsNotificationsOn,
+            zh.settingsNotificationsDenied, en.settingsNotificationsDenied,
+            zh.settingsManualMoodHint, en.settingsManualMoodHint,
+            zh.settingsCustomImagesNote, en.settingsCustomImagesNote,
+            zh.settingsEdgeNote, en.settingsEdgeNote,
+            zh.settingsNapNote, en.settingsNapNote,
+            zh.settingsPomodoroNote, en.settingsPomodoroNote,
+            zh.settingsSittingNote, en.settingsSittingNote,
+            zh.settingsResetPositionNote, en.settingsResetPositionNote,
+            zh.settingsPrivacyNote, en.settingsPrivacyNote,
+            zh.pomodoroMenuLabel, en.pomodoroMenuLabel,
+            zh.sittingReminderLabel, en.sittingReminderLabel,
+        ]
+        XCTAssertTrue(values.allSatisfy { !$0.isEmpty })
+    }
+}
+
+final class SystemNotificationPrefsTests: XCTestCase {
+    func testSystemNotificationPrefsDefaultOffAndPersist() {
+        let suiteName = "deskpet.tests.notifications.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        XCTAssertFalse(SystemNotificationPrefs.loadEnabled(from: defaults))
+        SystemNotificationPrefs.saveEnabled(true, to: defaults)
+        XCTAssertTrue(SystemNotificationPrefs.loadEnabled(from: defaults))
+        SystemNotificationPrefs.saveEnabled(false, to: defaults)
+        XCTAssertFalse(SystemNotificationPrefs.loadEnabled(from: defaults))
+        XCTAssertEqual(SystemNotificationPrefs.enabledKey, "deskpet.notifications.enabled")
     }
 }

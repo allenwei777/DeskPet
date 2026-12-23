@@ -4,6 +4,17 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 
 ## Released
 
+### v0.8.0 — Custom pet image & settings (2026-12-22)
+
+- **Settings window & slim menu**: macOS System Settings–style native AppKit window with left sidebar (Mood & Appearance / Custom Images / Desktop / Focus & Reminders / Notifications / General), rounded grouped cards and native switches/pop-ups, opened from right-click **Settings…** (`⌘,`); covers all low-frequency settings plus live pomodoro/sitting status. Right-click menu slimmed to high-frequency actions (status lines, Pat head, Pomodoro submenu, edge sitting, edge crawling, Settings, Reset position, Quit). Reuses PetView actions/persistence through a snapshot/delegate bridge and rebuilds localized sidebar/pages on language change while preserving pending image edits
+- **Custom Images merged into Settings**: the separate image dialog is gone; the custom-image manager is embedded as its own sidebar page with five mood preview cards, library grid, click/right-click assignment, add, Save Changes, Revert and Use Built-in Cat
+- **Optional system notifications**: Notifications sidebar page with off-by-default switch; requests macOS notification permission only when enabled and sends local notifications for pomodoro phase endings and sitting reminders, falling back to pet bubbles when denied
+- **Custom image library & per-mood assignments** (embedded in Settings → Custom Images): five compact preview cards show all moods' current images at once (click a card to select; active card highlighted), with a responsive library grid below; **Add Images…** supports multi-select upload and persists added images immediately (closing Settings or pressing Revert keeps them); left-clicking a library image assigns it to the currently selected mood while right-clicking sets it for any mood (both coexist; same image reusable across moods), and clearing affects just the active mood; **Save Changes** commits pending assignments/removals, **Revert** discards only pending changes
+- **Local-only processing**: ImageIO normalizes orientation, trims transparent margins, and caps the longest side at 1024 px, then stores library images under `~/Library/Application Support/DeskPet/custom-images/` with mood assignments/order in `custom-images.json`; originals are untouched, nothing is uploaded, unreadable files are skipped with feedback, and legacy single/per-mood files migrate on save or first add
+- **Crawl direction corrected**: edge crawling now travels true clockwise around the perimeter (bottom → left → top → right → bottom) with clockwise 90° corner turns
+- **Behavior preserved**: each mood draws its assigned library image (unset moods use the built-in cat); proportional bottom-center fit, flush seated edges, dragging, crawling transforms, settle bounce, dozing `z` overlay, bubbles, Reduce Motion, and VoiceOver all continue to work; uploaded pictures stay static
+- **Tests and docs**: 20 custom-image tests plus settings string and notification-preference tests (suite now 108), bilingual strings, README/landing-page/privacy updates
+
 ### v0.7.0 — Compatibility and accessibility (2026-12-21)
 
 - **Reduce Motion (Issue #18)**: reads and observes the macOS Reduce Motion setting live; skips or freezes decorative hops, breathing, crawl wriggle shape changes, corner-turn tweening, settle bounce, floating hearts, and floating dozing `z`s while keeping movement, snapping, crawling, bubbles, and menus working
@@ -43,7 +54,7 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 ### v0.2.0 — More alive on the desktop (2026-12-21)
 
 - **Screen-edge sitting**: opt-in snap within 36 pt of any of the four visible edges, one seated pose rotated to face inward, drag-away release, multi-display visible frames, preference persistence
-- **Edge crawling (climbing)**: opt-in inchworm-style crawl clockwise around all four screen edges (bottom → right → top → left → loop), smooth 90° pause-and-turn at each corner, slow pulsed movement with adjustable speed presets (慢 0.6× / 标准 1× / 快 1.5× / 飞快 2×), enabling from off-edge snaps to the nearest visible edge with a speech bubble, drag cancels immediately, separate persisted preferences
+- **Edge crawling (climbing)**: opt-in inchworm-style crawl around all four screen edges (bottom → right → top → left → loop; direction corrected to true clockwise in v0.8.0), smooth 90° pause-and-turn at each corner, slow pulsed movement with adjustable speed presets (慢 0.6× / 标准 1× / 快 1.5× / 飞快 2×), enabling from off-edge snaps to the nearest visible edge with a speech bubble, drag cancels immediately, separate persisted preferences
 - **Opt-in only**: disabled by default; enable from the right-click menu
 - **Known limitation**: multi-display setups, the notch, and full-screen apps rely on visible-frame clamping; notch and full-screen edge cases remain open to feedback
 
