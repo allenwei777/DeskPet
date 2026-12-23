@@ -202,19 +202,43 @@ struct Strings {
 
     var chooseCustomImage: String { pick("自定义图片…", "Custom Images…") }
     var useBuiltInCat: String { pick("恢复默认猫咪", "Use Built-in Cat") }
-    var customImagePanelTitle: String { pick("选择宠物图片", "Choose a Pet Image") }
+    var customImagePanelTitle: String { pick("添加宠物图片", "Add Pet Images") }
     var customImagePanelMessage: String {
-        pick("图片会复制到本机应用数据目录，仅用于显示桌面宠物。",
-             "The image is copied to local app data and used only to display your desktop pet.")
+        pick("选中的图片会复制到本机应用数据目录，仅用于显示桌面宠物。",
+             "Selected images are copied to local app data and used only to display your desktop pet.")
     }
-    var customImagePanelPrompt: String { pick("使用图片", "Use Image") }
+    var customImagePanelPrompt: String { pick("添加", "Add") }
     var customImageEditorTitle: String { pick("自定义宠物图片", "Custom Pet Images") }
-    var customImageEditorSubtitle: String {
-        pick("为每种情绪选择一张图片；未设置的情绪会使用内置猫咪。",
-             "Choose an image for each mood. Moods without an image use the built-in cat.")
+    var customImageEditorHint: String {
+        pick("顶部切换心情，右键下方图库中的任意图片可设置为任意情绪的图片。",
+             "Switch moods at the top, then right-click any image below to assign it to any mood.")
     }
-    var customImageEditorChooseButton: String { pick("选择…", "Choose…") }
-    var customImageEditorClearButton: String { pick("清除", "Clear") }
+    func customImageEditorCurrentImageLabel(_ mood: Mood) -> String {
+        pick("\(moodTitle(mood)) · 当前图片", "\(moodTitle(mood)) · Current image")
+    }
+    var customImageEditorClearCurrentButton: String {
+        pick("此情绪使用内置猫咪", "Use Built-in Cat for This Mood")
+    }
+    func customImageEditorLibraryTitle(count: Int) -> String {
+        pick("图片库（\(count)）", "Image Library (\(count))")
+    }
+    var customImageEditorAddButton: String { pick("添加图片…", "Add Images…") }
+    var customImageEditorLibraryHint: String {
+        pick("右键任意图片可设置成任意情绪的图片；同一张图可被多个情绪复用，不用重复上传，随时自由搭配。",
+             "Right-click any image to assign it to any mood. The same image can be reused across moods, so you can change combinations without uploading again.")
+    }
+    var customImageEditorEmptyLibrary: String {
+        pick("还没有图片，点「添加图片…」可一次选择多张图片。",
+             "No images yet. Click Add Images… to choose one or more files at once.")
+    }
+    var customImageEditorSetAsHeader: String { pick("设为情绪图片", "Set as Mood Image") }
+    func customImageEditorAssignToMood(_ mood: Mood) -> String {
+        pick("设为「\(moodTitle(mood))」图片", "Set as \(moodTitle(mood)) image")
+    }
+    var customImageEditorRemoveFromLibrary: String { pick("从图库移除", "Remove from Library") }
+    func customImageEditorImportSkipped(count: Int) -> String {
+        pick("有 \(count) 张图片无法读取，已跳过。", "Skipped \(count) unreadable image(s).")
+    }
     var customImageEditorBuiltInPlaceholder: String { pick("内置猫咪", "Built-in cat") }
     var customImageEditorSaveButton: String { pick("保存", "Save") }
     var customImageEditorCancelButton: String { pick("取消", "Cancel") }

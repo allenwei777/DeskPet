@@ -1092,10 +1092,10 @@ final class PetView: NSView {
 
     @objc private func chooseCustomImage(_ sender: NSMenuItem) {
         let editor = CustomPetImageEditorController(
-            initialData: CustomPetImageStore.loadSavedPNGData()
-        ) { [weak self] images in
+            initialLibrary: CustomPetImageStore.loadLibrary()
+        ) { [weak self] library in
             guard let self else { return false }
-            guard CustomPetImageStore.savePNGData(images) else { return false }
+            guard CustomPetImageStore.saveLibrary(library) else { return false }
             self.customPetImages = CustomPetImageStore.loadSavedImages()
             self.showBubble(Strings.current.customImageAppliedBubble)
             self.notifyAccessibilityStateChanged()
