@@ -1392,6 +1392,41 @@ final class CustomPetImageTests: XCTestCase {
                                                in: CGRect(x: 0, y: 0, width: 0, height: 136)), .zero)
     }
 
+    private func writeTransparentTestPNG(width: Int, height: Int, opaqueRect: CGRect, to url: URL) {
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height,
+                                   bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                   colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        rep.size = NSSize(width: width, height: height)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)!
+        let cg = NSGraphicsContext.current!.cgContext
+        cg.clear(CGRect(x: 0, y: 0, width: width, height: height))
+        NSColor.systemOrange.setFill()
+        NSBezierPath(rect: opaqueRect).fill()
+        NSGraphicsContext.restoreGraphicsState()
+        try! rep.representation(using: .png, properties: [:])!.write(to: url)
+    }
+
+    func testNormalizesAndTrimsTransparentMargins() {
+        let dir = makeTemporaryDirectory()
+        let source = dir.appendingPathComponent("padded.png")
+        writeTransparentTestPNG(width: 100, height: 100,
+                                opaqueRect: CGRect(x: 35, y: 40, width: 30, height: 20),
+                                to: source)
+        let data = CustomPetImageStore.normalizedPNGData(from: source, maxPixelSize: 100)
+        XCTAssertNotNil(data)
+        let rep = NSBitmapImageRep(data: data!)
+        XCTAssertEqual(rep?.pixelsWide, 30)
+        XCTAssertEqual(rep?.pixelsHigh, 20)
+    }
+
+    func testNormalizesRejectsFullyTransparentImage() {
+        let dir = makeTemporaryDirectory()
+        let transparent = dir.appendingPathComponent("transparent.png")
+        writeTransparentTestPNG(width: 32, height: 32, opaqueRect: .zero, to: transparent)
+        XCTAssertNil(CustomPetImageStore.normalizedPNGData(from: transparent))
+    }
+
     func testNormalizesAndDownscalesToPNG() {
         let dir = makeTemporaryDirectory()
         let source = dir.appendingPathComponent("source.png")
