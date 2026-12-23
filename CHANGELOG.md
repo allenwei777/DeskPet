@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- **Settings window height & chrome**: removed the redundant icon/title/subtitle header card from every settings page; the window now supports vertical resizing by dragging its top/bottom edge (width locked at 760 pt, minimum height 500 pt), with pages and the embedded custom-image manager following the height.
+- **Go for a walk copy**: the right-click and Desktop switch now reads **Go for a walk** / 「去散步」, changes to **Take a break** / 「歇会」 while the pet is actively crawling (state is evaluated each time the menu opens), shows 「去散步啦～」/「歇会儿～」 feedback bubbles, and the speed row reads **Walk speed** / 「散步速度」.
+
 ## [0.8.0] - 2026-12-22
 
 ### Added
