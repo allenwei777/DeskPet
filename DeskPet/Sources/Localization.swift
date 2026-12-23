@@ -425,7 +425,7 @@ struct Strings {
         pick("控制番茄钟和久坐提醒。", "Control the pomodoro timer and sitting reminders.")
     }
     var settingsPageNotificationsSubtitle: String {
-        pick("选择是否通过 macOS 系统通知提醒番茄钟与久坐。", "Choose whether pomodoro and sitting reminders also use macOS notifications.")
+        pick("番茄钟与久坐提醒的系统通知设置。", "Choose whether timers and reminders use macOS notifications.")
     }
     var settingsPageGeneralSubtitle: String {
         pick("界面语言、位置与版本信息。", "Language, position, and version information.")

@@ -62,13 +62,34 @@ final class PetSettingsPageView: NSView {
     override var isFlipped: Bool { true }
 }
 
-/// 圆角分组卡片（macOS 设置风格）
+/// 系统设置风格中使用的自适应浅灰/深灰分组底色与窗口底色
+enum SettingsPalette {
+    static let cardBackground = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.172, green: 0.172, blue: 0.180, alpha: 1)
+            : NSColor(srgbRed: 0.949, green: 0.949, blue: 0.957, alpha: 1)
+    }
+    static let windowBackground = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.118, green: 0.118, blue: 0.125, alpha: 1)
+            : .white
+    }
+    static let hairline = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor.white.withAlphaComponent(0.12)
+            : NSColor.black.withAlphaComponent(0.09)
+    }
+}
+
+/// 圆角分组卡片（macOS 系统设置风格：浅灰填充、无描边、细内缩分隔线）
 final class SettingsCardView: NSView {
     override var isFlipped: Bool { true }
     private let separatorYs: [CGFloat]
+    private let cornerRadius: CGFloat
 
-    init(frame: NSRect, separatorYs: [CGFloat]) {
+    init(frame: NSRect, separatorYs: [CGFloat], cornerRadius: CGFloat = 10) {
         self.separatorYs = separatorYs
+        self.cornerRadius = cornerRadius
         super.init(frame: frame)
     }
 
@@ -77,13 +98,9 @@ final class SettingsCardView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let card = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 10, yRadius: 10)
-        NSColor.controlBackgroundColor.setFill()
-        card.fill()
-        NSColor.separatorColor.withAlphaComponent(0.35).setStroke()
-        card.lineWidth = 1
-        card.stroke()
-        NSColor.separatorColor.withAlphaComponent(0.35).setStroke()
+        SettingsPalette.cardBackground.setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: cornerRadius, yRadius: cornerRadius).fill()
+        SettingsPalette.hairline.setStroke()
         for y in separatorYs {
             let line = NSBezierPath()
             line.move(to: NSPoint(x: 16, y: y))
@@ -101,9 +118,13 @@ final class SettingsIconView: NSView {
     var symbolPointSize: CGFloat = 13 { didSet { needsDisplay = true } }
 
     override func draw(_ dirtyRect: NSRect) {
-        let tile = NSBezierPath(roundedRect: bounds, xRadius: bounds.width * 0.24, yRadius: bounds.height * 0.24)
-        tintColor.setFill()
-        tile.fill()
+        let path = NSBezierPath(roundedRect: bounds, xRadius: bounds.width * 0.24, yRadius: bounds.height * 0.24)
+        let top = tintColor.blended(withFraction: 0.16, of: .white) ?? tintColor
+        let bottom = tintColor.blended(withFraction: 0.08, of: .black) ?? tintColor
+        NSGradient(starting: top, ending: bottom)?.draw(in: path, angle: -90)
+        NSColor.white.withAlphaComponent(0.18).setStroke()
+        path.lineWidth = 0.6
+        path.stroke()
         guard let base = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil) else { return }
         let config = NSImage.SymbolConfiguration(pointSize: symbolPointSize, weight: .semibold)
             .applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
@@ -127,15 +148,15 @@ final class SettingsSidebarItemView: NSView {
 
     init(frame frameRect: NSRect, title: String, symbolName: String, tint: NSColor) {
         self.title = title
-        let icon = SettingsIconView(frame: NSRect(x: 10, y: 7, width: 22, height: 22))
+        let icon = SettingsIconView(frame: NSRect(x: 10, y: 4, width: 26, height: 26))
         icon.symbolName = symbolName
         icon.tintColor = tint
-        icon.symbolPointSize = 12
+        icon.symbolPointSize = 13
         self.iconView = icon
         let label = NSTextField(labelWithString: title)
         label.font = .systemFont(ofSize: 13, weight: .regular)
         label.lineBreakMode = .byTruncatingTail
-        label.frame = NSRect(x: 42, y: 8, width: frameRect.width - 50, height: 20)
+        label.frame = NSRect(x: 46, y: 6, width: frameRect.width - 54, height: 20)
         self.titleLabel = label
         super.init(frame: frameRect)
         addSubview(iconView)
@@ -156,7 +177,7 @@ final class SettingsSidebarItemView: NSView {
     }
 
     private func updateAppearance() {
-        titleLabel.font = .systemFont(ofSize: 13, weight: isSelected ? .semibold : .regular)
+        titleLabel.font = .systemFont(ofSize: 13, weight: isSelected ? .medium : .regular)
         titleLabel.textColor = isSelected ? .white : .labelColor
         setAccessibilityValue(isSelected ? "selected" : "not selected")
         needsDisplay = true
@@ -179,7 +200,7 @@ final class SettingsSidebarItemView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         if isSelected {
-            let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 4, dy: 1), xRadius: 7, yRadius: 7)
+            let path = NSBezierPath(roundedRect: bounds, xRadius: 8, yRadius: 8)
             NSColor.controlAccentColor.setFill()
             path.fill()
         }
@@ -251,7 +272,7 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
 
     init(delegate: PetSettingsDelegate) {
         self.delegate = delegate
-        self.window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 560),
+        self.window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 580),
                                styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                                backing: .buffered,
                                defer: false)
@@ -264,6 +285,7 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
+        window.backgroundColor = SettingsPalette.windowBackground
         buildShell()
         rebuildSidebarAndPages()
     }
@@ -275,43 +297,46 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
     // MARK: - 外壳
 
     private func buildShell() {
-        let content = NSView(frame: NSRect(x: 0, y: 0, width: 760, height: 560))
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: 760, height: 580))
         content.autoresizingMask = [.width, .height]
         window.contentView = content
 
-        sidebarEffect.frame = NSRect(x: 0, y: 0, width: 220, height: 560)
+        sidebarEffect.frame = NSRect(x: 0, y: 0, width: 220, height: 580)
         sidebarEffect.autoresizingMask = [.height]
         sidebarEffect.material = .sidebar
         sidebarEffect.blendingMode = .behindWindow
         sidebarEffect.state = .active
         content.addSubview(sidebarEffect)
 
-        sidebarList.frame = NSRect(x: 0, y: 0, width: 220, height: 560)
+        sidebarList.frame = NSRect(x: 0, y: 0, width: 220, height: 580)
         sidebarList.autoresizingMask = [.height]
         sidebarEffect.addSubview(sidebarList)
 
-        headerView.frame = NSRect(x: 220, y: 456, width: 540, height: 104)
+        headerView.frame = NSRect(x: 244, y: 448, width: 492, height: 116)
         headerView.autoresizingMask = [.width]
         content.addSubview(headerView)
+        let headerCard = SettingsCardView(frame: headerView.bounds, separatorYs: [], cornerRadius: 12)
+        headerCard.autoresizingMask = [.width, .height]
+        headerView.addSubview(headerCard)
 
-        headerIcon.frame = NSRect(x: (540 - 42) / 2, y: 8, width: 42, height: 42)
-        headerIcon.symbolPointSize = 20
+        headerIcon.frame = NSRect(x: (492 - 38) / 2, y: 10, width: 38, height: 38)
+        headerIcon.symbolPointSize = 18
         headerView.addSubview(headerIcon)
 
-        headerTitleLabel.font = .systemFont(ofSize: 20, weight: .bold)
+        headerTitleLabel.font = .systemFont(ofSize: 21, weight: .semibold)
         headerTitleLabel.alignment = .center
         headerTitleLabel.textColor = .labelColor
-        headerTitleLabel.frame = NSRect(x: 20, y: 52, width: 500, height: 26)
+        headerTitleLabel.frame = NSRect(x: 20, y: 56, width: 452, height: 27)
         headerView.addSubview(headerTitleLabel)
 
-        headerSubtitleLabel.font = .systemFont(ofSize: 12, weight: .regular)
+        headerSubtitleLabel.font = .systemFont(ofSize: 12.5, weight: .regular)
         headerSubtitleLabel.alignment = .center
         headerSubtitleLabel.textColor = .secondaryLabelColor
         headerSubtitleLabel.lineBreakMode = .byTruncatingTail
-        headerSubtitleLabel.frame = NSRect(x: 24, y: 80, width: 492, height: 17)
+        headerSubtitleLabel.frame = NSRect(x: 20, y: 88, width: 452, height: 17)
         headerView.addSubview(headerSubtitleLabel)
 
-        pageContainer.frame = NSRect(x: 220, y: 0, width: 540, height: 456)
+        pageContainer.frame = NSRect(x: 220, y: 0, width: 540, height: 448)
         pageContainer.autoresizingMask = [.width, .height]
         content.addSubview(pageContainer)
     }
@@ -320,7 +345,7 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         [
             PageInfo(title: t.settingsTabMoodAppearance,
                      subtitle: t.settingsPageMoodSubtitle,
-                     symbolName: "face.smiling", tint: .systemBlue),
+                     symbolName: "face.smiling", tint: .systemYellow),
             PageInfo(title: t.settingsTabCustomImages,
                      subtitle: t.settingsPageCustomImagesSubtitle,
                      symbolName: "photo", tint: .systemPurple),
@@ -408,7 +433,7 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         sidebarItems = []
         let infos = pageInfos(t)
         for (index, info) in infos.enumerated() {
-            let item = SettingsSidebarItemView(frame: NSRect(x: 8, y: 56 + CGFloat(index) * 40, width: 204, height: 36),
+            let item = SettingsSidebarItemView(frame: NSRect(x: 8, y: 56 + CGFloat(index) * 36, width: 204, height: 32),
                                                title: info.title,
                                                symbolName: info.symbolName,
                                                tint: info.tint)
@@ -567,7 +592,7 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
 
     private func addSectionHeader(_ title: String, y: CGFloat, to page: NSView) {
         let field = NSTextField(labelWithString: title)
-        field.font = .systemFont(ofSize: 13, weight: .semibold)
+        field.font = .systemFont(ofSize: 12.5, weight: .semibold)
         field.textColor = .secondaryLabelColor
         field.frame = NSRect(x: 40, y: y, width: 460, height: 18)
         page.addSubview(field)
@@ -600,7 +625,7 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
 
     private func addValueLabel(_ text: String = "", y: CGFloat, width: CGFloat = 296, to card: NSView) -> NSTextField {
         let field = NSTextField(labelWithString: text)
-        field.font = .systemFont(ofSize: 13, weight: .medium)
+        field.font = .systemFont(ofSize: 13, weight: .regular)
         field.textColor = .labelColor
         field.alignment = .right
         field.lineBreakMode = .byTruncatingTail
@@ -628,6 +653,7 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
     private func makePopUp(x: CGFloat, y: CGFloat, width: CGFloat, titles: [String],
                            accessibilityLabel: String, action: Selector) -> NSPopUpButton {
         let pop = NSPopUpButton(frame: NSRect(x: x, y: y, width: width, height: 28), pullsDown: false)
+        pop.bezelStyle = .rounded
         pop.font = .systemFont(ofSize: 13)
         pop.addItems(withTitles: titles)
         pop.target = self
@@ -720,7 +746,7 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
                 self?.refresh()
             }
         )
-        manager.frame = NSRect(x: 24, y: 12, width: 492, height: 436)
+        manager.frame = NSRect(x: 24, y: 8, width: 492, height: 436)
         page.addSubview(manager)
         currentCustomManager = manager
         _ = info

@@ -59,8 +59,8 @@ final class CustomPetPreviewView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let outer = bounds.insetBy(dx: 1.5, dy: 1.5)
-        let card = NSBezierPath(roundedRect: outer, xRadius: 12, yRadius: 12)
-        NSColor.controlBackgroundColor.setFill()
+        let card = NSBezierPath(roundedRect: outer, xRadius: 10, yRadius: 10)
+        SettingsPalette.cardBackground.setFill()
         card.fill()
 
         let imageRect = NSRect(x: outer.minX + 8, y: outer.minY + 28,
@@ -87,10 +87,10 @@ final class CustomPetPreviewView: NSView {
 
         if isActive {
             NSColor.controlAccentColor.setStroke()
-            card.lineWidth = 2.5
+            card.lineWidth = 2
             card.stroke()
         } else {
-            NSColor.separatorColor.setStroke()
+            SettingsPalette.hairline.setStroke()
             card.lineWidth = 1
             card.stroke()
         }
@@ -168,10 +168,10 @@ final class CustomPetLibraryItemView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let outer = bounds.insetBy(dx: 1.5, dy: 1.5)
-        let background = NSBezierPath(roundedRect: outer, xRadius: 12, yRadius: 12)
-        NSColor.controlBackgroundColor.setFill()
+        let background = NSBezierPath(roundedRect: outer, xRadius: 10, yRadius: 10)
+        SettingsPalette.windowBackground.setFill()
         background.fill()
-        NSColor.separatorColor.setStroke()
+        SettingsPalette.hairline.setStroke()
         background.lineWidth = 1
         background.stroke()
 
@@ -183,9 +183,9 @@ final class CustomPetLibraryItemView: NSView {
         }
 
         if isActiveAssignment {
-            let highlight = NSBezierPath(roundedRect: outer, xRadius: 12, yRadius: 12)
+            let highlight = NSBezierPath(roundedRect: outer, xRadius: 10, yRadius: 10)
             NSColor.controlAccentColor.setStroke()
-            highlight.lineWidth = 2.5
+            highlight.lineWidth = 2
             highlight.stroke()
         }
 
@@ -265,12 +265,9 @@ struct CustomPetImageLibraryState {
 /// 图库滚动区域的圆角卡片底色
 final class CustomPetLibraryBackdropView: NSView {
     override func draw(_ dirtyRect: NSRect) {
-        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 12, yRadius: 12)
-        NSColor.controlBackgroundColor.setFill()
+        let path = NSBezierPath(roundedRect: bounds, xRadius: 10, yRadius: 10)
+        SettingsPalette.cardBackground.setFill()
         path.fill()
-        NSColor.separatorColor.withAlphaComponent(0.45).setStroke()
-        path.lineWidth = 1
-        path.stroke()
     }
 }
 
