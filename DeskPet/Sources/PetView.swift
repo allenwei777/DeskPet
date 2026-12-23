@@ -247,7 +247,7 @@ final class PetView: NSView {
         }
         if crawling && !mouseIsDown && !contextMenuOpen && !nap.isResting {
             if crawlTurnProgress < 1 {
-                // 到达角落后原地停顿转向：顺时针再转 90°；Reduce Motion 时立即完成
+                // 到达角落后原地停顿转向：顺时针再转 90°（角度 -= π/2）；Reduce Motion 时立即完成
                 let elapsed = crawlTurnProgress * crawlTurnDuration + dt
                 crawlTurnProgress = MotionPolicy.cornerTurnProgress(
                     reduceMotion: reduceMotionEnabled,
@@ -255,7 +255,7 @@ final class PetView: NSView {
                     duration: crawlTurnDuration
                 )
                 let eased = MotionPolicy.easedProgress(crawlTurnProgress)
-                crawlAngle = crawlTurnFromAngle + (.pi / 2) * eased
+                crawlAngle = crawlTurnFromAngle - (.pi / 2) * eased
                 if crawlTurnProgress >= 1, let edge = seatEdge {
                     crawlAngle = baseCrawlAngle(for: edge)
                 }
@@ -406,7 +406,7 @@ final class PetView: NSView {
         needsDisplay = true
     }
 
-    /// 四边顺时针基准角度：底 0° → 右 90° → 顶 180° → 左 270°，保证每个角都继续 +90°
+    /// 四边基准角度：底 0°、右 90°、顶 180°、左 270°；顺时针蠕动时每个角继续 -90°（归一化到同朝向）
     private func baseCrawlAngle(for edge: SeatEdge) -> CGFloat {
         switch edge {
         case .bottom: return 0
