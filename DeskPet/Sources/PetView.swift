@@ -605,11 +605,11 @@ final class PetView: NSView {
         edgeItem.state = WindowPrefs.loadEdgeSitting() ? .on : .off
         menu.addItem(edgeItem)
 
-        // 沿屏幕边缘蠕动（边缘攀爬）：默认关闭，开启后靠近边缘松手会沿边缘蠕动前进
-        let climbItem = NSMenuItem(title: t.edgeClimbing,
+        // 去散步：未散步时显示「去散步」，正在蠕动时显示「歇会」；每次右键时按当前状态生成文案
+        let climbItem = NSMenuItem(title: crawling ? t.edgeClimbingStop : t.edgeClimbing,
                                    action: #selector(toggleEdgeClimbing(_:)), keyEquivalent: "")
         climbItem.target = self
-        climbItem.state = WindowPrefs.loadEdgeClimbing() ? .on : .off
+        climbItem.state = crawling ? .on : .off
         menu.addItem(climbItem)
 
         menu.addItem(.separator())
@@ -697,7 +697,7 @@ final class PetView: NSView {
     }
 
     @objc private func toggleEdgeClimbing(_ sender: NSMenuItem) {
-        setEdgeClimbing(!WindowPrefs.loadEdgeClimbing())
+        setEdgeClimbing(!crawling)
     }
 
     private func setEdgeClimbing(_ enabled: Bool) {
@@ -710,18 +710,20 @@ final class PetView: NSView {
                 snapToEdgeIfNeeded(forceNearest: true)
             }
             if seatEdge != nil {
-                showBubble(text.readyToGo)
+                showBubble(text.edgeClimbStartedBubble)
             }
         } else {
+            let wasCrawling = crawling
             stopCrawling()
             if seatEdge != nil && !WindowPrefs.loadEdgeSitting() {
-                // 只开了蠕动、没开贴靠：关闭蠕动后恢复自由悬浮
+                // 只开了去散步、没开贴靠：停下后恢复自由悬浮
                 seatEdge = nil
                 WindowPrefs.saveSeatEdge(nil)
                 if let origin = window?.frame.origin {
                     WindowPrefs.saveOrigin(origin)
                 }
             }
+            if wasCrawling { showBubble(text.edgeClimbStoppedBubble) }
         }
     }
 

@@ -211,7 +211,6 @@ final class SettingsSidebarItemView: NSView {
 final class PetSettingsWindowController: NSObject, NSWindowDelegate {
     private struct PageInfo {
         let title: String
-        let subtitle: String
         let symbolName: String
         let tint: NSColor
     }
@@ -220,10 +219,6 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
     private let window: NSWindow
     private let sidebarEffect = NSVisualEffectView()
     private let sidebarList = PetSettingsPageView()
-    private let headerView = PetSettingsPageView()
-    private let headerIcon = SettingsIconView()
-    private let headerTitleLabel: NSTextField
-    private let headerSubtitleLabel: NSTextField
     private let pageContainer = PetSettingsPageView()
     private var sidebarItems: [SettingsSidebarItemView] = []
     private var pages: [NSView] = []
@@ -272,12 +267,10 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
 
     init(delegate: PetSettingsDelegate) {
         self.delegate = delegate
-        self.window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 580),
-                               styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
+        self.window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 520),
+                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                                backing: .buffered,
                                defer: false)
-        self.headerTitleLabel = NSTextField(labelWithString: "")
-        self.headerSubtitleLabel = NSTextField(labelWithString: "")
         super.init()
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -286,6 +279,7 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
         window.backgroundColor = SettingsPalette.windowBackground
+        window.minSize = NSSize(width: 760, height: 500)
         buildShell()
         rebuildSidebarAndPages()
     }
@@ -297,46 +291,23 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
     // MARK: - 外壳
 
     private func buildShell() {
-        let content = NSView(frame: NSRect(x: 0, y: 0, width: 760, height: 580))
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: 760, height: 520))
         content.autoresizingMask = [.width, .height]
         window.contentView = content
 
-        sidebarEffect.frame = NSRect(x: 0, y: 0, width: 220, height: 580)
+        sidebarEffect.frame = NSRect(x: 0, y: 0, width: 220, height: 520)
         sidebarEffect.autoresizingMask = [.height]
         sidebarEffect.material = .sidebar
         sidebarEffect.blendingMode = .behindWindow
         sidebarEffect.state = .active
         content.addSubview(sidebarEffect)
 
-        sidebarList.frame = NSRect(x: 0, y: 0, width: 220, height: 580)
+        sidebarList.frame = NSRect(x: 0, y: 0, width: 220, height: 520)
         sidebarList.autoresizingMask = [.height]
         sidebarEffect.addSubview(sidebarList)
 
-        headerView.frame = NSRect(x: 244, y: 448, width: 492, height: 116)
-        headerView.autoresizingMask = [.width]
-        content.addSubview(headerView)
-        let headerCard = SettingsCardView(frame: headerView.bounds, separatorYs: [], cornerRadius: 12)
-        headerCard.autoresizingMask = [.width, .height]
-        headerView.addSubview(headerCard)
-
-        headerIcon.frame = NSRect(x: (492 - 38) / 2, y: 10, width: 38, height: 38)
-        headerIcon.symbolPointSize = 18
-        headerView.addSubview(headerIcon)
-
-        headerTitleLabel.font = .systemFont(ofSize: 21, weight: .semibold)
-        headerTitleLabel.alignment = .center
-        headerTitleLabel.textColor = .labelColor
-        headerTitleLabel.frame = NSRect(x: 20, y: 56, width: 452, height: 27)
-        headerView.addSubview(headerTitleLabel)
-
-        headerSubtitleLabel.font = .systemFont(ofSize: 12.5, weight: .regular)
-        headerSubtitleLabel.alignment = .center
-        headerSubtitleLabel.textColor = .secondaryLabelColor
-        headerSubtitleLabel.lineBreakMode = .byTruncatingTail
-        headerSubtitleLabel.frame = NSRect(x: 20, y: 88, width: 452, height: 17)
-        headerView.addSubview(headerSubtitleLabel)
-
-        pageContainer.frame = NSRect(x: 220, y: 0, width: 540, height: 448)
+        // Right content starts below the transparent titlebar; no redundant page header card.
+        pageContainer.frame = NSRect(x: 220, y: 0, width: 540, height: 492)
         pageContainer.autoresizingMask = [.width, .height]
         content.addSubview(pageContainer)
     }
@@ -344,22 +315,16 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
     private func pageInfos(_ t: Strings) -> [PageInfo] {
         [
             PageInfo(title: t.settingsTabMoodAppearance,
-                     subtitle: t.settingsPageMoodSubtitle,
                      symbolName: "face.smiling", tint: .systemYellow),
             PageInfo(title: t.settingsTabCustomImages,
-                     subtitle: t.settingsPageCustomImagesSubtitle,
                      symbolName: "photo", tint: .systemPurple),
             PageInfo(title: t.settingsTabDesktop,
-                     subtitle: t.settingsPageDesktopSubtitle,
                      symbolName: "desktopcomputer", tint: .systemTeal),
             PageInfo(title: t.settingsTabFocus,
-                     subtitle: t.settingsPageFocusSubtitle,
                      symbolName: "timer", tint: .systemOrange),
             PageInfo(title: t.settingsTabNotifications,
-                     subtitle: t.settingsPageNotificationsSubtitle,
                      symbolName: "bell", tint: .systemRed),
             PageInfo(title: t.settingsTabGeneral,
-                     subtitle: t.settingsPageGeneralSubtitle,
                      symbolName: "gearshape", tint: .systemGray),
         ]
     }
@@ -390,6 +355,11 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         refreshTimer?.invalidate()
         refreshTimer = nil
         currentCustomManager?.discardPendingChanges()
+    }
+
+    /// 仅允许拖动调整窗口高度；宽度固定在 760pt，便于各设置页布局稳定。
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        NSSize(width: 760, height: max(500, frameSize.height))
     }
 
     // MARK: - 重建侧栏与页面（首次与语言切换）
@@ -466,15 +436,7 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
             pages.append(page)
         }
         _ = previousIndex
-        updateHeader(infos[selectedIndex])
         refresh()
-    }
-
-    private func updateHeader(_ info: PageInfo) {
-        headerIcon.symbolName = info.symbolName
-        headerIcon.tintColor = info.tint
-        headerTitleLabel.stringValue = info.title
-        headerSubtitleLabel.stringValue = info.subtitle
     }
 
     private func selectPage(_ index: Int) {
@@ -486,7 +448,6 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         for (i, item) in sidebarItems.enumerated() {
             item.isSelected = i == index
         }
-        updateHeader(pageInfos(Strings.current)[index])
         refresh()
     }
 

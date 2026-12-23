@@ -879,6 +879,14 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(en.moodTitle(.calm), "Calm")
         XCTAssertEqual(zh.quit, "退出")
         XCTAssertEqual(en.quit, "Quit")
+        XCTAssertEqual(zh.edgeClimbing, "去散步")
+        XCTAssertEqual(en.edgeClimbing, "Go for a walk")
+        XCTAssertEqual(zh.edgeClimbingStop, "歇会")
+        XCTAssertEqual(en.edgeClimbingStop, "Take a break")
+        XCTAssertEqual(zh.edgeClimbStartedBubble, "去散步啦～")
+        XCTAssertEqual(en.edgeClimbStartedBubble, "Out for a walk~")
+        XCTAssertEqual(zh.edgeClimbStoppedBubble, "歇会儿～")
+        XCTAssertEqual(en.edgeClimbStoppedBubble, "Taking a break~")
         XCTAssertEqual(zh.crawlSpeedPresetTitle(0.6), "慢（0.6×）")
         XCTAssertEqual(en.crawlSpeedPresetTitle(0.6), "Slow (0.6×)")
         XCTAssertEqual(zh.crawlSpeedPresetTitle(1.0), "标准（1×）")
@@ -912,7 +920,8 @@ final class LocalizationTests: XCTestCase {
     func testEnglishMenuStringsAvoidChineseCharacters() {
         let en = Strings(language: .english)
         let values = [
-            en.weeklySchedule, en.edgeSitting, en.edgeClimbing, en.crawlSpeed,
+            en.weeklySchedule, en.edgeSitting, en.edgeClimbing, en.edgeClimbingStop,
+            en.edgeClimbStartedBubble, en.edgeClimbStoppedBubble, en.crawlSpeed,
             en.patHead, en.setMoodTest, en.appearance, en.size,
             en.resetPosition, en.quit, en.focusFinishedBubble, en.restFinishedBubble,
             en.pomodoroPausedBubble, en.pomodoroStoppedBubble, en.sittingReminderEnable,

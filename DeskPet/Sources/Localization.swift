@@ -81,6 +81,8 @@ struct Strings {
 
     var meow: String { pick("喵~", "Meow~") }
     var readyToGo: String { pick("出发～", "Off we go~") }
+    var edgeClimbStartedBubble: String { pick("去散步啦～", "Out for a walk~") }
+    var edgeClimbStoppedBubble: String { pick("歇会儿～", "Taking a break~") }
 
     // MARK: - 语言菜单
 
@@ -150,8 +152,9 @@ struct Strings {
 
     var weeklySchedule: String { pick("每日自动情绪（按星期）", "Daily auto mood (by weekday)") }
     var edgeSitting: String { pick("贴靠屏幕边缘（上 / 下 / 左 / 右）", "Snap to screen edge (top / bottom / left / right)") }
-    var edgeClimbing: String { pick("沿屏幕边缘蠕动", "Crawl along screen edges") }
-    var crawlSpeed: String { pick("蠕动速度", "Crawl speed") }
+    var edgeClimbing: String { pick("去散步", "Go for a walk") }
+    var edgeClimbingStop: String { pick("歇会", "Take a break") }
+    var crawlSpeed: String { pick("散步速度", "Walk speed") }
 
     /// 速度短名称，用于气泡提示
     func crawlSpeedName(_ multiplier: CGFloat) -> String {
@@ -419,7 +422,7 @@ struct Strings {
         pick("为五种心情管理本地图片；图片仅保存在本机，不上传。", "Manage local pictures for the five moods; images stay on this Mac.")
     }
     var settingsPageDesktopSubtitle: String {
-        pick("设置屏幕边缘贴靠、蠕动与空闲打盹。", "Configure screen-edge sitting, crawling, and idle dozing.")
+        pick("设置屏幕边缘贴靠、去散步与空闲打盹。", "Configure screen-edge sitting, walks, and idle dozing.")
     }
     var settingsPageFocusSubtitle: String {
         pick("控制番茄钟和久坐提醒。", "Control the pomodoro timer and sitting reminders.")
@@ -474,8 +477,8 @@ struct Strings {
     }
     var settingsScale: String { pick("大小", "Size") }
     var settingsEdgeNote: String {
-        pick("开启蠕动后会把宠物贴到最近边缘并顺时针蠕动；也可在右键菜单快速开关。",
-             "Crawling snaps the pet to the nearest edge and moves clockwise; you can also toggle it from the right-click menu.")
+        pick("开启「去散步」后会把宠物贴到最近边缘并顺时针散步；也可在右键菜单快速开关。",
+             "Going for a walk snaps the pet to the nearest edge and moves clockwise; you can also toggle it from the right-click menu.")
     }
     var settingsNapNote: String {
         pick("连续无互动达到等待时间后进入打盹；任意点击、拖动或右键都会唤醒。",
@@ -518,7 +521,7 @@ struct Strings {
     }
 
     var petAccessibilityHelp: String {
-        pick("点按摸摸头；右键打开菜单，或按 Command 逗号打开设置，可调整语言、毛色、自定义图片、贴边蠕动、番茄钟与打盹。",
-             "Press to pat the cat; right-click for the menu or press Command-Comma for Settings to change language, coat, custom image, edge crawling, pomodoro, and dozing.")
+        pick("点按摸摸头；右键打开菜单，或按 Command 逗号打开设置，可调整语言、毛色、自定义图片、贴边去散步、番茄钟与打盹。",
+             "Press to pat the cat; right-click for the menu or press Command-Comma for Settings to change language, coat, custom image, edge walks, pomodoro, and dozing.")
     }
 }
