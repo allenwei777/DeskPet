@@ -1,45 +1,115 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// 图片预览：有图时等比绘制，无图时显示内置猫咪占位
+/// 单个心情预览卡片：显示该情绪当前图片或内置猫咪占位与情绪名，高亮当前选中项并支持点击切换
 final class CustomPetPreviewView: NSView {
+    let mood: Mood
+    var title: String = "" {
+        didSet {
+            setAccessibilityLabel(title)
+            needsDisplay = true
+        }
+    }
     var image: NSImage? {
         didSet { needsDisplay = true }
     }
     var placeholder = "" {
         didSet { needsDisplay = true }
     }
+    var isActive = false {
+        didSet { needsDisplay = true }
+    }
+    var onClick: ((Mood) -> Void)?
+
+    init(frame frameRect: NSRect, mood: Mood) {
+        self.mood = mood
+        super.init(frame: frameRect)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        onClick?(mood)
+    }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .pointingHand)
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        onClick?(mood)
+        return true
+    }
+
+    private func color(for mood: Mood) -> NSColor {
+        switch mood {
+        case .superHappy: return .systemPink
+        case .happy: return .systemOrange
+        case .calm: return .systemTeal
+        case .sad: return .systemPurple
+        case .verySad: return .systemBlue
+        }
+    }
 
     override func draw(_ dirtyRect: NSRect) {
-        let rect = bounds.insetBy(dx: 0.5, dy: 0.5)
-        let path = NSBezierPath(roundedRect: rect, xRadius: 14, yRadius: 14)
+        let outer = bounds.insetBy(dx: 1.5, dy: 1.5)
+        let card = NSBezierPath(roundedRect: outer, xRadius: 12, yRadius: 12)
         NSColor.controlBackgroundColor.setFill()
-        path.fill()
-        NSColor.separatorColor.setStroke()
-        path.lineWidth = 1
-        path.stroke()
+        card.fill()
 
+        let imageRect = NSRect(x: outer.minX + 8, y: outer.minY + 28,
+                               width: outer.width - 16, height: outer.height - 38)
         if let image = image, image.size.width > 0, image.size.height > 0 {
-            let inset: CGFloat = bounds.height >= 120 ? 10 : 5
-            let fitRect = CustomPetImageFit.rect(sourceSize: image.size, in: bounds.insetBy(dx: inset, dy: inset))
+            let fitRect = CustomPetImageFit.rect(sourceSize: image.size, in: imageRect)
             let hints: [NSImageRep.HintKey: Any] = [.interpolation: NSImageInterpolation.high.rawValue]
             image.draw(in: fitRect, from: .zero, operation: .sourceOver, fraction: 1.0,
                        respectFlipped: false, hints: hints)
         } else {
-            let fontSize: CGFloat = bounds.height >= 120 ? 14 : 10.5
             let style = NSMutableParagraphStyle()
             style.alignment = .center
             style.lineBreakMode = .byWordWrapping
             let attrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: fontSize, weight: .medium),
+                .font: NSFont.systemFont(ofSize: 11, weight: .medium),
                 .foregroundColor: NSColor.secondaryLabelColor,
                 .paragraphStyle: style,
             ]
             let text = NSAttributedString(string: placeholder, attributes: attrs)
             let height = text.size().height
-            text.draw(in: NSRect(x: bounds.minX + 6, y: bounds.midY - height / 2,
-                                 width: bounds.width - 12, height: height))
+            text.draw(in: NSRect(x: imageRect.minX + 4, y: imageRect.midY - height / 2,
+                                 width: imageRect.width - 8, height: height))
         }
+
+        if isActive {
+            NSColor.controlAccentColor.setStroke()
+            card.lineWidth = 2.5
+            card.stroke()
+        } else {
+            NSColor.separatorColor.setStroke()
+            card.lineWidth = 1
+            card.stroke()
+        }
+
+        let dot = NSBezierPath(ovalIn: NSRect(x: outer.minX + 9, y: outer.maxY - 16, width: 7, height: 7))
+        color(for: mood).setFill()
+        dot.fill()
+
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        style.lineBreakMode = .byTruncatingTail
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 12, weight: isActive ? .semibold : .medium),
+            .foregroundColor: isActive ? NSColor.labelColor : NSColor.secondaryLabelColor,
+            .paragraphStyle: style,
+        ]
+        NSAttributedString(string: title, attributes: attrs).draw(
+            in: NSRect(x: outer.minX + 6, y: outer.minY + 6, width: outer.width - 12, height: 18)
+        )
     }
 }
 
@@ -148,7 +218,7 @@ final class CustomPetLibraryGridView: NSView {
     }
 }
 
-/// 「外观 → 自定义图片…」弹窗：顶部五种情绪 Tab + 当前情绪预览 + 图片库（右键设置情绪 / 移除 / 批量添加）
+/// 「外观 → 自定义图片…」弹窗：顶部五种情绪 Tab + 五个心情预览卡片 + 图片库（右键设置情绪 / 移除 / 批量添加）
 final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
     private let window: NSWindow
     private let strings: Strings
@@ -159,8 +229,7 @@ final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
     private var activeMood: Mood
 
     private var tabControl: NSSegmentedControl!
-    private var currentPreview: CustomPetPreviewView!
-    private var currentTitleLabel: NSTextField!
+    private var previewViews: [Mood: CustomPetPreviewView] = [:]
     private var clearCurrentButton: NSButton!
     private var libraryTitleLabel: NSTextField!
     private var libraryScrollView: NSScrollView!
@@ -174,7 +243,7 @@ final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
         self.onSave = onSave
         self.strings = Strings.current
         self.activeMood = Mood.allCases.reversed().first ?? .superHappy
-        self.window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 600),
+        self.window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 640),
                                styleMask: [.titled, .closable],
                                backing: .buffered,
                                defer: false)
@@ -197,7 +266,7 @@ final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
     }
 
     private func buildContent() {
-        let content = NSView(frame: NSRect(x: 0, y: 0, width: 720, height: 600))
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: 720, height: 640))
         content.autoresizingMask = [.width, .height]
         window.contentView = content
 
@@ -206,7 +275,7 @@ final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
                                      trackingMode: .selectOne,
                                      target: self,
                                      action: #selector(tabChanged(_:)))
-        tab.frame = NSRect(x: 24, y: 552, width: 672, height: 30)
+        tab.frame = NSRect(x: 24, y: 586, width: 672, height: 30)
         tab.selectedSegment = 0
         tab.segmentStyle = .automatic
         tab.font = .systemFont(ofSize: 13, weight: .medium)
@@ -214,57 +283,52 @@ final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
         content.addSubview(tab)
         tabControl = tab
 
-        content.addSubview(label(strings.customImageEditorHint,
-                                 font: .systemFont(ofSize: 12, weight: .regular),
-                                 color: .secondaryLabelColor,
-                                 frame: NSRect(x: 24, y: 524, width: 672, height: 18)))
+        // 五个心情预览卡片：一次看全所有情绪的当前图片，点击卡片也可切换心情
+        let cardSpacing: CGFloat = 10
+        let cardWidth: CGFloat = 126
+        let cardHeight: CGFloat = 140
+        for (index, mood) in orderedMoods.enumerated() {
+            let preview = CustomPetPreviewView(
+                frame: NSRect(x: 24 + CGFloat(index) * (cardWidth + cardSpacing), y: 424,
+                              width: cardWidth, height: cardHeight),
+                mood: mood
+            )
+            preview.title = strings.moodTitle(mood)
+            preview.placeholder = strings.customImageEditorBuiltInPlaceholder
+            preview.onClick = { [weak self] mood in
+                self?.selectMood(mood)
+            }
+            content.addSubview(preview)
+            previewViews[mood] = preview
+        }
 
-        // 当前情绪图片预览
-        let preview = CustomPetPreviewView(frame: NSRect(x: 24, y: 304, width: 200, height: 200))
-        preview.placeholder = strings.customImageEditorBuiltInPlaceholder
-        content.addSubview(preview)
-        currentPreview = preview
-
-        let title = label("",
-                          font: .systemFont(ofSize: 15, weight: .bold),
-                          color: .labelColor,
-                          frame: NSRect(x: 248, y: 472, width: 448, height: 22))
-        content.addSubview(title)
-        currentTitleLabel = title
-
-        let hint = NSTextField(wrappingLabelWithString: strings.customImageEditorLibraryHint)
-        hint.font = .systemFont(ofSize: 12.5, weight: .regular)
-        hint.textColor = .secondaryLabelColor
-        hint.frame = NSRect(x: 248, y: 378, width: 448, height: 76)
-        content.addSubview(hint)
+        // 图库标题、当前情绪恢复按钮与添加按钮
+        let libTitle = label("",
+                             font: .systemFont(ofSize: 13.5, weight: .semibold),
+                             color: .labelColor,
+                             frame: NSRect(x: 24, y: 378, width: 330, height: 20))
+        content.addSubview(libTitle)
+        libraryTitleLabel = libTitle
 
         let clearButton = NSButton(title: strings.customImageEditorClearCurrentButton,
                                    target: self,
                                    action: #selector(clearCurrentMood))
         clearButton.bezelStyle = .rounded
         clearButton.font = .systemFont(ofSize: 13)
-        clearButton.frame = NSRect(x: 248, y: 320, width: 200, height: 30)
+        clearButton.frame = NSRect(x: 368, y: 375, width: 196, height: 28)
         content.addSubview(clearButton)
         clearCurrentButton = clearButton
-
-        // 图库标题与添加按钮
-        let libTitle = label("",
-                             font: .systemFont(ofSize: 13.5, weight: .semibold),
-                             color: .labelColor,
-                             frame: NSRect(x: 24, y: 264, width: 400, height: 20))
-        content.addSubview(libTitle)
-        libraryTitleLabel = libTitle
 
         let addButton = NSButton(title: strings.customImageEditorAddButton,
                                  target: self,
                                  action: #selector(addImages(_:)))
         addButton.bezelStyle = .rounded
         addButton.font = .systemFont(ofSize: 13)
-        addButton.frame = NSRect(x: 578, y: 258, width: 118, height: 28)
+        addButton.frame = NSRect(x: 578, y: 375, width: 118, height: 28)
         content.addSubview(addButton)
 
         // 图库滚动区域
-        let scroll = NSScrollView(frame: NSRect(x: 24, y: 60, width: 672, height: 192))
+        let scroll = NSScrollView(frame: NSRect(x: 24, y: 126, width: 672, height: 232))
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         scroll.borderType = .bezelBorder
@@ -280,9 +344,16 @@ final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
         emptyLabel.font = .systemFont(ofSize: 12.5, weight: .regular)
         emptyLabel.textColor = .secondaryLabelColor
         emptyLabel.alignment = .center
-        emptyLabel.frame = NSRect(x: 60, y: 132, width: 600, height: 48)
+        emptyLabel.frame = NSRect(x: 60, y: 218, width: 600, height: 48)
         content.addSubview(emptyLabel)
         emptyLibraryLabel = emptyLabel
+
+        // 文字提示移到弹窗底部
+        let hint = NSTextField(wrappingLabelWithString: strings.customImageEditorLibraryHint)
+        hint.font = .systemFont(ofSize: 12.5, weight: .regular)
+        hint.textColor = .secondaryLabelColor
+        hint.frame = NSRect(x: 24, y: 66, width: 672, height: 36)
+        content.addSubview(hint)
 
         // 底部状态与按钮
         let status = label("",
@@ -312,12 +383,22 @@ final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
     }
 
     private func updateActiveMoodUI() {
-        let assignedItem: CustomPetImageLibraryItem? = assignments[activeMood].flatMap { id in
+        for mood in orderedMoods {
+            let assignedItem: CustomPetImageLibraryItem? = assignments[mood].flatMap { id in
+                libraryItems.first { $0.id == id }
+            }
+            if let preview = previewViews[mood] {
+                preview.image = assignedItem?.image
+                preview.isActive = mood == activeMood
+                preview.setAccessibilityValue(assignedItem == nil
+                    ? strings.customImageEditorBuiltInPlaceholder
+                    : strings.customImageEditorCurrentImageLabel(mood))
+            }
+        }
+        let activeAssigned = assignments[activeMood].flatMap { id in
             libraryItems.first { $0.id == id }
         }
-        currentPreview?.image = assignedItem?.image
-        currentTitleLabel?.stringValue = strings.customImageEditorCurrentImageLabel(activeMood)
-        clearCurrentButton?.isEnabled = assignedItem != nil
+        clearCurrentButton?.isEnabled = activeAssigned != nil
         libraryTitleLabel?.stringValue = strings.customImageEditorLibraryTitle(count: libraryItems.count)
         emptyLibraryLabel?.isHidden = !libraryItems.isEmpty
 
@@ -372,12 +453,19 @@ final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
         statusLabel?.textColor = isError ? .systemRed : .secondaryLabelColor
     }
 
+    private func selectMood(_ mood: Mood) {
+        activeMood = mood
+        if let index = orderedMoods.firstIndex(of: mood) {
+            tabControl.selectedSegment = index
+        }
+        updateActiveMoodUI()
+        setStatus("", isError: false)
+    }
+
     @objc private func tabChanged(_ sender: NSSegmentedControl) {
         let index = sender.selectedSegment
         guard index >= 0, index < orderedMoods.count else { return }
-        activeMood = orderedMoods[index]
-        updateActiveMoodUI()
-        setStatus("", isError: false)
+        selectMood(orderedMoods[index])
     }
 
     @objc private func clearCurrentMood() {
@@ -425,12 +513,7 @@ final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
               libraryItems.contains(where: { $0.id == itemID }),
               let mood = Mood(rawValue: sender.tag) else { return }
         assignments[mood] = itemID
-        activeMood = mood
-        if let index = orderedMoods.firstIndex(of: mood) {
-            tabControl.selectedSegment = index
-        }
-        updateActiveMoodUI()
-        setStatus("", isError: false)
+        selectMood(mood)
     }
 
     @objc private func removeFromMenu(_ sender: NSMenuItem) {
