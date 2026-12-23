@@ -21,7 +21,7 @@ A tiny cat that lives on your macOS desktop. It is transparent, always on top, d
 - **Transparent floating window**: borderless, always on top, and visible across every desktop space; no Dock icon.
 - **Bilingual UI (Simplified Chinese / English)**: follows your system language by default and switches instantly from the right-click menu; menus, bubbles, and status titles are all localized, and the choice is remembered.
 - **Five coat themes**: Cream (default), Orange, Tuxedo, Black, and White — pure vector palettes that keep the same moods and animations.
-- **Optional custom pet images per mood** (off by default): right-click → **Appearance → Custom Images…** opens a dialog where each of the five moods (Super Happy, Happy, Calm, Sad, Very Sad) can be assigned its own local image. Each selected image is trimmed, downscaled (longest side ≤1024 px), saved locally, and shown when the pet is in that mood; moods without an image use the built-in vector cat. Nothing is uploaded.
+- **Custom pet image library** (off by default): right-click → **Appearance → Custom Images…** opens a dialog with five mood tabs at the top and an image library below. **Add Images…** accepts multiple files at once; right-click any library image to set it as the image for any mood (the same image can be reused across moods), and switch tabs to preview/clear each mood. Images are trimmed, downscaled (longest side ≤1024 px), stored locally, and unset moods use the built-in vector cat. Nothing is uploaded.
 - **Drag anywhere**: grab the cat and drop it anywhere; the position is remembered across restarts. Reset it from the menu at any time.
 - **Five sizes**: 50% / 70% / 100% / 140% / 180%, scaling around the bottom center.
 - **Optional screen-edge resting** (off by default): release the cat near any of the four edges of a display and it settles there — the same seated pose is rotated to face inward from the bottom, top, left, or right edge. Drag it away to float freely again.
@@ -66,15 +66,15 @@ Right-click → **Appearance → Coat** offers five vector coats: **Cream** (def
 
 ![Coat-switching demo GIF](docs/assets/coat-switch.gif)
 
-### Custom pet images per mood (optional, off by default)
+### Custom pet image library (optional, off by default)
 
-Want a different character — or a different picture for each mood? Bring your own images:
+Want a different character — and different combinations for each mood? Bring your own image library:
 
-- Right-click → **Appearance → Custom Images…** opens a dialog with one row per mood (**Super Happy**, **Happy**, **Calm**, **Sad**, **Very Sad**). Use **Choose…** to pick an image for a row and **Clear** to remove it; **Save** applies the whole set and **Cancel** leaves everything unchanged. Rows without an image show `Built-in cat` and use the built-in vector cat for that mood.
-- Any image macOS can open works (PNG, JPEG, HEIC, GIF first frame, TIFF). Transparent PNG/HEIC images look best because the window background stays transparent.
-- Each selected file is never modified: DeskPet trims transparent margins and saves a per-mood PNG (longest side capped at 1024 px) at `~/Library/Application Support/DeskPet/custom-pet-<mood>.png`; the set is restored on the next launch. Nothing is uploaded or sent anywhere. A legacy single `custom-pet.png` from earlier builds is treated as the image for all five moods until you save a new set.
-- Images are fitted proportionally inside the design canvas and anchored at the bottom center; when the pet is seated on an edge, the visible artwork sits flush against the screen edge. A mood's custom image replaces only the built-in vector cat drawing for that mood; dragging, edge snapping/crawling rotation and creep, drag-release bounce, dozing `z`s, speech bubbles, menu actions, Reduce Motion, and VoiceOver all keep working. Uploaded pictures themselves are static — moods still change bubbles and behavior, and each mood now shows its assigned picture instead of a redrawn expression.
-- Choosing another image replaces that mood's copy; **Use Built-in Cat** (or picking a built-in coat) deletes all saved copies and returns to the vector cat. If an image cannot be read, the dialog shows a failure message and keeps the current appearance; if saving fails, the dialog stays open with an error.
+- Right-click → **Appearance → Custom Images…** opens a dialog with five mood **tabs at the top** (**Super Happy**, **Happy**, **Calm**, **Sad**, **Very Sad**). The selected tab shows that mood's current image (or `Built-in cat` when unset) and a **Use Built-in Cat for This Mood** button.
+- Below is the **Image Library** grid containing every image you have added. Use **Add Images…** to pick one or more local files at once (PNG, JPEG, HEIC, GIF first frame, TIFF; transparent PNG/HEIC looks best). **Right-click any library image** to choose **Set as [mood] image** for any of the five moods, or **Remove from Library**. Assigning automatically switches to that mood's tab so you see the result immediately. The same image can be assigned to several moods, and each library image shows small colored dots for the moods currently using it; changing combinations never requires uploading again. **Save** applies everything and **Cancel** leaves the disk state unchanged.
+- Each selected file is never modified: DeskPet trims transparent margins and saves a normalized PNG (longest side capped at 1024 px) in `~/Library/Application Support/DeskPet/custom-images/<id>.png`; mood assignments and library order live in `custom-images.json`. The library is restored on the next launch. Nothing is uploaded or sent anywhere. Legacy single `custom-pet.png` / per-mood `custom-pet-<mood>.png` files from earlier builds are migrated into the library automatically when you save.
+- Each mood draws its assigned image proportionally inside the design canvas, anchored at the bottom center; when the pet is seated on an edge, the visible artwork sits flush against the screen edge. A mood's image replaces only the built-in vector cat drawing for that mood; dragging, edge snapping/crawling rotation and creep, drag-release bounce, dozing `z`s, speech bubbles, menu actions, Reduce Motion, and VoiceOver all keep working. Uploaded pictures themselves are static — moods still change bubbles and behavior, and each mood shows its assigned picture instead of a redrawn expression.
+- **Use Built-in Cat** (or picking a built-in coat) deletes the whole custom library and returns to the vector cat. Images that cannot be read are skipped with a message in the dialog; if saving fails, the dialog stays open with an error.
 
 ### Size and position
 
@@ -188,7 +188,7 @@ The mood value (0–100) maps to five levels:
 - **No network**: there is no networking code at all.
 - **No automatic file access**: DeskPet never scans Desktop, Documents, Downloads, or any other folder. The only file it reads is the custom image you explicitly choose in the system open panel, and that image is never uploaded.
 - **No system permissions**: no camera, microphone, contacts, accessibility, notifications, or anything else.
-- **Only local writes**: `~/Library/Preferences/com.allenwei777.deskpet.plist` stores size, position, mood, language, coat, and edge/crawl/reminder/nap preferences; only if you choose custom images, one downscaled PNG per configured mood is saved at `~/Library/Application Support/DeskPet/custom-pet-<mood>.png` (deleted when you restore the built-in cat).
+- **Only local writes**: `~/Library/Preferences/com.allenwei777.deskpet.plist` stores size, position, mood, language, coat, and edge/crawl/reminder/nap preferences; if you add custom images, one downscaled PNG per library image is saved under `~/Library/Application Support/DeskPet/custom-images/` with mood assignments in `custom-images.json` (deleted when you restore the built-in cat).
 - **No third-party dependencies, no tracking.**
 
 ## Build from source
@@ -206,7 +206,7 @@ open build/DeskPet.app # run
 - With only Command Line Tools, it falls back to compiling directly with `swiftc`.
 - `package.sh` compiles arm64 and x86_64 separately and merges them into a universal binary with `lipo`.
 - You can also open `DeskPet.xcodeproj` in Xcode and run it there.
-- Run the unit tests (requires full Xcode): `xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`. The suite currently has 99 tests covering mood logic, edge snapping/crawling, crawl speed, display-change recovery geometry, pomodoro, sitting reminder, nap state/preferences, settle bounce math, animation cadence, Reduce Motion policy, language resolution/localized strings, accessibility strings, coat themes, and custom image per-mood storage/fitting/normalization/legacy fallback; pull requests run them automatically in CI.
+- Run the unit tests (requires full Xcode): `xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`. The suite currently has 102 tests covering mood logic, edge snapping/crawling, crawl speed, display-change recovery geometry, pomodoro, sitting reminder, nap state/preferences, settle bounce math, animation cadence, Reduce Motion policy, language resolution/localized strings, accessibility strings, coat themes, and custom image library storage/fitting/normalization/migration/assignment validation; pull requests run them automatically in CI.
 
 ## Project structure
 
@@ -224,8 +224,8 @@ DeskPet/
     NapState.swift       Idle dozing state machine and preference persistence
     CompanionMotion.swift Settle bounce math and animation cadence policy
     MotionPolicy.swift   Reduce Motion animation policy
-    CustomPetImage.swift Custom image per-mood storage, normalization, and fit geometry
-    CustomPetImageEditor.swift Per-mood custom image dialog (choose/clear/save)
+    CustomPetImage.swift Custom image library storage, normalization, and fit geometry
+    CustomPetImageEditor.swift Tabbed custom image library dialog (mood tabs, right-click assign, multi-add)
   DeskPet/Info.plist     Generated by xcodegen from project.yml
   DeskPetTests/          XCTest unit tests for core logic
   DeskPet.xcodeproj/     Xcode project (generated by xcodegen)

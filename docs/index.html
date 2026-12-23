@@ -266,7 +266,7 @@ footer .foot-line{margin:4px 0}
       <div class="feature">
         <div class="feature-icon">🖼</div>
         <h3>自定义宠物图片</h3>
-        <p>右键「外观 → 自定义图片…」弹出窗口，可为超级快乐 / 快乐 / 平和 / 悲伤 / 非常悲伤五种情绪分别选择本地图片；自动裁边压缩并仅保存在本机，不联网不上传，拖拽、贴边蠕动、气泡和无障碍能力全部保留。</p>
+        <p>右键「外观 → 自定义图片…」弹出窗口：顶部五种情绪 Tab，下方图片库支持一次添加多张本地图，右键任意图片即可设为任意情绪的图片，同一张图可自由复用搭配；自动裁边压缩并仅保存在本机，不联网不上传。</p>
       </div>
       <div class="feature">
         <div class="feature-icon">🍅</div>
@@ -478,7 +478,7 @@ footer .foot-line{margin:4px 0}
         </div>
         <div class="privacy-item">
           <div class="p-head"><span>📁</span><span>不主动读文件</span></div>
-          <p>不会扫描任何目录；只读取你在「自定义图片…」弹窗里主动选中的图片，绝不上传。</p>
+          <p>不会扫描任何目录；只读取你在「自定义图片…」弹窗里主动添加的图片，绝不上传。</p>
         </div>
         <div class="privacy-item">
           <div class="p-head"><span>🛡</span><span>不申请系统权限</span></div>
@@ -486,7 +486,7 @@ footer .foot-line{margin:4px 0}
         </div>
         <div class="privacy-item">
           <div class="p-head"><span>📍</span><span>只写本机小文件</span></div>
-          <p>偏好保存在 <code>~/Library/Preferences/com.allenwei777.deskpet.plist</code>；只有使用自定义图片时才为已配置的情绪各保存一份压缩副本到 <code>~/Library/Application Support/DeskPet/custom-pet-&lt;情绪&gt;.png</code>，恢复默认猫咪即删除。</p>
+          <p>偏好保存在 <code>~/Library/Preferences/com.allenwei777.deskpet.plist</code>；只有添加自定义图片时才把图库图片压缩保存到 <code>~/Library/Application Support/DeskPet/custom-images/</code>，并用 <code>custom-images.json</code> 记录情绪分配，恢复默认猫咪即删除整个图库。</p>
         </div>
       </div>
     </div>
