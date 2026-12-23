@@ -205,6 +205,8 @@ final class CustomPetLibraryItemView: NSView {
 /// 横向自动换行、纵向滚动的图库网格（根据可用宽度自动决定列数）
 final class CustomPetLibraryGridView: NSView {
     override var isFlipped: Bool { true }
+    /// 当前内容需要的最小高度；滚动区域变高时用它撑满文档视图
+    private(set) var contentMinimumHeight: CGFloat = 160
 
     func reload(items: [CustomPetImageLibraryItem],
                 assignments: [Mood: String],
@@ -221,7 +223,8 @@ final class CustomPetLibraryGridView: NSView {
         let minWidth = CGFloat(columns) * side + CGFloat(columns - 1) * spacing + margin * 2
         let gridWidth = max(width, minWidth)
         let contentHeight = margin * 2 + CGFloat(rows) * side + CGFloat(max(0, rows - 1)) * spacing
-        frame = NSRect(x: 0, y: 0, width: gridWidth, height: max(contentHeight, 160))
+        contentMinimumHeight = max(contentHeight, 160)
+        frame = NSRect(x: 0, y: 0, width: gridWidth, height: contentMinimumHeight)
 
         let moodOrder = Array(Mood.allCases.reversed())
         for (index, item) in items.enumerated() {
@@ -288,6 +291,7 @@ final class CustomPetImageManagerView: NSView {
     private var libraryTitleLabel: NSTextField?
     private var clearButton: NSButton?
     private var addButton: NSButton?
+    private var backdropView: CustomPetLibraryBackdropView?
     private var libraryScrollView: NSScrollView?
     private var libraryGrid: CustomPetLibraryGridView?
     private var emptyLabel: NSTextField?
@@ -295,6 +299,7 @@ final class CustomPetImageManagerView: NSView {
     private var saveButton: NSButton?
     private var restoreButton: NSButton?
     private var statusLabel: NSTextField?
+    private var hintLabel: NSTextField?
 
     init(state: CustomPetImageLibraryState,
          onSave: @escaping (CustomPetImageLibrary) -> Bool,
@@ -377,6 +382,7 @@ final class CustomPetImageManagerView: NSView {
 
         let backdrop = CustomPetLibraryBackdropView(frame: NSRect(x: 0, y: 162, width: width, height: 176))
         addSubview(backdrop)
+        backdropView = backdrop
 
         let scroll = NSScrollView(frame: NSRect(x: 4, y: 166, width: width - 8, height: 168))
         scroll.hasVerticalScroller = true
@@ -428,6 +434,52 @@ final class CustomPetImageManagerView: NSView {
         hint.textColor = .secondaryLabelColor
         hint.frame = NSRect(x: 0, y: 404, width: width, height: 32)
         addSubview(hint)
+        hintLabel = hint
+        layoutContent()
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        layoutContent()
+    }
+
+    /// 根据当前可用高度重排页面：顶部心情预览与按钮固定，图库区域随高度伸展，底部操作区贴近窗口底部。
+    private func layoutContent() {
+        let width = bounds.width
+        let height = bounds.height
+        guard width > 0, height > 0, !previewViews.isEmpty else { return }
+        let cardSpacing: CGFloat = 8
+        let cardWidth: CGFloat = 92
+        for (index, mood) in orderedMoods.enumerated() {
+            previewViews[mood]?.frame = NSRect(x: CGFloat(index) * (cardWidth + cardSpacing), y: 0,
+                                               width: cardWidth, height: 116)
+        }
+        libraryTitleLabel?.frame = NSRect(x: 0, y: 132, width: 164, height: 20)
+        clearButton?.frame = NSRect(x: 170, y: 128, width: 210, height: 30)
+        addButton?.frame = NSRect(x: 388, y: 128, width: 104, height: 30)
+
+        let actionsY = height - 86
+        let backdropY: CGFloat = 162
+        let backdropBottom = max(backdropY + 96, actionsY - 12)
+        let backdropHeight = backdropBottom - backdropY
+        backdropView?.frame = NSRect(x: 0, y: backdropY, width: width, height: backdropHeight)
+        libraryScrollView?.frame = NSRect(x: 4, y: backdropY + 4, width: width - 8, height: max(72, backdropHeight - 8))
+        emptyLabel?.frame = NSRect(x: 12, y: backdropY + (backdropHeight - 44) / 2, width: width - 24, height: 44)
+
+        restoreButton?.frame = NSRect(x: 0, y: actionsY, width: 130, height: 30)
+        revertButton?.frame = NSRect(x: 288, y: actionsY, width: 80, height: 30)
+        saveButton?.frame = NSRect(x: 376, y: actionsY, width: 116, height: 30)
+        statusLabel?.frame = NSRect(x: 0, y: actionsY + 36, width: width, height: 16)
+        hintLabel?.frame = NSRect(x: 0, y: height - 32, width: width, height: 32)
+        syncGridHeight()
+    }
+
+    private func syncGridHeight() {
+        guard let scroll = libraryScrollView, let grid = libraryGrid else { return }
+        let target = max(grid.contentMinimumHeight, scroll.contentSize.height)
+        if abs(grid.frame.height - target) > 0.5 {
+            grid.frame.size.height = target
+        }
     }
 
     private func makeLabel(_ text: String, font: NSFont, color: NSColor, frame: NSRect) -> NSTextField {
@@ -479,9 +531,7 @@ final class CustomPetImageManagerView: NSView {
                         width: availableWidth,
                         onClick: { [weak self] id in self?.assignToActiveMood(id) },
                         menuProvider: { [weak self] id in self?.makeContextMenu(for: id) })
-            var frame = grid.frame
-            frame.size.height = max(frame.height, scroll.contentSize.height)
-            grid.frame = frame
+            syncGridHeight()
         }
     }
 

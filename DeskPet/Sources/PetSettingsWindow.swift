@@ -362,6 +362,18 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         NSSize(width: 760, height: max(500, frameSize.height))
     }
 
+    func windowDidResize(_ notification: Notification) {
+        window.contentView?.layoutSubtreeIfNeeded()
+        layoutCustomManagerForCurrentHeight()
+    }
+
+    private func layoutCustomManagerForCurrentHeight() {
+        guard let manager = currentCustomManager else { return }
+        let height = max(436, pageContainer.bounds.height - 20)
+        let frame = NSRect(x: 24, y: 8, width: 492, height: height)
+        if manager.frame != frame { manager.frame = frame }
+    }
+
     // MARK: - 重建侧栏与页面（首次与语言切换）
 
     private func clearPageReferences() {
@@ -707,7 +719,7 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
                 self?.refresh()
             }
         )
-        manager.frame = NSRect(x: 24, y: 8, width: 492, height: 436)
+        manager.frame = NSRect(x: 24, y: 8, width: 492, height: max(436, pageContainer.bounds.height - 20))
         page.addSubview(manager)
         currentCustomManager = manager
         _ = info
