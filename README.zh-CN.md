@@ -66,8 +66,8 @@
 想让桌面换成别的角色？可以自己选一张图：
 
 - 右键 → **外观 → 选择图片…**，选择任意 macOS 能打开的图片（PNG、JPEG、HEIC、GIF 首帧、TIFF）。窗口背景保持透明，透明底 PNG / HEIC 效果最好。
-- 原文件不会被修改：DeskPet 会把图片压缩成长边不超过 1024px 的 PNG 副本，保存到 `~/Library/Application Support/DeskPet/custom-pet.png`，下次启动自动恢复；不会上传到任何地方。
-- 图片会按比例缩放并底部居中，仅替换内置矢量猫咪的绘制；拖拽、贴边与蠕动旋转 / 伸缩、松手回弹、打盹 `z`、气泡、菜单、减弱动态效果与 VoiceOver 都继续生效。上传的是静态图片，情绪仍会改变气泡和行为，但不会重画图片表情。
+- 原文件不会被修改：DeskPet 会裁掉图片四周透明留白，再压缩成长边不超过 1024px 的 PNG 副本保存到 `~/Library/Application Support/DeskPet/custom-pet.png`，下次启动自动恢复；不会上传到任何地方。
+- 图片会按比例缩放并底部居中；贴边时主体底部直接对齐屏幕边缘，不再留额外空隙。它仅替换内置矢量猫咪的绘制，拖拽、贴边与蠕动旋转 / 伸缩、松手回弹、打盹 `z`、气泡、菜单、减弱动态效果与 VoiceOver 都继续生效。上传的是静态图片，情绪仍会改变气泡和行为，但不会重画图片表情。
 - 重新选择图片会覆盖副本；点 **恢复默认猫咪**（或切换内置毛色）会删除副本并回到矢量猫咪。图片无法读取时，当前外观保持不变并冒气泡提示。
 
 ### 大小与位置
@@ -202,7 +202,7 @@ open build/DeskPet.app # 运行
 
 也可以直接用 Xcode 打开 `DeskPet.xcodeproj` 运行。
 
-单元测试（需要完整 Xcode）：`xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`；当前共 95 个测试，覆盖情绪逻辑、贴边吸附与蠕动、蠕动速度、屏幕变化归位几何、番茄钟、久坐提醒、打盹状态与偏好、回弹数学、动画帧率策略、Reduce Motion 策略、语言解析与双语文案、无障碍文案、毛色主题、自定义图片适配/导入/回退；提交 PR 时 CI 会自动运行。
+单元测试（需要完整 Xcode）：`xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`；当前共 97 个测试，覆盖情绪逻辑、贴边吸附与蠕动、蠕动速度、屏幕变化归位几何、番茄钟、久坐提醒、打盹状态与偏好、回弹数学、动画帧率策略、Reduce Motion 策略、语言解析与双语文案、无障碍文案、毛色主题、自定义图片适配/导入/回退；提交 PR 时 CI 会自动运行。
 
 ## 目录结构
 

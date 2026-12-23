@@ -71,8 +71,8 @@ Right-click → **Appearance → Coat** offers five vector coats: **Cream** (def
 Want a different character on your desktop? Bring your own image:
 
 - Right-click → **Appearance → Choose Image…** and pick any image macOS can open (PNG, JPEG, HEIC, GIF first frame, TIFF). Transparent PNG/HEIC images look best because the window background stays transparent.
-- The selected file is never modified: DeskPet saves a PNG copy (longest side capped at 1024 px) to `~/Library/Application Support/DeskPet/custom-pet.png` and restores it on the next launch. Nothing is uploaded or sent anywhere.
-- The image is fitted proportionally inside the design canvas and anchored at the bottom center. It replaces only the built-in vector cat drawing; dragging, edge snapping/crawling rotation and creep, drag-release bounce, dozing `z`s, speech bubbles, menu actions, Reduce Motion, and VoiceOver all keep working. The uploaded picture itself is static: moods still change bubbles and behavior, but they do not redraw the image's expression.
+- The selected file is never modified: DeskPet trims transparent margins, saves a PNG copy (longest side capped at 1024 px) to `~/Library/Application Support/DeskPet/custom-pet.png`, and restores it on the next launch. Nothing is uploaded or sent anywhere.
+- The image is fitted proportionally inside the design canvas and anchored at the bottom center; when the pet is seated on an edge, the visible artwork sits flush against the screen edge. It replaces only the built-in vector cat drawing; dragging, edge snapping/crawling rotation and creep, drag-release bounce, dozing `z`s, speech bubbles, menu actions, Reduce Motion, and VoiceOver all keep working. The uploaded picture itself is static: moods still change bubbles and behavior, but they do not redraw the image's expression.
 - Choosing another image replaces the saved copy; **Use Built-in Cat** (or picking a built-in coat) deletes the saved copy and returns to the vector cat. If an image cannot be read, the current appearance stays unchanged and a short bubble explains the failure.
 
 ### Size and position
@@ -205,7 +205,7 @@ open build/DeskPet.app # run
 - With only Command Line Tools, it falls back to compiling directly with `swiftc`.
 - `package.sh` compiles arm64 and x86_64 separately and merges them into a universal binary with `lipo`.
 - You can also open `DeskPet.xcodeproj` in Xcode and run it there.
-- Run the unit tests (requires full Xcode): `xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`. The suite currently has 95 tests covering mood logic, edge snapping/crawling, crawl speed, display-change recovery geometry, pomodoro, sitting reminder, nap state/preferences, settle bounce math, animation cadence, Reduce Motion policy, language resolution/localized strings, accessibility strings, coat themes, and custom image fitting/import/fallback; pull requests run them automatically in CI.
+- Run the unit tests (requires full Xcode): `xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`. The suite currently has 97 tests covering mood logic, edge snapping/crawling, crawl speed, display-change recovery geometry, pomodoro, sitting reminder, nap state/preferences, settle bounce math, animation cadence, Reduce Motion policy, language resolution/localized strings, accessibility strings, coat themes, and custom image fitting/import/fallback; pull requests run them automatically in CI.
 
 ## Project structure
 

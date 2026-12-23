@@ -10,9 +10,10 @@ All notable changes to this project are documented in this file. The format foll
 
 - **Optional custom pet image**: right-click → **Appearance → Choose Image…** （中文「外观 → 选择图片…」） opens a system image picker (`NSOpenPanel` restricted to image content types); **Use Built-in Cat** （中文「恢复默认猫咪」） restores the built-in vector cat. Picking a built-in coat also restores the vector cat and removes the saved copy
 - `DeskPet/Sources/CustomPetImage.swift`: `CustomPetImageStore` reads only the user-selected file via ImageIO, normalizes EXIF orientation, caps the longest side at 1024 px, writes a PNG copy to `~/Library/Application Support/DeskPet/custom-pet.png`, and loads it on launch; failed/invalid images keep the previous appearance and show a short failure bubble; `CustomPetImageFit` provides proportional bottom-center fit geometry
+- Custom image import automatically trims transparent margins so the visible artwork fills the saved PNG; when seated on a screen edge, the custom image anchors flush to the window edge (rotation makes it touch all four edges) instead of leaving the vector-cat drawing inset
 - Custom image rendering in `PetView`: replaces only the built-in cat drawing, so dragging, edge sitting/crawling rotation and creep, drag-release bounce, dozing `z`s, bubbles, menus, Reduce Motion, and VoiceOver all continue to work; the uploaded image itself stays static and moods do not redraw its expression
 - Bilingual menu, panel, and bubble strings plus VoiceOver value (`Custom image, Mood: …` / `自定义图片，心情：…` and help text) for the custom image state
-- `CustomPetImageTests` (9 tests) covering proportional/bottom-aligned fit geometry, invalid sizes, PNG normalization/downscaling, import/load/remove, failed replacement preserving the existing copy, and localized strings/accessibility value; test suite is now 95 tests
+- `CustomPetImageTests` (11 tests) covering proportional/bottom-aligned fit geometry, invalid sizes, PNG normalization/downscaling, import/load/remove, failed replacement preserving the existing copy, and localized strings/accessibility value; test suite is now 97 tests
 
 ### Changed
 
