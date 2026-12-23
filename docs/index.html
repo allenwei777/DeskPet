@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DeskPet · 住在 Mac 桌面上的小猫</title>
-<meta name="description" content="DeskPet 是一只住在 macOS 桌面上的小猫：透明置顶、随便拖到任何角落、五档大小、五档情绪，支持中英双语、五套毛色、五种情绪自定义图片、空闲打盹，尊重系统减弱动态效果并支持 VoiceOver，还会跟着星期自动换心情。纯原生 Swift 手绘，不联网、不主动读文件、不要权限。开源免费下载。">
+<meta name="description" content="DeskPet 是一只住在 macOS 桌面上的小猫：透明置顶、随便拖到任何角落、五档大小、五档情绪，支持中英双语、五套毛色、五种情绪自定义图片、空闲打盹，尊重系统减弱动态效果并支持 VoiceOver，还会跟着星期自动换心情。纯原生 Swift 手绘，不联网、不主动读文件，默认不申请系统权限（可选的系统通知仅在主动开启时请求）。开源免费下载。">
 <meta property="og:title" content="DeskPet · 住在 Mac 桌面上的小猫">
 <meta property="og:description" content="透明置顶、随便拖、五档情绪、中英双语、五套毛色、五种情绪自定义图片、空闲打盹、减弱动态效果与 VoiceOver 支持、每日自动心情。纯原生 Swift 手绘，开源免费。">
 <meta property="og:type" content="website">
@@ -208,7 +208,7 @@ footer .foot-line{margin:4px 0}
       <div class="tags">
         <span class="tag">🔒 不联网</span>
         <span class="tag">📁 不主动读文件</span>
-        <span class="tag">🛡 不要权限</span>
+        <span class="tag">🛡 默认零权限</span>
         <span class="tag">📦 不到 200 KB</span>
         <span class="tag">🧩 无第三方依赖</span>
         <span class="tag">🌐 中英双语</span>
@@ -266,7 +266,7 @@ footer .foot-line{margin:4px 0}
       <div class="feature">
         <div class="feature-icon">🖼</div>
         <h3>自定义宠物图片</h3>
-        <p>右键「设置…」→ 心情与外观 →「自定义图片…」弹出窗口：顶部五种情绪 Tab，下方五个小预览卡片一次看全所有心情当前图片；图片库支持一次添加多张本地图，新添加的图片会立即保存到图库；左键点击图片可设为当前情绪的图片，右键还可设为任意情绪的图片，情绪分配点保存后生效，同一张图可自由复用搭配；自动裁边压缩并仅保存在本机，不联网不上传。</p>
+        <p>设置窗口左侧「自定义图片」页（内置，不再新开窗口）：上方五个小预览卡片一次看全所有心情当前图片；图片库支持一次添加多张本地图，新添加的图片会立即保存到图库；左键点击图片可设为当前情绪的图片，右键还可设为任意情绪的图片，情绪分配点「保存更改」后生效；自动裁边压缩并仅保存在本机，不联网不上传。</p>
       </div>
       <div class="feature">
         <div class="feature-icon">🍅</div>
@@ -276,7 +276,7 @@ footer .foot-line{margin:4px 0}
       <div class="feature">
         <div class="feature-icon">🧘</div>
         <h3>久坐提醒，起身动一动</h3>
-        <p>设置窗口「专注与提醒」一键开启，间隔可选 30 / 45 / 60 / 90 分钟；到点冒个气泡、蹦一下提醒你起身拉伸，可暂缓 10 分钟或点击小猫重新计时，不弹系统通知。</p>
+        <p>设置窗口「专注与提醒」一键开启，间隔可选 30 / 45 / 60 / 90 分钟；到点冒个气泡、蹦一下提醒你起身拉伸，可暂缓 10 分钟或点击小猫重新计时；默认用气泡提醒，也可在「通知」页开启可选的 macOS 系统通知。</p>
       </div>
       <div class="feature">
         <div class="feature-icon">😴</div>
@@ -454,7 +454,7 @@ footer .foot-line{margin:4px 0}
           <li>小猫会直接出现在桌面右下角，Dock 里没有图标</li>
           <li>按住左键拖动，放到哪就停在哪</li>
           <li>左键点一下是摸摸头；<b>右键</b>打开菜单</li>
-          <li>右键菜单只保留高频操作（摸摸头、番茄钟、贴边/蠕动开关、设置、重置位置、退出）；点「设置…」或按 ⌘, 打开四页设置窗口统一管理心情外观、桌面行为、专注提醒与语言</li>
+          <li>右键菜单只保留高频操作（摸摸头、番茄钟、贴边/蠕动开关、设置、重置位置、退出）；点「设置…」或按 ⌘, 打开 macOS 系统设置风格的侧栏窗口，统一管理心情外观、自定义图片、桌面行为、专注提醒、通知与语言</li>
           <li>想卸载：把「应用程序」里的 DeskPet 拖进废纸篓即可</li>
         </ul>
         <div class="aside-cta">
@@ -478,11 +478,11 @@ footer .foot-line{margin:4px 0}
         </div>
         <div class="privacy-item">
           <div class="p-head"><span>📁</span><span>不主动读文件</span></div>
-          <p>不会扫描任何目录；只读取你在「自定义图片…」弹窗里主动添加的图片，绝不上传。</p>
+          <p>不会扫描任何目录；只读取你在设置窗口「自定义图片」页里主动添加的图片，绝不上传。</p>
         </div>
         <div class="privacy-item">
-          <div class="p-head"><span>🛡</span><span>不申请系统权限</span></div>
-          <p>不用摄像头、麦克风、通讯录、辅助功能、定位。</p>
+          <div class="p-head"><span>🛡</span><span>默认不申请系统权限</span></div>
+          <p>不用摄像头、麦克风、通讯录、辅助功能、定位；macOS 通知权限仅在「通知」页主动开启系统通知时请求，默认关闭。</p>
         </div>
         <div class="privacy-item">
           <div class="p-head"><span>📍</span><span>只写本机小文件</span></div>

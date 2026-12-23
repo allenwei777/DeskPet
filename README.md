@@ -20,15 +20,16 @@ A tiny cat that lives on your macOS desktop. It is transparent, always on top, d
 
 - **Transparent floating window**: borderless, always on top, and visible across every desktop space; no Dock icon.
 - **Bilingual UI (Simplified Chinese / English)**: follows your system language by default and switches instantly from **Settings → General**; menus, bubbles, and status titles are all localized, and the choice is remembered.
-- **Settings window (`⌘,`)**: right-click → **Settings…** opens a single native window with four tabs — **Mood & Appearance**, **Desktop**, **Focus & Reminders**, and **General** — covering every low-frequency option. The right-click menu is deliberately slim and keeps only high-frequency actions: status lines (mood, active pomodoro/sitting countdown), **Pat head**, **Pomodoro ▸**, **Snap to screen edge**, **Crawl along screen edges**, **Settings…**, **Reset position**, and **Quit**.
+- **Settings window (`⌘,`)**: right-click → **Settings…** opens a macOS System Settings–style window with a left sidebar — **Mood & Appearance**, **Custom Images**, **Desktop**, **Focus & Reminders**, **Notifications**, and **General** — covering every low-frequency option. Custom image management is embedded directly in the Custom Images page (no separate dialog), and control rows use native switches, pop-up buttons, and rounded grouped cards. The right-click menu is deliberately slim and keeps only high-frequency actions: status lines (mood, active pomodoro/sitting countdown), **Pat head**, **Pomodoro ▸**, **Snap to screen edge**, **Crawl along screen edges**, **Settings…**, **Reset position**, and **Quit**.
 - **Five coat themes**: Cream (default), Orange, Tuxedo, Black, and White — pure vector palettes that keep the same moods and animations.
-- **Custom pet image library** (off by default): right-click → **Settings… → Mood & Appearance → Custom Images…** opens a dialog with five mood tabs at the top and an image library below. **Add Images…** accepts multiple files at once and saves them to the library immediately; left-click an image to assign it to the current mood or right-click to assign any mood (the same image can be reused across moods), and switch tabs to preview/clear each mood. Images are trimmed, downscaled (longest side ≤1024 px), stored locally, and unset moods use the built-in vector cat. Nothing is uploaded.
+- **Custom pet image library** (off by default): open **Settings… → Custom Images**. The page embeds five mood preview cards and the image library; **Add Images…** accepts multiple files at once and saves them to the library immediately; left-click an image to assign it to the current mood or right-click to assign any mood (the same image can be reused across moods). Images are trimmed, downscaled (longest side ≤1024 px), stored locally, and unset moods use the built-in vector cat. Nothing is uploaded.
 - **Drag anywhere**: grab the cat and drop it anywhere; the position is remembered across restarts. Reset it from the menu at any time.
 - **Five sizes**: 50% / 70% / 100% / 140% / 180%, scaling around the bottom center.
 - **Optional screen-edge resting** (off by default): release the cat near any of the four edges of a display and it settles there — the same seated pose is rotated to face inward from the bottom, top, left, or right edge. Drag it away to float freely again.
 - **Optional screen-edge crawling** (off by default): an inchworm-style crawl clockwise around all four screen edges, with adjustable speed in **Settings → Desktop** and a quick toggle in the right-click menu. It snaps to the nearest edge when enabled off-edge, pauses and turns smoothly at corners, and stops immediately when you drag it.
-- **Pomodoro focus timer** (off by default): start a 25-minute focus session from **right-click → Pomodoro** or **Settings → Focus & Reminders**; the right-click status line and Settings show the remaining time, a 5-minute break follows automatically, and phase endings trigger a bubble plus a brief happy reaction without changing your saved mood.
-- **Sitting / stretch reminder** (off by default): opt in from **Settings → Focus & Reminders** and the cat bubbles a short stretch reminder with a quick hop every N minutes (default 60); the right-click status line shows the countdown, and clicking, petting, or snoozing resets the timer.
+- **Pomodoro focus timer** (off by default): start a 25-minute focus session from **right-click → Pomodoro** or **Settings → Focus & Reminders**; the right-click status line and Settings show the remaining time, a 5-minute break follows automatically, and phase endings trigger a bubble plus a brief happy reaction without changing your saved mood. Phase endings can also send an optional macOS notification.
+- **Sitting / stretch reminder** (off by default): opt in from **Settings → Focus & Reminders** and the cat bubbles a short stretch reminder with a quick hop every N minutes (default 60); the right-click status line shows the countdown, and clicking, petting, or snoozing resets the timer. Reminders can also be delivered as an optional macOS notification.
+- **Optional system notifications** (off by default): **Settings → Notifications → Use system notifications** requests macOS notification permission only when you turn it on and sends local notifications for pomodoro phase endings and sitting reminders; if denied, the pet bubbles still work.
 - **Optional idle dozing** (off by default, configured in **Settings → Desktop**): after 5 / 10 (default) / 15 / 30 minutes without interaction, the cat closes its eyes with floating `z`s and slows its breathing; clicking, dragging, right-clicking, or a pomodoro/sitting-reminder event wakes it with a short bubble.
 - **Gentle motion and idle power savings**: releasing a drag adds a brief squash-and-settle bounce without changing saved position; when no jump, crawl, bubble, celebration, bounce, or blink is animating, the loop drops from 30 fps to 10 fps.
 - **Accessible by default**: honors the macOS **Reduce Motion** setting live (no relaunch needed) by disabling hops, breathing, crawl wriggle shape changes, corner tweens, settle bounce, and decorative floating while keeping movement, snapping, crawling, bubbles, and menus intact; **VoiceOver** announces the pet with localized coat/mood/dozing state and a press action to pat it.
@@ -56,7 +57,7 @@ Requirements: macOS 13.0 or later. Universal binary for both Apple Silicon and I
 | Drag | Move the cat; the position is saved when you release |
 | Single click | Hop and show a speech bubble |
 | Right-click | Slim menu: status lines (mood / pomodoro / sitting countdown), **Pat head**, **Pomodoro ▸**, **Snap to screen edge**, **Crawl along screen edges**, **Settings… (⌘,)**, **Reset position**, **Quit** |
-| Settings (`⌘,`) | Window with four tabs: **Mood & Appearance**, **Desktop**, **Focus & Reminders**, **General** |
+| Settings (`⌘,`) | macOS System Settings–style window with sidebar: **Mood & Appearance**, **Custom Images**, **Desktop**, **Focus & Reminders**, **Notifications**, **General** |
 
 ### Language and coat themes
 
@@ -70,13 +71,13 @@ The interface follows your system language by default: a Simplified Chinese syst
 
 ### Custom pet image library (optional, off by default)
 
-Want a different character — and different combinations for each mood? Bring your own image library:
+Want a different character — and different combinations for each mood? Bring your own image library inside **Settings… → Custom Images** (embedded in the settings window, no separate dialog):
 
-- **Settings → Mood & Appearance → Custom Images…** opens a dialog with five mood **tabs at the top** (**Super Happy**, **Happy**, **Calm**, **Sad**, **Very Sad**) and a row of **five compact mood preview cards** underneath, so all moods' current images are visible at once. Click a tab or preview card to make that mood active (the active card is highlighted); a button next to the library clears just the active mood back to `Built-in cat`.
-- Below is the **Image Library** grid containing every image you have added. Use **Add Images…** to pick one or more local files at once (PNG, JPEG, HEIC, GIF first frame, TIFF; transparent PNG/HEIC looks best). **Left-click any library image** to set it directly for the currently selected mood; **right-click any library image** to choose **Set as [mood] image** for any of the five moods, or **Remove from Library**. Either way the mood's preview card updates immediately (and a right-click assignment switches to that mood); the instruction hint sits at the bottom of the dialog. **Newly added images are saved to the library immediately** — closing or canceling still keeps them in the library. Mood assignments (left/right click or clearing a mood) and **Remove from Library** take effect only when you press **Save**; **Cancel** discards those pending assignment/removal changes but keeps newly added images. The same image can be assigned to several moods, and each library image shows small colored dots for the moods currently using it; changing combinations never requires uploading again.
+- The page shows **five compact mood preview cards** (**Super Happy**, **Happy**, **Calm**, **Sad**, **Very Sad**) so all moods' current images are visible at once. Click a card to make that mood active (the active card is highlighted). Buttons next to the library handle **Use Built-in Cat for This Mood** (clears just the active mood) and **Add Images…**.
+- Below is the **Image Library** grid containing every image you have added. Use **Add Images…** to pick one or more local files at once (PNG, JPEG, HEIC, GIF first frame, TIFF; transparent PNG/HEIC looks best). **Left-click any library image** to set it directly for the currently selected mood; **right-click any library image** to choose **Set as [mood] image** for any of the five moods, or **Remove from Library**. Either way the mood's preview card updates immediately (and a right-click assignment switches to that mood). **Newly added images are saved to the library immediately** — switching pages, closing Settings, or pressing **Revert** still keeps them in the library. Mood assignments (click/right-click assignment or clearing a mood) and **Remove from Library** are pending until you press **Save Changes**; **Revert** discards those pending changes but keeps already-added images. The same image can be assigned to several moods, and each library image shows small colored dots for the moods currently using it.
 - Each selected file is never modified: DeskPet trims transparent margins and saves a normalized PNG (longest side capped at 1024 px) in `~/Library/Application Support/DeskPet/custom-images/<id>.png`; mood assignments and library order live in `custom-images.json`. The library is restored on the next launch. Nothing is uploaded or sent anywhere. Legacy single `custom-pet.png` / per-mood `custom-pet-<mood>.png` files from earlier builds are migrated into the library automatically on save (or when you add the first new image).
 - Each mood draws its assigned image proportionally inside the design canvas, anchored at the bottom center; when the pet is seated on an edge, the visible artwork sits flush against the screen edge. A mood's image replaces only the built-in vector cat drawing for that mood; dragging, edge snapping/crawling rotation and creep, drag-release bounce, dozing `z`s, speech bubbles, menu actions, Reduce Motion, and VoiceOver all keep working. Uploaded pictures themselves are static — moods still change bubbles and behavior, and each mood shows its assigned picture instead of a redrawn expression.
-- **Use Built-in Cat** (or picking a built-in coat) deletes the whole custom library and returns to the vector cat. Images that cannot be read are skipped with a message in the dialog; if saving fails, the dialog stays open with an error.
+- **Use Built-in Cat** on the Custom Images page (or picking a coat) deletes the whole custom library and returns to the vector cat. Images that cannot be read are skipped with a message on the page; if saving fails, the page shows an inline error and keeps your pending assignments.
 
 ### Size and position
 
@@ -121,7 +122,7 @@ A small focus helper available from the right-click **Pomodoro** submenu and **S
 - Submenu actions: **Pause / Resume** (also shows remaining time), **Skip focus / Skip break** (jump straight to the next phase, handy for quick checks), **Restart focus (25 min)**, and **Stop pomodoro**.
 - When focus finishes, the cat automatically enters a 5-minute break, bubbles `Focus done! 5 min break~`, briefly shows a Super Happy face, and hops. When the break finishes, it returns to idle, bubbles `Break over! Ready?`, and briefly shows a Happy face.
 - The celebration expression is temporary and **does not change `MoodStore`** or the weekly automatic mood value.
-- Timer state is kept in memory only (not restored after quitting), and uses no system notifications, permissions, network calls, or third-party dependencies.
+- Timer state is kept in memory only (not restored after quitting), and uses no network calls or third-party dependencies. Optional macOS notifications are sent on phase endings only if **Settings → Notifications → Use system notifications** is enabled.
 
 ### Sitting / stretch reminder (off by default)
 
@@ -132,7 +133,7 @@ A gentle periodic nudge to get up and move; it stays completely inside the app a
 - Submenu actions: **Snooze 10 min**, **Restart timer**, and **Remind me now (test)** (fire a reminder immediately so you can check the bubble and hop without waiting).
 - When the timer is due, the cat bubbles `Time to stretch~` and hops once, then starts the next full interval. Even after a long sleep it fires at most one reminder per interval, so it never spams.
 - Clicking, petting (**Pat head**), or dragging the cat resets the countdown to the full interval; snoozing sets it to 10 minutes.
-- Settings persist in `deskpet.reminder.enabled` (default `false`) and `deskpet.reminder.interval` (seconds, default 3600; allowed 5–240 minutes, out-of-range values fall back to 60). No system notifications, permissions, network calls, or third-party dependencies.
+- Settings persist in `deskpet.reminder.enabled` (default `false`) and `deskpet.reminder.interval` (seconds, default 3600; allowed 5–240 minutes, out-of-range values fall back to 60). Optional macOS notifications are sent only when enabled in **Settings → Notifications**; no network calls or third-party dependencies.
 
 ### Idle dozing (off by default)
 
@@ -183,14 +184,14 @@ The mood value (0–100) maps to five levels:
 | Sunday | Happy |
 
 - In auto mode, clicking still makes the cat hop and bubble, but does not change the value; decay is paused. At midnight the cat switches to the new day's mood and shows a bubble.
-- **Settings → Mood & Appearance → Daily auto mood (by weekday)** can be unchecked to return to manual mode; check it again to jump back to today's mood immediately. The manual mood selector in the same tab is enabled only when daily auto mood is off.
+- **Settings → Mood & Appearance → Daily auto mood (by weekday)** can be unchecked to return to manual mode; check it again to jump back to today's mood immediately. The manual mood selector on the same page is enabled only when daily auto mood is off.
 
 ## Privacy
 
 - **No network**: there is no networking code at all.
 - **No automatic file access**: DeskPet never scans Desktop, Documents, Downloads, or any other folder. The only file it reads is the custom image you explicitly choose in the system open panel, and that image is never uploaded.
-- **No system permissions**: no camera, microphone, contacts, accessibility, notifications, or anything else.
-- **Only local writes**: `~/Library/Preferences/com.allenwei777.deskpet.plist` stores size, position, mood, language, coat, and edge/crawl/reminder/nap preferences; if you add custom images, one downscaled PNG per library image is saved under `~/Library/Application Support/DeskPet/custom-images/` with mood assignments in `custom-images.json` (deleted when you restore the built-in cat).
+- **No system permissions by default**: no camera, microphone, contacts, accessibility, or location. macOS notification permission is requested only if you turn on **Settings → Notifications → Use system notifications** (off by default); denying it leaves bubbles working.
+- **Only local writes**: `~/Library/Preferences/com.allenwei777.deskpet.plist` stores size, position, mood, language, coat, edge/crawl/reminder/nap preferences, and `deskpet.notifications.enabled` (default `false`); if you add custom images, one downscaled PNG per library image is saved under `~/Library/Application Support/DeskPet/custom-images/` with mood assignments in `custom-images.json` (deleted when you restore the built-in cat).
 - **No third-party dependencies, no tracking.**
 
 ## Build from source
@@ -208,7 +209,7 @@ open build/DeskPet.app # run
 - With only Command Line Tools, it falls back to compiling directly with `swiftc`.
 - `package.sh` compiles arm64 and x86_64 separately and merges them into a universal binary with `lipo`.
 - You can also open `DeskPet.xcodeproj` in Xcode and run it there.
-- Run the unit tests (requires full Xcode): `xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`. The suite currently has 107 tests covering mood logic, edge snapping/crawling, crawl speed, display-change recovery geometry, pomodoro, sitting reminder, nap state/preferences, settle bounce math, animation cadence, Reduce Motion policy, language resolution/localized strings, accessibility strings, coat themes, and custom image library storage/immediate-add persistence/rollback/fitting/normalization/migration/assignment validation, and settings-window bilingual strings; pull requests run them automatically in CI.
+- Run the unit tests (requires full Xcode): `xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`. The suite currently has 108 tests covering mood logic, edge snapping/crawling, crawl speed, display-change recovery geometry, pomodoro, sitting reminder, nap state/preferences, settle bounce math, animation cadence, Reduce Motion policy, language resolution/localized strings, accessibility strings, coat themes, and custom image library storage/immediate-add persistence/rollback/fitting/normalization/migration/assignment validation, settings-window bilingual strings, and system notification preference persistence; pull requests run them automatically in CI.
 
 ## Project structure
 
@@ -218,7 +219,8 @@ DeskPet/
     main.swift           Entry point
     AppDelegate.swift    Floating window setup, size and position persistence
     PetView.swift        Cat drawing, animation, mouse interaction, slim context menu, settings bridge
-    PetSettingsWindow.swift Four-tab AppKit settings window and snapshot/action protocol
+    PetSettingsWindow.swift macOS System Settings-style sidebar window (six sections) and snapshot/action protocol
+    SystemNotifications.swift Optional UserNotifications authorization/send wrapper and preference key
     Mood.swift           Mood levels, weekly auto-mood, persistence
     Localization.swift   Language preference, system-language resolution, bilingual strings
     CoatTheme.swift      Five vector coat palettes and coat preference persistence
@@ -228,7 +230,7 @@ DeskPet/
     CompanionMotion.swift Settle bounce math and animation cadence policy
     MotionPolicy.swift   Reduce Motion animation policy
     CustomPetImage.swift Custom image library storage, normalization, and fit geometry
-    CustomPetImageEditor.swift Tabbed custom image library dialog (mood tabs, right-click assign, multi-add)
+    CustomPetImageEditor.swift Embedded Custom Images page: mood preview cards, library grid, click/right-click assignment, add/save/revert
   DeskPet/Info.plist     Generated by xcodegen from project.yml
   DeskPetTests/          XCTest unit tests for core logic
   DeskPet.xcodeproj/     Xcode project (generated by xcodegen)
