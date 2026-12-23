@@ -21,6 +21,9 @@ struct PetSettingsSnapshot {
     let sittingInterval: TimeInterval
     let languageSetting: AppLanguage
     let appVersion: String
+    let systemNotificationsEnabled: Bool
+    let systemNotificationsPending: Bool
+    let systemNotificationsDenied: Bool
 }
 
 /// 设置窗口向 PetView 读写状态与执行操作；菜单和设置窗口共用同一套 PetView 逻辑
@@ -29,8 +32,6 @@ protocol PetSettingsDelegate: AnyObject {
     func settingsSetWeeklySchedule(_ enabled: Bool)
     func settingsSetMood(_ mood: Mood)
     func settingsSetCoat(_ coat: CoatTheme)
-    func settingsOpenCustomImages()
-    func settingsUseBuiltInCat()
     func settingsSetScale(_ scale: CGFloat)
     func settingsSetEdgeSitting(_ enabled: Bool)
     func settingsSetEdgeClimbing(_ enabled: Bool)
@@ -49,6 +50,11 @@ protocol PetSettingsDelegate: AnyObject {
     func settingsSittingTest()
     func settingsSetLanguage(_ language: AppLanguage)
     func settingsResetPosition()
+    func settingsSetSystemNotificationsEnabled(_ enabled: Bool)
+    func settingsLoadCustomImageLibrary() -> CustomPetImageLibrary
+    func settingsPersistCustomImageItems(_ items: [CustomPetImageLibraryItem]) -> Bool
+    func settingsSaveCustomImageLibrary(_ library: CustomPetImageLibrary) -> Bool
+    func settingsUseBuiltInCat()
 }
 
 /// 顶部为原点的设置页容器
@@ -56,29 +62,170 @@ final class PetSettingsPageView: NSView {
     override var isFlipped: Bool { true }
 }
 
-/// 原生 AppKit 设置窗口：顶部四个 Tab，统一管理所有低频设置与工具
+/// 圆角分组卡片（macOS 设置风格）
+final class SettingsCardView: NSView {
+    override var isFlipped: Bool { true }
+    private let separatorYs: [CGFloat]
+
+    init(frame: NSRect, separatorYs: [CGFloat]) {
+        self.separatorYs = separatorYs
+        super.init(frame: frame)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let card = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 10, yRadius: 10)
+        NSColor.controlBackgroundColor.setFill()
+        card.fill()
+        NSColor.separatorColor.withAlphaComponent(0.35).setStroke()
+        card.lineWidth = 1
+        card.stroke()
+        NSColor.separatorColor.withAlphaComponent(0.35).setStroke()
+        for y in separatorYs {
+            let line = NSBezierPath()
+            line.move(to: NSPoint(x: 16, y: y))
+            line.line(to: NSPoint(x: bounds.width - 16, y: y))
+            line.lineWidth = 1
+            line.stroke()
+        }
+    }
+}
+
+/// macOS 风格的彩色图标瓦片（SF Symbols 白色图案）
+final class SettingsIconView: NSView {
+    var symbolName: String = "" { didSet { needsDisplay = true } }
+    var tintColor: NSColor = .systemBlue { didSet { needsDisplay = true } }
+    var symbolPointSize: CGFloat = 13 { didSet { needsDisplay = true } }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let tile = NSBezierPath(roundedRect: bounds, xRadius: bounds.width * 0.24, yRadius: bounds.height * 0.24)
+        tintColor.setFill()
+        tile.fill()
+        guard let base = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil) else { return }
+        let config = NSImage.SymbolConfiguration(pointSize: symbolPointSize, weight: .semibold)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
+        let image = base.withSymbolConfiguration(config) ?? base
+        let side = min(bounds.width, bounds.height) * 0.56
+        let rect = NSRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)
+        image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1.0,
+                   respectFlipped: false, hints: nil)
+    }
+}
+
+/// 左侧边栏的一行：图标 + 标题；选中时蓝色圆角背景 + 白字
+final class SettingsSidebarItemView: NSView {
+    let title: String
+    var isSelected = false {
+        didSet { updateAppearance() }
+    }
+    var onClick: (() -> Void)?
+    private let iconView: SettingsIconView
+    private let titleLabel: NSTextField
+
+    init(frame frameRect: NSRect, title: String, symbolName: String, tint: NSColor) {
+        self.title = title
+        let icon = SettingsIconView(frame: NSRect(x: 10, y: 7, width: 22, height: 22))
+        icon.symbolName = symbolName
+        icon.tintColor = tint
+        icon.symbolPointSize = 12
+        self.iconView = icon
+        let label = NSTextField(labelWithString: title)
+        label.font = .systemFont(ofSize: 13, weight: .regular)
+        label.lineBreakMode = .byTruncatingTail
+        label.frame = NSRect(x: 42, y: 8, width: frameRect.width - 50, height: 20)
+        self.titleLabel = label
+        super.init(frame: frameRect)
+        addSubview(iconView)
+        addSubview(titleLabel)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel(title)
+        updateAppearance()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func updateTitle(_ newTitle: String) {
+        titleLabel.stringValue = newTitle
+        setAccessibilityLabel(newTitle)
+    }
+
+    private func updateAppearance() {
+        titleLabel.font = .systemFont(ofSize: 13, weight: isSelected ? .semibold : .regular)
+        titleLabel.textColor = isSelected ? .white : .labelColor
+        setAccessibilityValue(isSelected ? "selected" : "not selected")
+        needsDisplay = true
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        onClick?()
+    }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .pointingHand)
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        onClick?()
+        return true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        if isSelected {
+            let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 4, dy: 1), xRadius: 7, yRadius: 7)
+            NSColor.controlAccentColor.setFill()
+            path.fill()
+        }
+    }
+}
+
+/// 原生 AppKit 设置窗口：macOS「系统设置」风格的左侧边栏 + 右侧圆角卡片内容
 final class PetSettingsWindowController: NSObject, NSWindowDelegate {
+    private struct PageInfo {
+        let title: String
+        let subtitle: String
+        let symbolName: String
+        let tint: NSColor
+    }
+
     private weak var delegate: PetSettingsDelegate?
     private let window: NSWindow
-    private var tabControl: NSSegmentedControl!
-    private let pageContainer = PetSettingsPageView(frame: NSRect(x: 0, y: 0, width: 640, height: 464))
+    private let sidebarEffect = NSVisualEffectView()
+    private let sidebarList = PetSettingsPageView()
+    private let headerView = PetSettingsPageView()
+    private let headerIcon = SettingsIconView()
+    private let headerTitleLabel: NSTextField
+    private let headerSubtitleLabel: NSTextField
+    private let pageContainer = PetSettingsPageView()
+    private var sidebarItems: [SettingsSidebarItemView] = []
     private var pages: [NSView] = []
     private var selectedIndex = 0
     private var refreshTimer: Timer?
     private var didPositionWindow = false
+    private var currentCustomManager: CustomPetImageManagerView?
 
+    // Page 0: 心情与外观
     private var moodValueLabel: NSTextField?
-    private var weeklyCheckbox: NSButton?
-    private var moodSegmented: NSSegmentedControl?
+    private var weeklySwitch: NSSwitch?
+    private var manualMoodPopUp: NSPopUpButton?
     private var coatPopUp: NSPopUpButton?
-    private var customImagesButton: NSButton?
-    private var builtInCatButton: NSButton?
     private var scalePopUp: NSPopUpButton?
-    private var edgeSittingCheckbox: NSButton?
-    private var edgeClimbingCheckbox: NSButton?
+
+    // Page 2: 桌面行为
+    private var edgeSittingSwitch: NSSwitch?
+    private var edgeClimbingSwitch: NSSwitch?
     private var crawlSpeedPopUp: NSPopUpButton?
-    private var napEnabledCheckbox: NSButton?
+    private var napSwitch: NSSwitch?
     private var napDelayPopUp: NSPopUpButton?
+
+    // Page 3: 专注与提醒
     private var pomodoroStatusLabel: NSTextField?
     private var pomodoroStartButton: NSButton?
     private var pomodoroPauseButton: NSButton?
@@ -86,11 +233,17 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
     private var pomodoroRestartButton: NSButton?
     private var pomodoroStopButton: NSButton?
     private var sittingStatusLabel: NSTextField?
-    private var sittingEnabledCheckbox: NSButton?
+    private var sittingEnabledSwitch: NSSwitch?
     private var sittingIntervalPopUp: NSPopUpButton?
     private var sittingSnoozeButton: NSButton?
     private var sittingResetButton: NSButton?
     private var sittingTestButton: NSButton?
+
+    // Page 4: 通知
+    private var notificationsSwitch: NSSwitch?
+    private var notificationsStatusLabel: NSTextField?
+
+    // Page 5: 通用
     private var languagePopUp: NSPopUpButton?
     private var versionLabel: NSTextField?
 
@@ -98,48 +251,95 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
 
     init(delegate: PetSettingsDelegate) {
         self.delegate = delegate
-        self.window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 520),
-                               styleMask: [.titled, .closable, .miniaturizable],
+        self.window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 560),
+                               styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                                backing: .buffered,
                                defer: false)
+        self.headerTitleLabel = NSTextField(labelWithString: "")
+        self.headerSubtitleLabel = NSTextField(labelWithString: "")
         super.init()
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.tabbingMode = .disallowed
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = true
         buildShell()
-        rebuildPages()
+        rebuildSidebarAndPages()
     }
 
     deinit {
         refreshTimer?.invalidate()
     }
 
+    // MARK: - 外壳
+
     private func buildShell() {
-        let content = NSView(frame: NSRect(x: 0, y: 0, width: 640, height: 520))
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: 760, height: 560))
         content.autoresizingMask = [.width, .height]
         window.contentView = content
 
-        let tab = NSSegmentedControl(labels: tabTitles(Strings.current),
-                                     trackingMode: .selectOne,
-                                     target: self,
-                                     action: #selector(tabChanged(_:)))
-        tab.frame = NSRect(x: 20, y: 478, width: 600, height: 30)
-        tab.selectedSegment = 0
-        tab.segmentStyle = .automatic
-        tab.font = .systemFont(ofSize: 13, weight: .medium)
-        content.addSubview(tab)
-        tabControl = tab
+        sidebarEffect.frame = NSRect(x: 0, y: 0, width: 220, height: 560)
+        sidebarEffect.autoresizingMask = [.height]
+        sidebarEffect.material = .sidebar
+        sidebarEffect.blendingMode = .behindWindow
+        sidebarEffect.state = .active
+        content.addSubview(sidebarEffect)
 
-        pageContainer.frame = NSRect(x: 0, y: 0, width: 640, height: 464)
+        sidebarList.frame = NSRect(x: 0, y: 0, width: 220, height: 560)
+        sidebarList.autoresizingMask = [.height]
+        sidebarEffect.addSubview(sidebarList)
+
+        headerView.frame = NSRect(x: 220, y: 456, width: 540, height: 104)
+        headerView.autoresizingMask = [.width]
+        content.addSubview(headerView)
+
+        headerIcon.frame = NSRect(x: (540 - 42) / 2, y: 8, width: 42, height: 42)
+        headerIcon.symbolPointSize = 20
+        headerView.addSubview(headerIcon)
+
+        headerTitleLabel.font = .systemFont(ofSize: 20, weight: .bold)
+        headerTitleLabel.alignment = .center
+        headerTitleLabel.textColor = .labelColor
+        headerTitleLabel.frame = NSRect(x: 20, y: 52, width: 500, height: 26)
+        headerView.addSubview(headerTitleLabel)
+
+        headerSubtitleLabel.font = .systemFont(ofSize: 12, weight: .regular)
+        headerSubtitleLabel.alignment = .center
+        headerSubtitleLabel.textColor = .secondaryLabelColor
+        headerSubtitleLabel.lineBreakMode = .byTruncatingTail
+        headerSubtitleLabel.frame = NSRect(x: 24, y: 80, width: 492, height: 17)
+        headerView.addSubview(headerSubtitleLabel)
+
+        pageContainer.frame = NSRect(x: 220, y: 0, width: 540, height: 456)
         pageContainer.autoresizingMask = [.width, .height]
         content.addSubview(pageContainer)
     }
 
-    private func tabTitles(_ t: Strings) -> [String] {
-        [t.settingsTabMoodAppearance, t.settingsTabDesktop, t.settingsTabFocus, t.settingsTabGeneral]
+    private func pageInfos(_ t: Strings) -> [PageInfo] {
+        [
+            PageInfo(title: t.settingsTabMoodAppearance,
+                     subtitle: t.settingsPageMoodSubtitle,
+                     symbolName: "face.smiling", tint: .systemBlue),
+            PageInfo(title: t.settingsTabCustomImages,
+                     subtitle: t.settingsPageCustomImagesSubtitle,
+                     symbolName: "photo", tint: .systemPurple),
+            PageInfo(title: t.settingsTabDesktop,
+                     subtitle: t.settingsPageDesktopSubtitle,
+                     symbolName: "desktopcomputer", tint: .systemTeal),
+            PageInfo(title: t.settingsTabFocus,
+                     subtitle: t.settingsPageFocusSubtitle,
+                     symbolName: "timer", tint: .systemOrange),
+            PageInfo(title: t.settingsTabNotifications,
+                     subtitle: t.settingsPageNotificationsSubtitle,
+                     symbolName: "bell", tint: .systemRed),
+            PageInfo(title: t.settingsTabGeneral,
+                     subtitle: t.settingsPageGeneralSubtitle,
+                     symbolName: "gearshape", tint: .systemGray),
+        ]
     }
 
-    // MARK: - 窗口显示与刷新
+    // MARK: - 窗口显示 / 定时刷新
 
     func show() {
         if !didPositionWindow {
@@ -164,7 +364,108 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         refreshTimer?.invalidate()
         refreshTimer = nil
+        currentCustomManager?.discardPendingChanges()
     }
+
+    // MARK: - 重建侧栏与页面（首次与语言切换）
+
+    private func clearPageReferences() {
+        moodValueLabel = nil
+        weeklySwitch = nil
+        manualMoodPopUp = nil
+        coatPopUp = nil
+        scalePopUp = nil
+        edgeSittingSwitch = nil
+        edgeClimbingSwitch = nil
+        crawlSpeedPopUp = nil
+        napSwitch = nil
+        napDelayPopUp = nil
+        pomodoroStatusLabel = nil
+        pomodoroStartButton = nil
+        pomodoroPauseButton = nil
+        pomodoroSkipButton = nil
+        pomodoroRestartButton = nil
+        pomodoroStopButton = nil
+        sittingStatusLabel = nil
+        sittingEnabledSwitch = nil
+        sittingIntervalPopUp = nil
+        sittingSnoozeButton = nil
+        sittingResetButton = nil
+        sittingTestButton = nil
+        notificationsSwitch = nil
+        notificationsStatusLabel = nil
+        languagePopUp = nil
+        versionLabel = nil
+        currentCustomManager = nil
+    }
+
+    private func rebuildSidebarAndPages() {
+        let preservedCustomState = currentCustomManager?.exportState()
+        let previousIndex = selectedIndex
+        let t = Strings.current
+
+        sidebarList.subviews.forEach { $0.removeFromSuperview() }
+        sidebarItems = []
+        let infos = pageInfos(t)
+        for (index, info) in infos.enumerated() {
+            let item = SettingsSidebarItemView(frame: NSRect(x: 8, y: 56 + CGFloat(index) * 40, width: 204, height: 36),
+                                               title: info.title,
+                                               symbolName: info.symbolName,
+                                               tint: info.tint)
+            item.isSelected = index == selectedIndex
+            item.onClick = { [weak self] in
+                self?.selectPage(index)
+            }
+            sidebarList.addSubview(item)
+            sidebarItems.append(item)
+        }
+
+        pageContainer.subviews.forEach { $0.removeFromSuperview() }
+        pages.removeAll()
+        clearPageReferences()
+
+        let builders: [() -> NSView] = [
+            { self.buildMoodAppearancePage(t) },
+            { self.buildCustomImagesPage(infos[1], preservedState: preservedCustomState) },
+            { self.buildDesktopPage(t) },
+            { self.buildFocusPage(t) },
+            { self.buildNotificationsPage(t) },
+            { self.buildGeneralPage(t) },
+        ]
+        for (index, builder) in builders.enumerated() {
+            let page = builder()
+            page.frame = pageContainer.bounds
+            page.autoresizingMask = [.width, .height]
+            page.isHidden = index != selectedIndex
+            pageContainer.addSubview(page)
+            pages.append(page)
+        }
+        _ = previousIndex
+        updateHeader(infos[selectedIndex])
+        refresh()
+    }
+
+    private func updateHeader(_ info: PageInfo) {
+        headerIcon.symbolName = info.symbolName
+        headerIcon.tintColor = info.tint
+        headerTitleLabel.stringValue = info.title
+        headerSubtitleLabel.stringValue = info.subtitle
+    }
+
+    private func selectPage(_ index: Int) {
+        guard index >= 0, index < pages.count else { return }
+        selectedIndex = index
+        for (i, page) in pages.enumerated() {
+            page.isHidden = i != index
+        }
+        for (i, item) in sidebarItems.enumerated() {
+            item.isSelected = i == index
+        }
+        updateHeader(pageInfos(Strings.current)[index])
+        refresh()
+    }
+
+    // MARK: - 刷新动态状态
 
     func refresh() {
         guard let snapshot = delegate?.settingsSnapshot() else { return }
@@ -173,27 +474,22 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         moodValueLabel?.stringValue = t.settingsMoodValue(snapshot.mood,
                                                           value: snapshot.moodValue,
                                                           auto: snapshot.weeklyAutoEnabled)
-        weeklyCheckbox?.state = snapshot.weeklyAutoEnabled ? .on : .off
-        moodSegmented?.isEnabled = !snapshot.weeklyAutoEnabled
+        weeklySwitch?.state = snapshot.weeklyAutoEnabled ? .on : .off
+        manualMoodPopUp?.isEnabled = !snapshot.weeklyAutoEnabled
         if let index = orderedMoods.firstIndex(of: snapshot.mood) {
-            moodSegmented?.selectedSegment = index
+            manualMoodPopUp?.selectItem(at: index)
         }
         if let index = CoatTheme.allCases.firstIndex(of: snapshot.coat) {
             coatPopUp?.selectItem(at: index)
         }
-        builtInCatButton?.isEnabled = snapshot.hasCustomImages
+        scalePopUp?.selectItem(at: closestIndex(to: snapshot.scale, in: WindowPrefs.scalePresets))
 
-        let scales = WindowPrefs.scalePresets
-        scalePopUp?.selectItem(at: closestIndex(to: snapshot.scale, in: scales))
-
-        edgeSittingCheckbox?.state = snapshot.edgeSittingEnabled ? .on : .off
-        edgeClimbingCheckbox?.state = snapshot.edgeClimbingEnabled ? .on : .off
+        edgeSittingSwitch?.state = snapshot.edgeSittingEnabled ? .on : .off
+        edgeClimbingSwitch?.state = snapshot.edgeClimbingEnabled ? .on : .off
         let speeds = WindowPrefs.crawlSpeedPresets.map { $0.multiplier }
         crawlSpeedPopUp?.selectItem(at: closestIndex(to: snapshot.crawlSpeedMultiplier, in: speeds))
-
-        napEnabledCheckbox?.state = snapshot.napEnabled ? .on : .off
-        let napPresets = NapState.thresholdPresets
-        napDelayPopUp?.selectItem(at: closestIndex(to: snapshot.napThreshold, in: napPresets))
+        napSwitch?.state = snapshot.napEnabled ? .on : .off
+        napDelayPopUp?.selectItem(at: closestIndex(to: snapshot.napThreshold, in: NapState.thresholdPresets))
 
         pomodoroStatusLabel?.stringValue = t.pomodoroMenuTitle(phase: snapshot.pomodoroPhase,
                                                                isPaused: snapshot.pomodoroIsPaused,
@@ -214,12 +510,24 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
 
         sittingStatusLabel?.stringValue = t.sittingReminderMenuTitle(isEnabled: snapshot.sittingEnabled,
                                                                      remaining: snapshot.sittingRemaining)
-        sittingEnabledCheckbox?.state = snapshot.sittingEnabled ? .on : .off
-        let sittingPresets = SittingReminderState.intervalPresets
-        sittingIntervalPopUp?.selectItem(at: closestIndex(to: snapshot.sittingInterval, in: sittingPresets))
+        sittingEnabledSwitch?.state = snapshot.sittingEnabled ? .on : .off
+        sittingIntervalPopUp?.selectItem(at: closestIndex(to: snapshot.sittingInterval,
+                                                          in: SittingReminderState.intervalPresets))
         sittingSnoozeButton?.isEnabled = snapshot.sittingEnabled
         sittingResetButton?.isEnabled = snapshot.sittingEnabled
         sittingTestButton?.isEnabled = snapshot.sittingEnabled
+
+        let notificationsOn = snapshot.systemNotificationsEnabled || snapshot.systemNotificationsPending
+        notificationsSwitch?.state = notificationsOn ? .on : .off
+        if snapshot.systemNotificationsPending {
+            notificationsStatusLabel?.stringValue = t.settingsNotificationsPending
+        } else if snapshot.systemNotificationsDenied {
+            notificationsStatusLabel?.stringValue = t.settingsNotificationsDenied
+        } else if snapshot.systemNotificationsEnabled {
+            notificationsStatusLabel?.stringValue = t.settingsNotificationsOn
+        } else {
+            notificationsStatusLabel?.stringValue = t.settingsNotificationsOff
+        }
 
         if let index = AppLanguage.allCases.firstIndex(of: snapshot.languageSetting) {
             languagePopUp?.selectItem(at: index)
@@ -255,127 +563,66 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         return best
     }
 
-    private func rebuildPages() {
-        pageContainer.subviews.forEach { $0.removeFromSuperview() }
-        pages.removeAll()
-        moodValueLabel = nil
-        weeklyCheckbox = nil
-        moodSegmented = nil
-        coatPopUp = nil
-        customImagesButton = nil
-        builtInCatButton = nil
-        scalePopUp = nil
-        edgeSittingCheckbox = nil
-        edgeClimbingCheckbox = nil
-        crawlSpeedPopUp = nil
-        napEnabledCheckbox = nil
-        napDelayPopUp = nil
-        pomodoroStatusLabel = nil
-        pomodoroStartButton = nil
-        pomodoroPauseButton = nil
-        pomodoroSkipButton = nil
-        pomodoroRestartButton = nil
-        pomodoroStopButton = nil
-        sittingStatusLabel = nil
-        sittingEnabledCheckbox = nil
-        sittingIntervalPopUp = nil
-        sittingSnoozeButton = nil
-        sittingResetButton = nil
-        sittingTestButton = nil
-        languagePopUp = nil
-        versionLabel = nil
+    // MARK: - 卡片与控件工厂
 
-        let t = Strings.current
-        window.title = t.settingsWindowTitle
-        let titles = tabTitles(t)
-        for (index, title) in titles.enumerated() where index < tabControl.segmentCount {
-            tabControl.setLabel(title, forSegment: index)
-        }
-        tabControl.selectedSegment = selectedIndex
-
-        let builders: [() -> NSView] = [
-            { self.buildMoodAppearancePage(t) },
-            { self.buildDesktopPage(t) },
-            { self.buildFocusPage(t) },
-            { self.buildGeneralPage(t) },
-        ]
-        for (index, builder) in builders.enumerated() {
-            let page = builder()
-            page.frame = pageContainer.bounds
-            page.autoresizingMask = [.width, .height]
-            page.isHidden = index != selectedIndex
-            pageContainer.addSubview(page)
-            pages.append(page)
-        }
-        refresh()
+    private func addSectionHeader(_ title: String, y: CGFloat, to page: NSView) {
+        let field = NSTextField(labelWithString: title)
+        field.font = .systemFont(ofSize: 13, weight: .semibold)
+        field.textColor = .secondaryLabelColor
+        field.frame = NSRect(x: 40, y: y, width: 460, height: 18)
+        page.addSubview(field)
     }
 
-    private func showPage(_ index: Int) {
-        guard index >= 0, index < pages.count else { return }
-        selectedIndex = index
-        for (i, page) in pages.enumerated() {
-            page.isHidden = i != index
-        }
+    private func addCard(x: CGFloat = 24, y: CGFloat, width: CGFloat = 492, height: CGFloat,
+                         separatorYs: [CGFloat], to page: NSView) -> SettingsCardView {
+        let card = SettingsCardView(frame: NSRect(x: x, y: y, width: width, height: height), separatorYs: separatorYs)
+        page.addSubview(card)
+        return card
     }
 
-    @objc private func tabChanged(_ sender: NSSegmentedControl) {
-        showPage(sender.selectedSegment)
-        refresh()
-    }
-
-    // MARK: - 控件工厂
-
-    private func makeLabel(_ text: String, font: NSFont, color: NSColor,
-                           frame: NSRect) -> NSTextField {
+    private func addRowLabel(_ text: String, y: CGFloat, width: CGFloat = 180, to card: NSView) {
         let field = NSTextField(labelWithString: text)
-        field.font = font
-        field.textColor = color
+        field.font = .systemFont(ofSize: 13, weight: .regular)
+        field.textColor = .labelColor
         field.lineBreakMode = .byTruncatingTail
-        field.frame = frame
+        field.frame = NSRect(x: 16, y: y, width: width, height: 20)
+        card.addSubview(field)
+    }
+
+    private func addRowSubLabel(_ text: String, y: CGFloat, to card: NSView) {
+        let field = NSTextField(labelWithString: text)
+        field.font = .systemFont(ofSize: 11, weight: .regular)
+        field.textColor = .secondaryLabelColor
+        field.lineBreakMode = .byTruncatingTail
+        field.frame = NSRect(x: 16, y: y, width: 280, height: 16)
+        card.addSubview(field)
+    }
+
+    private func addValueLabel(_ text: String = "", y: CGFloat, width: CGFloat = 296, to card: NSView) -> NSTextField {
+        let field = NSTextField(labelWithString: text)
+        field.font = .systemFont(ofSize: 13, weight: .medium)
+        field.textColor = .labelColor
+        field.alignment = .right
+        field.lineBreakMode = .byTruncatingTail
+        field.frame = NSRect(x: 176, y: y, width: width, height: 20)
+        card.addSubview(field)
         return field
     }
 
-    private func addSection(_ text: String, y: CGFloat, to page: NSView) {
-        let field = makeLabel(text, font: .systemFont(ofSize: 14, weight: .semibold),
-                              color: .labelColor, frame: NSRect(x: 28, y: y, width: 584, height: 20))
-        field.setAccessibilityRole(.staticText)
-        page.addSubview(field)
-    }
-
-    private func addRowLabel(_ text: String, y: CGFloat, to page: NSView) {
-        page.addSubview(makeLabel(text, font: .systemFont(ofSize: 13, weight: .regular),
-                                  color: .labelColor, frame: NSRect(x: 28, y: y, width: 180, height: 20)))
-    }
-
-    private func addHint(_ text: String, x: CGFloat = 28, y: CGFloat, width: CGFloat = 584,
-                         height: CGFloat = 34, to page: NSView) {
+    private func addWrappingCaption(_ text: String, y: CGFloat, height: CGFloat, to card: NSView) -> NSTextField {
         let field = NSTextField(wrappingLabelWithString: text)
         field.font = .systemFont(ofSize: 11.5, weight: .regular)
         field.textColor = .secondaryLabelColor
-        field.frame = NSRect(x: x, y: y, width: width, height: height)
-        page.addSubview(field)
+        field.frame = NSRect(x: 16, y: y, width: 460, height: height)
+        card.addSubview(field)
+        return field
     }
 
-    private func addDivider(y: CGFloat, to page: NSView) {
-        let box = NSBox(frame: NSRect(x: 28, y: y, width: 584, height: 1))
-        box.boxType = .separator
-        page.addSubview(box)
-    }
-
-    private func makeCheckbox(_ title: String, y: CGFloat, action: Selector) -> NSButton {
-        let button = NSButton(checkboxWithTitle: title, target: self, action: action)
-        button.font = .systemFont(ofSize: 13, weight: .regular)
-        button.frame = NSRect(x: 24, y: y, width: 584, height: 24)
-        return button
-    }
-
-    private func makeButton(_ title: String, x: CGFloat, y: CGFloat, width: CGFloat,
-                            action: Selector) -> NSButton {
-        let button = NSButton(title: title, target: self, action: action)
-        button.bezelStyle = .rounded
-        button.font = .systemFont(ofSize: 13)
-        button.frame = NSRect(x: x, y: y, width: width, height: 30)
-        return button
+    private func makeSwitch(x: CGFloat, y: CGFloat, action: Selector) -> NSSwitch {
+        let sw = NSSwitch(frame: NSRect(x: x, y: y, width: 42, height: 24))
+        sw.target = self
+        sw.action = action
+        return sw
     }
 
     private func makePopUp(x: CGFloat, y: CGFloat, width: CGFloat, titles: [String],
@@ -389,226 +636,260 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         return pop
     }
 
+    private func makeButton(_ title: String, x: CGFloat, y: CGFloat, width: CGFloat,
+                            action: Selector) -> NSButton {
+        let button = NSButton(title: title, target: self, action: action)
+        button.bezelStyle = .rounded
+        button.font = .systemFont(ofSize: 13)
+        button.frame = NSRect(x: x, y: y, width: width, height: 30)
+        return button
+    }
+
     // MARK: - Page 0：心情与外观
 
     private func buildMoodAppearancePage(_ t: Strings) -> NSView {
         let page = PetSettingsPageView(frame: pageContainer.bounds)
-        addSection(t.settingsSectionMood, y: 20, to: page)
+        addSectionHeader(t.settingsSectionMood, y: 14, to: page)
+        let moodCard = addCard(y: 36, height: 156, separatorYs: [44, 88], to: page)
 
-        addRowLabel(t.settingsCurrentMood, y: 52, to: page)
-        let moodValue = makeLabel("", font: .systemFont(ofSize: 13, weight: .medium),
-                                  color: .labelColor, frame: NSRect(x: 220, y: 51, width: 390, height: 20))
-        page.addSubview(moodValue)
-        moodValueLabel = moodValue
+        addRowLabel(t.settingsCurrentMood, y: 12, to: moodCard)
+        moodValueLabel = addValueLabel(y: 12, to: moodCard)
 
-        let weekly = makeCheckbox(t.weeklySchedule, y: 84, action: #selector(weeklyToggled(_:)))
-        page.addSubview(weekly)
-        weeklyCheckbox = weekly
+        addRowLabel(t.weeklySchedule, y: 56, to: moodCard)
+        weeklySwitch = makeSwitch(x: 434, y: 54, action: #selector(weeklySwitchChanged(_:)))
+        moodCard.addSubview(weeklySwitch!)
 
-        addRowLabel(t.settingsManualMood, y: 122, to: page)
-        let moodSeg = NSSegmentedControl(labels: orderedMoods.map { t.moodTitle($0) },
-                                         trackingMode: .selectOne,
-                                         target: self,
-                                         action: #selector(moodChanged(_:)))
-        moodSeg.frame = NSRect(x: 220, y: 116, width: 390, height: 28)
-        moodSeg.segmentStyle = .automatic
-        moodSeg.font = .systemFont(ofSize: 12, weight: .regular)
-        moodSeg.setAccessibilityLabel(t.settingsManualMood)
-        page.addSubview(moodSeg)
-        moodSegmented = moodSeg
-        addHint(t.settingsManualMoodHint, x: 220, y: 148, width: 390, height: 18, to: page)
+        addRowLabel(t.settingsManualMood, y: 100, to: moodCard)
+        addRowSubLabel(t.settingsManualMoodHint, y: 122, to: moodCard)
+        let manualMood = makePopUp(x: 306, y: 96, width: 170,
+                                   titles: orderedMoods.map { t.moodTitle($0) },
+                                   accessibilityLabel: t.settingsManualMood,
+                                   action: #selector(manualMoodChanged(_:)))
+        moodCard.addSubview(manualMood)
+        manualMoodPopUp = manualMood
 
-        addDivider(y: 180, to: page)
-        addSection(t.settingsSectionAppearance, y: 196, to: page)
+        addSectionHeader(t.settingsSectionAppearance, y: 212, to: page)
+        let appearanceCard = addCard(y: 234, height: 88, separatorYs: [44], to: page)
 
-        addRowLabel(t.settingsCoat, y: 228, to: page)
-        let coatPop = makePopUp(x: 220, y: 222, width: 220,
-                                titles: CoatTheme.allCases.map { t.coatName($0) },
-                                accessibilityLabel: t.settingsCoat,
-                                action: #selector(coatChanged(_:)))
-        page.addSubview(coatPop)
-        coatPopUp = coatPop
+        addRowLabel(t.settingsCoat, y: 12, to: appearanceCard)
+        let coat = makePopUp(x: 306, y: 8, width: 170,
+                             titles: CoatTheme.allCases.map { t.coatName($0) },
+                             accessibilityLabel: t.settingsCoat,
+                             action: #selector(coatChanged(_:)))
+        appearanceCard.addSubview(coat)
+        coatPopUp = coat
 
-        addRowLabel(t.settingsCustomImages, y: 266, to: page)
-        let choose = makeButton(t.chooseCustomImage, x: 220, y: 260, width: 130,
-                                action: #selector(customImagesTapped))
-        page.addSubview(choose)
-        customImagesButton = choose
-        let builtIn = makeButton(t.useBuiltInCat, x: 360, y: 260, width: 180,
-                                 action: #selector(useBuiltInCatTapped))
-        page.addSubview(builtIn)
-        builtInCatButton = builtIn
-        addHint(t.settingsCustomImagesNote, x: 220, y: 294, width: 390, height: 18, to: page)
-
-        addRowLabel(t.settingsScale, y: 330, to: page)
-        let scalePop = makePopUp(x: 220, y: 322, width: 220,
-                                 titles: WindowPrefs.scalePresets.map { t.scaleTitle($0) },
-                                 accessibilityLabel: t.settingsScale,
-                                 action: #selector(scaleChanged(_:)))
-        page.addSubview(scalePop)
-        scalePopUp = scalePop
+        addRowLabel(t.settingsScale, y: 56, to: appearanceCard)
+        let scale = makePopUp(x: 306, y: 52, width: 170,
+                              titles: WindowPrefs.scalePresets.map { t.scaleTitle($0) },
+                              accessibilityLabel: t.settingsScale,
+                              action: #selector(scaleChanged(_:)))
+        appearanceCard.addSubview(scale)
+        scalePopUp = scale
         return page
     }
 
-    // MARK: - Page 1：桌面行为
+    // MARK: - Page 1：自定义图片（嵌入设置窗口）
+
+    private func buildCustomImagesPage(_ info: PageInfo, preservedState: CustomPetImageLibraryState?) -> NSView {
+        let page = PetSettingsPageView(frame: pageContainer.bounds)
+        let state: CustomPetImageLibraryState
+        if let preserved = preservedState {
+            state = preserved
+        } else {
+            let library = delegate?.settingsLoadCustomImageLibrary()
+                ?? CustomPetImageLibrary(items: [], assignments: [:])
+            state = CustomPetImageLibraryState(library: library)
+        }
+        let manager = CustomPetImageManagerView(
+            state: state,
+            onSave: { [weak self] library in
+                self?.delegate?.settingsSaveCustomImageLibrary(library) ?? false
+            },
+            onPersistItems: { [weak self] items in
+                self?.delegate?.settingsPersistCustomImageItems(items) ?? false
+            },
+            onReloadLibrary: { [weak self] in
+                self?.delegate?.settingsLoadCustomImageLibrary()
+                    ?? CustomPetImageLibrary(items: [], assignments: [:])
+            },
+            onRestoreBuiltIn: { [weak self] in
+                self?.delegate?.settingsUseBuiltInCat()
+            },
+            onStateChanged: { [weak self] in
+                self?.refresh()
+            }
+        )
+        manager.frame = NSRect(x: 24, y: 12, width: 492, height: 436)
+        page.addSubview(manager)
+        currentCustomManager = manager
+        _ = info
+        return page
+    }
+
+    // MARK: - Page 2：桌面行为
 
     private func buildDesktopPage(_ t: Strings) -> NSView {
         let page = PetSettingsPageView(frame: pageContainer.bounds)
-        addSection(t.settingsSectionEdge, y: 20, to: page)
+        addSectionHeader(t.settingsSectionEdge, y: 14, to: page)
+        let edgeCard = addCard(y: 36, height: 132, separatorYs: [44, 88], to: page)
 
-        let edge = makeCheckbox(t.edgeSitting, y: 54, action: #selector(edgeSittingToggled(_:)))
-        page.addSubview(edge)
-        edgeSittingCheckbox = edge
+        addRowLabel(t.edgeSitting, y: 12, width: 390, to: edgeCard)
+        edgeSittingSwitch = makeSwitch(x: 434, y: 10, action: #selector(edgeSittingSwitchChanged(_:)))
+        edgeCard.addSubview(edgeSittingSwitch!)
 
-        let climb = makeCheckbox(t.edgeClimbing, y: 88, action: #selector(edgeClimbingToggled(_:)))
-        page.addSubview(climb)
-        edgeClimbingCheckbox = climb
+        addRowLabel(t.edgeClimbing, y: 56, width: 390, to: edgeCard)
+        edgeClimbingSwitch = makeSwitch(x: 434, y: 54, action: #selector(edgeClimbingSwitchChanged(_:)))
+        edgeCard.addSubview(edgeClimbingSwitch!)
 
-        addRowLabel(t.crawlSpeed, y: 128, to: page)
-        let speedPop = makePopUp(x: 220, y: 122, width: 220,
-                                 titles: WindowPrefs.crawlSpeedPresets.map { t.crawlSpeedPresetTitle($0.multiplier) },
-                                 accessibilityLabel: t.crawlSpeed,
-                                 action: #selector(crawlSpeedChanged(_:)))
-        page.addSubview(speedPop)
-        crawlSpeedPopUp = speedPop
-        addHint(t.settingsEdgeNote, y: 162, width: 584, height: 34, to: page)
+        addRowLabel(t.crawlSpeed, y: 100, to: edgeCard)
+        let speed = makePopUp(x: 306, y: 96, width: 170,
+                              titles: WindowPrefs.crawlSpeedPresets.map { t.crawlSpeedPresetTitle($0.multiplier) },
+                              accessibilityLabel: t.crawlSpeed,
+                              action: #selector(crawlSpeedChanged(_:)))
+        edgeCard.addSubview(speed)
+        crawlSpeedPopUp = speed
 
-        addDivider(y: 208, to: page)
-        addSection(t.settingsSectionNap, y: 224, to: page)
+        addSectionHeader(t.settingsSectionNap, y: 188, to: page)
+        let napCard = addCard(y: 210, height: 88, separatorYs: [44], to: page)
 
-        let napToggle = makeCheckbox(t.napEnable, y: 256, action: #selector(napToggled(_:)))
-        page.addSubview(napToggle)
-        napEnabledCheckbox = napToggle
+        addRowLabel(t.napEnable, y: 12, to: napCard)
+        napSwitch = makeSwitch(x: 434, y: 10, action: #selector(napSwitchChanged(_:)))
+        napCard.addSubview(napSwitch!)
 
-        addRowLabel(t.napDelay, y: 296, to: page)
-        let napPop = makePopUp(x: 220, y: 290, width: 220,
-                               titles: NapState.thresholdPresets.map {
-                                   t.napDelayPresetTitle(seconds: $0, isDefault: abs($0 - NapState.defaultThreshold) < 0.001)
-                               },
-                               accessibilityLabel: t.napDelay,
-                               action: #selector(napDelayChanged(_:)))
-        page.addSubview(napPop)
-        napDelayPopUp = napPop
-        addHint(t.settingsNapNote, y: 330, width: 584, height: 34, to: page)
+        addRowLabel(t.napDelay, y: 56, to: napCard)
+        let napDelay = makePopUp(x: 306, y: 52, width: 170,
+                                 titles: NapState.thresholdPresets.map {
+                                     t.napDelayPresetTitle(seconds: $0, isDefault: abs($0 - NapState.defaultThreshold) < 0.001)
+                                 },
+                                 accessibilityLabel: t.napDelay,
+                                 action: #selector(napDelayChanged(_:)))
+        napCard.addSubview(napDelay)
+        napDelayPopUp = napDelay
         return page
     }
 
-    // MARK: - Page 2：专注与提醒
+    // MARK: - Page 3：专注与提醒
 
     private func buildFocusPage(_ t: Strings) -> NSView {
         let page = PetSettingsPageView(frame: pageContainer.bounds)
-        addSection(t.settingsSectionPomodoro, y: 20, to: page)
+        addSectionHeader(t.settingsSectionPomodoro, y: 14, to: page)
+        let pomoCard = addCard(y: 36, height: 124, separatorYs: [44], to: page)
 
-        addRowLabel(t.settingsStatus, y: 52, to: page)
-        let status = makeLabel("", font: .systemFont(ofSize: 13, weight: .medium),
-                               color: .labelColor, frame: NSRect(x: 220, y: 51, width: 390, height: 20))
-        page.addSubview(status)
-        pomodoroStatusLabel = status
+        addRowLabel(t.settingsStatus, y: 12, to: pomoCard)
+        pomodoroStatusLabel = addValueLabel(y: 12, to: pomoCard)
 
         let start = makeButton(t.pomodoroStartTitle(focusMinutes: Int(PomodoroState.focusDuration / 60)),
-                               x: 220, y: 88, width: 190, action: #selector(pomodoroStartTapped))
-        page.addSubview(start)
+                               x: 16, y: 48, width: 222, action: #selector(pomodoroStartTapped))
+        pomoCard.addSubview(start)
         pomodoroStartButton = start
         let pause = makeButton(t.pomodoroToggleTitle(isPaused: false, remaining: "25:00"),
-                               x: 220, y: 88, width: 190, action: #selector(pomodoroPauseTapped))
-        page.addSubview(pause)
+                               x: 16, y: 48, width: 222, action: #selector(pomodoroPauseTapped))
+        pomoCard.addSubview(pause)
         pomodoroPauseButton = pause
         let skip = makeButton(t.pomodoroSkipTitle(phase: .focus),
-                              x: 418, y: 88, width: 180, action: #selector(pomodoroSkipTapped))
-        page.addSubview(skip)
+                              x: 246, y: 48, width: 222, action: #selector(pomodoroSkipTapped))
+        pomoCard.addSubview(skip)
         pomodoroSkipButton = skip
         let restart = makeButton(t.pomodoroRestartTitle(focusMinutes: Int(PomodoroState.focusDuration / 60)),
-                                 x: 220, y: 128, width: 190, action: #selector(pomodoroRestartTapped))
-        page.addSubview(restart)
+                                 x: 16, y: 84, width: 222, action: #selector(pomodoroRestartTapped))
+        pomoCard.addSubview(restart)
         pomodoroRestartButton = restart
-        let stop = makeButton(t.pomodoroStop, x: 418, y: 128, width: 180,
+        let stop = makeButton(t.pomodoroStop, x: 246, y: 84, width: 222,
                               action: #selector(pomodoroStopTapped))
-        page.addSubview(stop)
+        pomoCard.addSubview(stop)
         pomodoroStopButton = stop
-        addHint(t.settingsPomodoroNote, y: 174, width: 584, height: 34, to: page)
 
-        addDivider(y: 216, to: page)
-        addSection(t.settingsSectionSitting, y: 232, to: page)
+        addSectionHeader(t.settingsSectionSitting, y: 180, to: page)
+        let sittingCard = addCard(y: 202, height: 180, separatorYs: [44, 88, 132], to: page)
 
-        addRowLabel(t.settingsStatus, y: 264, to: page)
-        let sittingStatus = makeLabel("", font: .systemFont(ofSize: 13, weight: .medium),
-                                      color: .labelColor, frame: NSRect(x: 220, y: 263, width: 390, height: 20))
-        page.addSubview(sittingStatus)
-        sittingStatusLabel = sittingStatus
+        addRowLabel(t.settingsStatus, y: 12, to: sittingCard)
+        sittingStatusLabel = addValueLabel(y: 12, to: sittingCard)
 
-        let sittingToggle = makeCheckbox(t.sittingReminderEnable, y: 296, action: #selector(sittingEnabledToggled(_:)))
-        page.addSubview(sittingToggle)
-        sittingEnabledCheckbox = sittingToggle
+        addRowLabel(t.sittingReminderEnable, y: 56, to: sittingCard)
+        sittingEnabledSwitch = makeSwitch(x: 434, y: 54, action: #selector(sittingEnabledSwitchChanged(_:)))
+        sittingCard.addSubview(sittingEnabledSwitch!)
 
-        addRowLabel(t.sittingReminderInterval, y: 336, to: page)
-        let intervalPop = makePopUp(x: 220, y: 330, width: 220,
-                                    titles: SittingReminderState.intervalPresets.map {
-                                        t.sittingReminderPresetTitle(seconds: $0,
-                                            isDefault: abs($0 - SittingReminderState.defaultInterval) < 0.001)
-                                    },
-                                    accessibilityLabel: t.sittingReminderInterval,
-                                    action: #selector(sittingIntervalChanged(_:)))
-        page.addSubview(intervalPop)
-        sittingIntervalPopUp = intervalPop
+        addRowLabel(t.sittingReminderInterval, y: 100, to: sittingCard)
+        let interval = makePopUp(x: 306, y: 96, width: 170,
+                                 titles: SittingReminderState.intervalPresets.map {
+                                     t.sittingReminderPresetTitle(seconds: $0,
+                                         isDefault: abs($0 - SittingReminderState.defaultInterval) < 0.001)
+                                 },
+                                 accessibilityLabel: t.sittingReminderInterval,
+                                 action: #selector(sittingIntervalChanged(_:)))
+        sittingCard.addSubview(interval)
+        sittingIntervalPopUp = interval
 
         let snooze = makeButton(t.sittingReminderSnoozeTitle(minutes: Int(SittingReminderState.snoozeDuration / 60)),
-                                x: 220, y: 374, width: 112, action: #selector(sittingSnoozeTapped))
-        page.addSubview(snooze)
+                                x: 16, y: 141, width: 142, action: #selector(sittingSnoozeTapped))
+        sittingCard.addSubview(snooze)
         sittingSnoozeButton = snooze
-        let reset = makeButton(t.sittingReminderReset, x: 340, y: 374, width: 100,
+        let reset = makeButton(t.sittingReminderReset, x: 166, y: 141, width: 132,
                                action: #selector(sittingResetTapped))
-        page.addSubview(reset)
+        sittingCard.addSubview(reset)
         sittingResetButton = reset
-        let test = makeButton(t.sittingReminderTest, x: 448, y: 374, width: 160,
+        let test = makeButton(t.sittingReminderTest, x: 306, y: 141, width: 170,
                               action: #selector(sittingTestTapped))
-        page.addSubview(test)
+        sittingCard.addSubview(test)
         sittingTestButton = test
-        addHint(t.settingsSittingNote, y: 416, width: 584, height: 34, to: page)
         return page
     }
 
-    // MARK: - Page 3：通用
+    // MARK: - Page 4：通知
+
+    private func buildNotificationsPage(_ t: Strings) -> NSView {
+        let page = PetSettingsPageView(frame: pageContainer.bounds)
+        addSectionHeader(t.settingsSectionSystemNotifications, y: 14, to: page)
+        let card = addCard(y: 36, height: 148, separatorYs: [44], to: page)
+
+        addRowLabel(t.settingsSystemNotificationsSwitch, y: 12, width: 390, to: card)
+        notificationsSwitch = makeSwitch(x: 434, y: 10, action: #selector(notificationsSwitchChanged(_:)))
+        card.addSubview(notificationsSwitch!)
+
+        notificationsStatusLabel = addWrappingCaption("", y: 54, height: 84, to: card)
+        return page
+    }
+
+    // MARK: - Page 5：通用
 
     private func buildGeneralPage(_ t: Strings) -> NSView {
         let page = PetSettingsPageView(frame: pageContainer.bounds)
-        addSection(t.settingsSectionLanguage, y: 20, to: page)
+        addSectionHeader(t.settingsSectionLanguage, y: 14, to: page)
+        let languageCard = addCard(y: 36, height: 44, separatorYs: [], to: page)
 
-        addRowLabel(t.settingsLanguageLabel, y: 52, to: page)
-        let languagePop = makePopUp(x: 220, y: 46, width: 240,
-                                    titles: AppLanguage.allCases.map { t.languageOptionTitle($0) },
-                                    accessibilityLabel: t.settingsLanguageLabel,
-                                    action: #selector(languageChanged(_:)))
-        page.addSubview(languagePop)
-        languagePopUp = languagePop
+        addRowLabel(t.settingsLanguageLabel, y: 12, to: languageCard)
+        let language = makePopUp(x: 306, y: 8, width: 170,
+                                 titles: AppLanguage.allCases.map { t.languageOptionTitle($0) },
+                                 accessibilityLabel: t.settingsLanguageLabel,
+                                 action: #selector(languageChanged(_:)))
+        languageCard.addSubview(language)
+        languagePopUp = language
 
-        addDivider(y: 96, to: page)
-        addSection(t.settingsSectionPosition, y: 112, to: page)
-        addRowLabel(t.settingsResetPositionLabel, y: 146, to: page)
-        let resetButton = makeButton(t.resetPosition, x: 220, y: 140, width: 190,
-                                     action: #selector(resetPositionTapped))
-        page.addSubview(resetButton)
-        addHint(t.settingsResetPositionNote, y: 180, width: 584, height: 18, to: page)
+        addSectionHeader(t.settingsSectionPosition, y: 100, to: page)
+        let positionCard = addCard(y: 122, height: 44, separatorYs: [], to: page)
+        addRowLabel(t.settingsResetPositionLabel, y: 12, to: positionCard)
+        let reset = makeButton(t.resetPosition, x: 306, y: 7, width: 170,
+                               action: #selector(resetPositionTapped))
+        positionCard.addSubview(reset)
 
-        addDivider(y: 218, to: page)
-        addSection(t.settingsSectionAbout, y: 234, to: page)
-        addRowLabel(t.settingsVersion, y: 266, to: page)
-        let version = makeLabel("", font: .systemFont(ofSize: 13, weight: .regular),
-                                color: .labelColor, frame: NSRect(x: 220, y: 265, width: 390, height: 20))
-        page.addSubview(version)
-        versionLabel = version
-        addHint(t.settingsPrivacyNote, y: 306, width: 584, height: 64, to: page)
+        addSectionHeader(t.settingsSectionAbout, y: 186, to: page)
+        let aboutCard = addCard(y: 208, height: 116, separatorYs: [44], to: page)
+        addRowLabel(t.settingsVersion, y: 12, to: aboutCard)
+        versionLabel = addValueLabel(y: 12, to: aboutCard)
+        _ = addWrappingCaption(t.settingsPrivacyNote, y: 52, height: 60, to: aboutCard)
         return page
     }
 
     // MARK: - 控件动作
 
-    @objc private func weeklyToggled(_ sender: NSButton) {
+    @objc private func weeklySwitchChanged(_ sender: NSSwitch) {
         delegate?.settingsSetWeeklySchedule(sender.state == .on)
         refresh()
     }
 
-    @objc private func moodChanged(_ sender: NSSegmentedControl) {
-        let index = sender.selectedSegment
+    @objc private func manualMoodChanged(_ sender: NSPopUpButton) {
+        let index = sender.indexOfSelectedItem
         guard index >= 0, index < orderedMoods.count else { return }
         delegate?.settingsSetMood(orderedMoods[index])
         refresh()
@@ -618,16 +899,8 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         let index = sender.indexOfSelectedItem
         guard index >= 0, index < CoatTheme.allCases.count else { return }
         delegate?.settingsSetCoat(CoatTheme.allCases[index])
-        refresh()
-    }
-
-    @objc private func customImagesTapped() {
-        delegate?.settingsOpenCustomImages()
-        refresh()
-    }
-
-    @objc private func useBuiltInCatTapped() {
-        delegate?.settingsUseBuiltInCat()
+        // 切换毛色会清空自定义图库，让嵌入页同步磁盘状态
+        currentCustomManager?.reloadFromDisk(clearStatus: true)
         refresh()
     }
 
@@ -638,12 +911,12 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         refresh()
     }
 
-    @objc private func edgeSittingToggled(_ sender: NSButton) {
+    @objc private func edgeSittingSwitchChanged(_ sender: NSSwitch) {
         delegate?.settingsSetEdgeSitting(sender.state == .on)
         refresh()
     }
 
-    @objc private func edgeClimbingToggled(_ sender: NSButton) {
+    @objc private func edgeClimbingSwitchChanged(_ sender: NSSwitch) {
         delegate?.settingsSetEdgeClimbing(sender.state == .on)
         refresh()
     }
@@ -655,7 +928,7 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         refresh()
     }
 
-    @objc private func napToggled(_ sender: NSButton) {
+    @objc private func napSwitchChanged(_ sender: NSSwitch) {
         delegate?.settingsSetNapEnabled(sender.state == .on)
         refresh()
     }
@@ -692,7 +965,7 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         refresh()
     }
 
-    @objc private func sittingEnabledToggled(_ sender: NSButton) {
+    @objc private func sittingEnabledSwitchChanged(_ sender: NSSwitch) {
         delegate?.settingsSetSittingEnabled(sender.state == .on)
         refresh()
     }
@@ -719,11 +992,16 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         refresh()
     }
 
+    @objc private func notificationsSwitchChanged(_ sender: NSSwitch) {
+        delegate?.settingsSetSystemNotificationsEnabled(sender.state == .on)
+        refresh()
+    }
+
     @objc private func languageChanged(_ sender: NSPopUpButton) {
         let index = sender.indexOfSelectedItem
         guard index >= 0, index < AppLanguage.allCases.count else { return }
         delegate?.settingsSetLanguage(AppLanguage.allCases[index])
-        rebuildPages()
+        rebuildSidebarAndPages()
     }
 
     @objc private func resetPositionTapped() {

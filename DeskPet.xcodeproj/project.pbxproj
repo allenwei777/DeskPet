@@ -17,6 +17,7 @@
 		9B8A446180918946BF0CAC86 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8997018AB2C2EBB65CEA66D /* Localization.swift */; };
 		B9F6FBF062C7885E193B8A38 /* CustomPetImageEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CED924166422052EFE4AB4D /* CustomPetImageEditor.swift */; };
 		C3688CFB0BA331B888B8B0B6 /* PetSettingsWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05CB4949D74BE33AC2B6FE85 /* PetSettingsWindow.swift */; };
+		CFF1EB9090C2EE2564161531 /* SystemNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 808134F9C7C0718FD7907FEF /* SystemNotifications.swift */; };
 		D32865F96CE514DA23D66684 /* CompanionMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19C65B7A952AF46B01BF6A6 /* CompanionMotion.swift */; };
 		E3810C3B60ED024DE88D7F69 /* SittingReminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A2252213F90D572F7EF22D1 /* SittingReminder.swift */; };
 		F26AC27CBB8B0CF3A35E3CCC /* DeskPetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8D09F7A431A22852FBB0733 /* DeskPetTests.swift */; };
@@ -43,6 +44,7 @@
 		53F4DB5B7E4D754565AC8964 /* CustomPetImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomPetImage.swift; sourceTree = "<group>"; };
 		6691BFB89109C1DC7B5ECE9B /* MotionPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionPolicy.swift; sourceTree = "<group>"; };
 		67EC6C6003BF3AFD016B8D76 /* Mood.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mood.swift; sourceTree = "<group>"; };
+		808134F9C7C0718FD7907FEF /* SystemNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemNotifications.swift; sourceTree = "<group>"; };
 		9B990F4E5B28ACFBC3F00765 /* CoatTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoatTheme.swift; sourceTree = "<group>"; };
 		A8997018AB2C2EBB65CEA66D /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
 		AF0E5C8706E14C9FFC6D2B91 /* Pomodoro.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pomodoro.swift; sourceTree = "<group>"; };
@@ -106,6 +108,7 @@
 				D18CA942A5A931CC9B2987A8 /* PetView.swift */,
 				AF0E5C8706E14C9FFC6D2B91 /* Pomodoro.swift */,
 				2A2252213F90D572F7EF22D1 /* SittingReminder.swift */,
+				808134F9C7C0718FD7907FEF /* SystemNotifications.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -201,6 +204,7 @@
 				380E1D54A81EC175D515718D /* PetView.swift in Sources */,
 				36E50FBDB320785CD1F36DC2 /* Pomodoro.swift in Sources */,
 				E3810C3B60ED024DE88D7F69 /* SittingReminder.swift in Sources */,
+				CFF1EB9090C2EE2564161531 /* SystemNotifications.swift in Sources */,
 				4C93A726843D95E726E4BFDA /* main.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

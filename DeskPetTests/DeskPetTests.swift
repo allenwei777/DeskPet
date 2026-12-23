@@ -1694,8 +1694,8 @@ final class CustomPetImageTests: XCTestCase {
         XCTAssertEqual(en.customImageEditorLibraryTitle(count: 3), "Image Library (3)")
         XCTAssertEqual(zh.customImageEditorLibraryTitle(count: 3), "图片库（3）")
         XCTAssertEqual(en.customImageEditorAddButton, "Add Images…")
-        XCTAssertEqual(en.customImageEditorLibraryHint, "Click an image to set it for the current mood, or right-click to assign it to any mood. Added images are saved to the library immediately; mood assignments take effect when you click Save. The same image can be reused across moods.")
-        XCTAssertEqual(zh.customImageEditorLibraryHint, "点击图片设为当前情绪的图片，右键可设为任意情绪；添加图片会立即保存到图库，情绪分配点「保存」后生效；同一张图可被多个情绪复用。")
+        XCTAssertEqual(en.customImageEditorLibraryHint, "Click an image to set it for the current mood, or right-click to assign it to any mood. Added images are saved immediately; mood assignments take effect when you click Save Changes.")
+        XCTAssertEqual(zh.customImageEditorLibraryHint, "点击图片设为当前情绪的图片，右键可设为任意情绪；添加图片会立即保存到图库，情绪分配点「保存更改」后生效。")
         XCTAssertEqual(zh.customImageEditorAddButton, "添加图片…")
         XCTAssertEqual(en.customImageEditorSetAsHeader, "Set as Mood Image")
         XCTAssertEqual(en.customImageEditorAssignToMood(.happy), "Set as Happy image")
@@ -1724,9 +1724,20 @@ final class PetSettingsTests: XCTestCase {
         XCTAssertEqual(en.settingsWindowTitle, "DeskPet Settings")
         XCTAssertEqual(zh.settingsTabMoodAppearance, "心情与外观")
         XCTAssertEqual(en.settingsTabMoodAppearance, "Mood & Appearance")
+        XCTAssertEqual(en.settingsTabCustomImages, "Custom Images")
+        XCTAssertEqual(zh.settingsTabCustomImages, "自定义图片")
         XCTAssertEqual(en.settingsTabDesktop, "Desktop")
         XCTAssertEqual(en.settingsTabFocus, "Focus & Reminders")
+        XCTAssertEqual(en.settingsTabNotifications, "Notifications")
+        XCTAssertEqual(zh.settingsTabNotifications, "通知")
         XCTAssertEqual(en.settingsTabGeneral, "General")
+        XCTAssertEqual(en.settingsSectionSystemNotifications, "System Notifications")
+        XCTAssertEqual(en.settingsSystemNotificationsSwitch, "Use system notifications")
+        XCTAssertEqual(en.customImageEditorSaveChangesButton, "Save Changes")
+        XCTAssertEqual(zh.customImageEditorSaveChangesButton, "保存更改")
+        XCTAssertEqual(en.customImageEditorRevertButton, "Revert")
+        XCTAssertEqual(zh.customImageEditorRevertButton, "还原")
+        XCTAssertEqual(SystemNotificationPrefs.enabledKey, "deskpet.notifications.enabled")
         XCTAssertEqual(en.settingsMoodValue(.happy, value: 70, auto: true), "Happy · 70/100 · auto")
         XCTAssertEqual(zh.settingsMoodValue(.happy, value: 70, auto: true), "快乐 · 70/100 · 每日自动")
         XCTAssertEqual(en.settingsMoodValue(.calm, value: 50, auto: false), "Calm · 50/100")
@@ -1750,9 +1761,21 @@ final class PetSettingsTests: XCTestCase {
         let values = [
             zh.settingsWindowTitle, en.settingsWindowTitle,
             zh.settingsTabMoodAppearance, en.settingsTabMoodAppearance,
+            zh.settingsTabCustomImages, en.settingsTabCustomImages,
             zh.settingsTabDesktop, en.settingsTabDesktop,
             zh.settingsTabFocus, en.settingsTabFocus,
+            zh.settingsTabNotifications, en.settingsTabNotifications,
             zh.settingsTabGeneral, en.settingsTabGeneral,
+            zh.settingsPageMoodSubtitle, en.settingsPageMoodSubtitle,
+            zh.settingsPageCustomImagesSubtitle, en.settingsPageCustomImagesSubtitle,
+            zh.settingsPageDesktopSubtitle, en.settingsPageDesktopSubtitle,
+            zh.settingsPageFocusSubtitle, en.settingsPageFocusSubtitle,
+            zh.settingsPageNotificationsSubtitle, en.settingsPageNotificationsSubtitle,
+            zh.settingsPageGeneralSubtitle, en.settingsPageGeneralSubtitle,
+            zh.settingsNotificationsOff, en.settingsNotificationsOff,
+            zh.settingsNotificationsPending, en.settingsNotificationsPending,
+            zh.settingsNotificationsOn, en.settingsNotificationsOn,
+            zh.settingsNotificationsDenied, en.settingsNotificationsDenied,
             zh.settingsManualMoodHint, en.settingsManualMoodHint,
             zh.settingsCustomImagesNote, en.settingsCustomImagesNote,
             zh.settingsEdgeNote, en.settingsEdgeNote,
@@ -1765,5 +1788,19 @@ final class PetSettingsTests: XCTestCase {
             zh.sittingReminderLabel, en.sittingReminderLabel,
         ]
         XCTAssertTrue(values.allSatisfy { !$0.isEmpty })
+    }
+}
+
+final class SystemNotificationPrefsTests: XCTestCase {
+    func testSystemNotificationPrefsDefaultOffAndPersist() {
+        let suiteName = "deskpet.tests.notifications.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        XCTAssertFalse(SystemNotificationPrefs.loadEnabled(from: defaults))
+        SystemNotificationPrefs.saveEnabled(true, to: defaults)
+        XCTAssertTrue(SystemNotificationPrefs.loadEnabled(from: defaults))
+        SystemNotificationPrefs.saveEnabled(false, to: defaults)
+        XCTAssertFalse(SystemNotificationPrefs.loadEnabled(from: defaults))
+        XCTAssertEqual(SystemNotificationPrefs.enabledKey, "deskpet.notifications.enabled")
     }
 }

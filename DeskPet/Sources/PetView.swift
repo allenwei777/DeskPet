@@ -91,6 +91,10 @@ final class PetView: NSView {
     private var contextMenuOpen = false
     /// 统一管理低频设置的窗口（按需创建、可重复打开）
     private var settingsController: PetSettingsWindowController?
+    /// 系统通知授权状态（仅在用户主动开启时请求）
+    private var notificationRequestPending = false
+    private var notificationDenied = false
+    private var notificationRequestID = UUID()
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -744,9 +748,13 @@ final class PetView: NSView {
         recordInteraction(showWakeBubble: false)
         switch event {
         case .focusFinished:
-            celebratePomodoro(mood: .superHappy, bubble: text.focusFinishedBubble)
+            let bubble = text.focusFinishedBubble
+            celebratePomodoro(mood: .superHappy, bubble: bubble)
+            postSystemNotification(body: bubble)
         case .restFinished:
-            celebratePomodoro(mood: .happy, bubble: text.restFinishedBubble)
+            let bubble = text.restFinishedBubble
+            celebratePomodoro(mood: .happy, bubble: bubble)
+            postSystemNotification(body: bubble)
         }
     }
 
@@ -840,8 +848,16 @@ final class PetView: NSView {
 
     private func notifySittingReminder() {
         recordInteraction(showWakeBubble: false)
-        showBubble(text.sittingReminderDueBubble)
+        let bubble = text.sittingReminderDueBubble
+        showBubble(bubble)
         startDecorativeJump(velocity: 4.6)
+        postSystemNotification(body: bubble)
+    }
+
+    /// 仅当用户在设置中开启系统通知且授权成功时发送本地通知
+    private func postSystemNotification(body: String) {
+        guard SystemNotificationPrefs.loadEnabled(), !notificationDenied else { return }
+        SystemNotificationManager.shared.send(body: body)
     }
 
     /// 点击 / 摸摸头 / 拖动宠物后重置久坐计时（关闭状态下无操作）
@@ -1017,35 +1033,8 @@ final class PetView: NSView {
 
     // MARK: - 自定义宠物图片控制
 
-    @objc private func chooseCustomImage(_ sender: NSMenuItem) {
-        openCustomImageEditor()
-    }
-
-    @objc private func useBuiltInCat(_ sender: NSMenuItem) {
-        restoreBuiltInCat()
-    }
-
-    private func openCustomImageEditor() {
-        let editor = CustomPetImageEditorController(
-            initialLibrary: CustomPetImageStore.loadLibrary(),
-            onSave: { [weak self] library in
-                guard let self else { return false }
-                guard CustomPetImageStore.saveLibrary(library) else { return false }
-                self.customPetImages = CustomPetImageStore.loadSavedImages()
-                self.showBubble(Strings.current.customImageAppliedBubble)
-                self.notifyAccessibilityStateChanged()
-                return true
-            },
-            persistItems: { items in
-                CustomPetImageStore.addItems(items)
-            }
-        )
-        _ = editor.runModal()
-        settingsController?.refresh()
-    }
-
+    /// 恢复内置猫咪：清空整个自定义图库（设置窗口的「恢复默认猫咪」入口）
     private func restoreBuiltInCat() {
-        guard !customPetImages.isEmpty else { return }
         CustomPetImageStore.removeAllSavedImages()
         customPetImages = [:]
         showBubble(text.builtInCatRestoredBubble)
@@ -1604,7 +1593,10 @@ extension PetView: PetSettingsDelegate {
             sittingRemaining: sittingReminder.formattedRemaining,
             sittingInterval: sittingReminder.interval,
             languageSetting: LanguageStore.shared.setting,
-            appVersion: version
+            appVersion: version,
+            systemNotificationsEnabled: SystemNotificationPrefs.loadEnabled() && !notificationDenied,
+            systemNotificationsPending: notificationRequestPending,
+            systemNotificationsDenied: notificationDenied
         )
     }
 
@@ -1620,12 +1612,47 @@ extension PetView: PetSettingsDelegate {
         setCoat(coat)
     }
 
-    func settingsOpenCustomImages() {
-        openCustomImageEditor()
-    }
-
     func settingsUseBuiltInCat() {
         restoreBuiltInCat()
+    }
+
+    func settingsLoadCustomImageLibrary() -> CustomPetImageLibrary {
+        CustomPetImageStore.loadLibrary()
+    }
+
+    func settingsPersistCustomImageItems(_ items: [CustomPetImageLibraryItem]) -> Bool {
+        CustomPetImageStore.addItems(items)
+    }
+
+    func settingsSaveCustomImageLibrary(_ library: CustomPetImageLibrary) -> Bool {
+        guard CustomPetImageStore.saveLibrary(library) else { return false }
+        customPetImages = CustomPetImageStore.loadSavedImages()
+        showBubble(Strings.current.customImageAppliedBubble)
+        notifyAccessibilityStateChanged()
+        return true
+    }
+
+    func settingsSetSystemNotificationsEnabled(_ enabled: Bool) {
+        guard enabled else {
+            notificationRequestID = UUID()
+            notificationRequestPending = false
+            notificationDenied = false
+            SystemNotificationPrefs.saveEnabled(false)
+            settingsController?.refresh()
+            return
+        }
+        guard !SystemNotificationPrefs.loadEnabled() else { return }
+        let token = UUID()
+        notificationRequestID = token
+        notificationRequestPending = true
+        notificationDenied = false
+        SystemNotificationManager.shared.requestAuthorization { [weak self] granted in
+            guard let self, self.notificationRequestID == token else { return }
+            self.notificationRequestPending = false
+            self.notificationDenied = !granted
+            SystemNotificationPrefs.saveEnabled(granted)
+            self.settingsController?.refresh()
+        }
     }
 
     func settingsSetScale(_ scale: CGFloat) {

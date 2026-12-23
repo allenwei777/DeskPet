@@ -202,7 +202,7 @@ final class CustomPetLibraryItemView: NSView {
     }
 }
 
-/// 横向自动换行、纵向滚动的图库网格
+/// 横向自动换行、纵向滚动的图库网格（根据可用宽度自动决定列数）
 final class CustomPetLibraryGridView: NSView {
     override var isFlipped: Bool { true }
 
@@ -213,12 +213,13 @@ final class CustomPetLibraryGridView: NSView {
                 onClick: @escaping (String) -> Void,
                 menuProvider: @escaping (String) -> NSMenu?) {
         subviews.forEach { $0.removeFromSuperview() }
-        let columns = 6
-        let side: CGFloat = 92
-        let spacing: CGFloat = 12
-        let margin: CGFloat = 10
+        let side: CGFloat = 80
+        let spacing: CGFloat = 10
+        let margin: CGFloat = 8
+        let columns = max(1, Int(floor((max(width, 1) - margin * 2 + spacing) / (side + spacing))))
         let rows = max(1, (items.count + columns - 1) / columns)
-        let gridWidth = max(width, CGFloat(columns) * side + CGFloat(columns - 1) * spacing + margin * 2)
+        let minWidth = CGFloat(columns) * side + CGFloat(columns - 1) * spacing + margin * 2
+        let gridWidth = max(width, minWidth)
         let contentHeight = margin * 2 + CGFloat(rows) * side + CGFloat(max(0, rows - 1)) * spacing
         frame = NSRect(x: 0, y: 0, width: gridWidth, height: max(contentHeight, 160))
 
@@ -238,49 +239,201 @@ final class CustomPetLibraryGridView: NSView {
     }
 }
 
-/// 「外观 → 自定义图片…」弹窗：顶部五种情绪 Tab + 五个心情预览卡片 + 图片库（添加即保存；情绪分配点保存生效）
-final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
-    private let window: NSWindow
-    private let strings: Strings
-    private let orderedMoods: [Mood] = Array(Mood.allCases.reversed())
-    private var libraryItems: [CustomPetImageLibraryItem]
-    private var assignments: [Mood: String]
-    private let onSave: (CustomPetImageLibrary) -> Bool
-    private let onPersistItems: ([CustomPetImageLibraryItem]) -> Bool
-    private var activeMood: Mood
+/// 嵌入式自定义图片管理器的持久化状态（用于设置窗口语言重建时保留待保存的编辑）
+struct CustomPetImageLibraryState {
+    var items: [CustomPetImageLibraryItem]
+    var assignments: [Mood: String]
+    var savedAssignments: [Mood: String]
+    var savedItemIDs: Set<String>
 
-    private var tabControl: NSSegmentedControl!
-    private var previewViews: [Mood: CustomPetPreviewView] = [:]
-    private var clearCurrentButton: NSButton!
-    private var libraryTitleLabel: NSTextField!
-    private var libraryScrollView: NSScrollView!
-    private var libraryGrid: CustomPetLibraryGridView!
-    private var emptyLibraryLabel: NSTextField!
-    private var statusLabel: NSTextField!
-
-    init(initialLibrary: CustomPetImageLibrary,
-         onSave: @escaping (CustomPetImageLibrary) -> Bool,
-         persistItems: @escaping ([CustomPetImageLibraryItem]) -> Bool = { CustomPetImageStore.addItems($0) }) {
-        self.libraryItems = initialLibrary.items
-        self.assignments = initialLibrary.assignments
-        self.onSave = onSave
-        self.onPersistItems = persistItems
-        self.strings = Strings.current
-        self.activeMood = Mood.allCases.reversed().first ?? .superHappy
-        self.window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 640),
-                               styleMask: [.titled, .closable],
-                               backing: .buffered,
-                               defer: false)
-        super.init()
-        window.title = strings.customImageEditorTitle
-        window.isReleasedWhenClosed = false
-        window.level = .floating
-        window.delegate = self
-        buildContent()
-        updateActiveMoodUI()
+    init(library: CustomPetImageLibrary) {
+        self.items = library.items
+        self.assignments = library.assignments
+        self.savedAssignments = library.assignments
+        self.savedItemIDs = Set(library.items.map { $0.id })
     }
 
-    private func label(_ text: String, font: NSFont, color: NSColor, frame: NSRect) -> NSTextField {
+    init(items: [CustomPetImageLibraryItem], assignments: [Mood: String],
+         savedAssignments: [Mood: String], savedItemIDs: Set<String>) {
+        self.items = items
+        self.assignments = assignments
+        self.savedAssignments = savedAssignments
+        self.savedItemIDs = savedItemIDs
+    }
+}
+
+/// 图库滚动区域的圆角卡片底色
+final class CustomPetLibraryBackdropView: NSView {
+    override func draw(_ dirtyRect: NSRect) {
+        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 12, yRadius: 12)
+        NSColor.controlBackgroundColor.setFill()
+        path.fill()
+        NSColor.separatorColor.withAlphaComponent(0.45).setStroke()
+        path.lineWidth = 1
+        path.stroke()
+    }
+}
+
+/// 嵌入设置窗口的「自定义图片」页：五种心情预览 + 图库（左键/右键分配、添加即保存）+ 保存/还原
+final class CustomPetImageManagerView: NSView {
+    override var isFlipped: Bool { true }
+
+    private let orderedMoods: [Mood] = Array(Mood.allCases.reversed())
+    private var state: CustomPetImageLibraryState
+    private let onSave: (CustomPetImageLibrary) -> Bool
+    private let onPersistItems: ([CustomPetImageLibraryItem]) -> Bool
+    private let onReloadLibrary: () -> CustomPetImageLibrary
+    private let onRestoreBuiltIn: () -> Void
+    private let onStateChanged: () -> Void
+    private var activeMood: Mood
+
+    private var previewViews: [Mood: CustomPetPreviewView] = [:]
+    private var libraryTitleLabel: NSTextField?
+    private var clearButton: NSButton?
+    private var addButton: NSButton?
+    private var libraryScrollView: NSScrollView?
+    private var libraryGrid: CustomPetLibraryGridView?
+    private var emptyLabel: NSTextField?
+    private var revertButton: NSButton?
+    private var saveButton: NSButton?
+    private var restoreButton: NSButton?
+    private var statusLabel: NSTextField?
+
+    init(state: CustomPetImageLibraryState,
+         onSave: @escaping (CustomPetImageLibrary) -> Bool,
+         onPersistItems: @escaping ([CustomPetImageLibraryItem]) -> Bool,
+         onReloadLibrary: @escaping () -> CustomPetImageLibrary,
+         onRestoreBuiltIn: @escaping () -> Void,
+         onStateChanged: @escaping () -> Void) {
+        self.state = state
+        self.onSave = onSave
+        self.onPersistItems = onPersistItems
+        self.onReloadLibrary = onReloadLibrary
+        self.onRestoreBuiltIn = onRestoreBuiltIn
+        self.onStateChanged = onStateChanged
+        self.activeMood = orderedMoods.first ?? .superHappy
+        super.init(frame: NSRect(x: 0, y: 0, width: 492, height: 436))
+        buildUI()
+        updateUI()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func exportState() -> CustomPetImageLibraryState {
+        state
+    }
+
+    private var isDirty: Bool {
+        state.assignments != state.savedAssignments ||
+            Set(state.items.map { $0.id }) != state.savedItemIDs
+    }
+
+    private func assignedItem(for mood: Mood) -> CustomPetImageLibraryItem? {
+        state.assignments[mood].flatMap { id in
+            state.items.first { $0.id == id }
+        }
+    }
+
+    // MARK: - UI 构建
+
+    private func buildUI() {
+        subviews.forEach { $0.removeFromSuperview() }
+        previewViews = [:]
+        let t = Strings.current
+        let width = bounds.width
+
+        let cardSpacing: CGFloat = 8
+        let cardWidth: CGFloat = 92
+        for (index, mood) in orderedMoods.enumerated() {
+            let preview = CustomPetPreviewView(
+                frame: NSRect(x: CGFloat(index) * (cardWidth + cardSpacing), y: 0,
+                              width: cardWidth, height: 116),
+                mood: mood
+            )
+            preview.title = t.moodTitle(mood)
+            preview.placeholder = t.customImageEditorBuiltInPlaceholder
+            preview.onClick = { [weak self] mood in
+                self?.selectMood(mood)
+            }
+            addSubview(preview)
+            previewViews[mood] = preview
+        }
+
+        let title = makeLabel("", font: .systemFont(ofSize: 13, weight: .semibold),
+                              color: .labelColor, frame: NSRect(x: 0, y: 132, width: 164, height: 20))
+        addSubview(title)
+        libraryTitleLabel = title
+
+        let clear = makeButton(t.customImageEditorClearCurrentButton, x: 170, y: 128, width: 210,
+                               action: #selector(clearCurrentMood))
+        clear.font = .systemFont(ofSize: 12.5)
+        addSubview(clear)
+        clearButton = clear
+
+        let add = makeButton(t.customImageEditorAddButton, x: 388, y: 128, width: 104,
+                             action: #selector(addImages))
+        add.font = .systemFont(ofSize: 12.5)
+        addSubview(add)
+        addButton = add
+
+        let backdrop = CustomPetLibraryBackdropView(frame: NSRect(x: 0, y: 162, width: width, height: 176))
+        addSubview(backdrop)
+
+        let scroll = NSScrollView(frame: NSRect(x: 4, y: 166, width: width - 8, height: 168))
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.borderType = .noBorder
+        scroll.drawsBackground = false
+        scroll.backgroundColor = .clear
+        let grid = CustomPetLibraryGridView(frame: NSRect(x: 0, y: 0, width: width - 8, height: 160))
+        scroll.documentView = grid
+        addSubview(scroll)
+        libraryScrollView = scroll
+        libraryGrid = grid
+
+        let empty = NSTextField(wrappingLabelWithString: t.customImageEditorEmptyLibrary)
+        empty.font = .systemFont(ofSize: 12.5, weight: .regular)
+        empty.textColor = .secondaryLabelColor
+        empty.alignment = .center
+        empty.frame = NSRect(x: 12, y: 228, width: width - 24, height: 44)
+        addSubview(empty)
+        emptyLabel = empty
+
+        let restore = makeButton(t.useBuiltInCat, x: 0, y: 350, width: 130,
+                                 action: #selector(restoreBuiltInTapped))
+        restore.font = .systemFont(ofSize: 12.5)
+        addSubview(restore)
+        restoreButton = restore
+
+        let revert = makeButton(t.customImageEditorRevertButton, x: 288, y: 350, width: 80,
+                                action: #selector(revertTapped))
+        revert.font = .systemFont(ofSize: 12.5)
+        addSubview(revert)
+        revertButton = revert
+
+        let save = makeButton(t.customImageEditorSaveChangesButton, x: 376, y: 350, width: 116,
+                              action: #selector(saveTapped))
+        save.font = .systemFont(ofSize: 12.5, weight: .semibold)
+        save.bezelColor = .controlAccentColor
+        addSubview(save)
+        saveButton = save
+
+        let status = makeLabel("", font: .systemFont(ofSize: 11.5, weight: .regular),
+                               color: .secondaryLabelColor, frame: NSRect(x: 0, y: 386, width: width, height: 16))
+        status.lineBreakMode = .byTruncatingTail
+        addSubview(status)
+        statusLabel = status
+
+        let hint = NSTextField(wrappingLabelWithString: t.customImageEditorLibraryHint)
+        hint.font = .systemFont(ofSize: 11.5, weight: .regular)
+        hint.textColor = .secondaryLabelColor
+        hint.frame = NSRect(x: 0, y: 404, width: width, height: 32)
+        addSubview(hint)
+    }
+
+    private func makeLabel(_ text: String, font: NSFont, color: NSColor, frame: NSRect) -> NSTextField {
         let field = NSTextField(labelWithString: text)
         field.font = font
         field.textColor = color
@@ -289,173 +442,91 @@ final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
         return field
     }
 
-    private func buildContent() {
-        let content = NSView(frame: NSRect(x: 0, y: 0, width: 720, height: 640))
-        content.autoresizingMask = [.width, .height]
-        window.contentView = content
-
-        // 顶部心情 Tab
-        let tab = NSSegmentedControl(labels: orderedMoods.map { strings.moodTitle($0) },
-                                     trackingMode: .selectOne,
-                                     target: self,
-                                     action: #selector(tabChanged(_:)))
-        tab.frame = NSRect(x: 24, y: 586, width: 672, height: 30)
-        tab.selectedSegment = 0
-        tab.segmentStyle = .automatic
-        tab.font = .systemFont(ofSize: 13, weight: .medium)
-        tab.setAccessibilityLabel(strings.customImageEditorHint)
-        content.addSubview(tab)
-        tabControl = tab
-
-        // 五个心情预览卡片：一次看全所有情绪的当前图片，点击卡片也可切换心情
-        let cardSpacing: CGFloat = 10
-        let cardWidth: CGFloat = 126
-        let cardHeight: CGFloat = 140
-        for (index, mood) in orderedMoods.enumerated() {
-            let preview = CustomPetPreviewView(
-                frame: NSRect(x: 24 + CGFloat(index) * (cardWidth + cardSpacing), y: 424,
-                              width: cardWidth, height: cardHeight),
-                mood: mood
-            )
-            preview.title = strings.moodTitle(mood)
-            preview.placeholder = strings.customImageEditorBuiltInPlaceholder
-            preview.onClick = { [weak self] mood in
-                self?.selectMood(mood)
-            }
-            content.addSubview(preview)
-            previewViews[mood] = preview
-        }
-
-        // 图库标题、当前情绪恢复按钮与添加按钮
-        let libTitle = label("",
-                             font: .systemFont(ofSize: 13.5, weight: .semibold),
-                             color: .labelColor,
-                             frame: NSRect(x: 24, y: 378, width: 330, height: 20))
-        content.addSubview(libTitle)
-        libraryTitleLabel = libTitle
-
-        let clearButton = NSButton(title: strings.customImageEditorClearCurrentButton,
-                                   target: self,
-                                   action: #selector(clearCurrentMood))
-        clearButton.bezelStyle = .rounded
-        clearButton.font = .systemFont(ofSize: 13)
-        clearButton.frame = NSRect(x: 368, y: 375, width: 196, height: 28)
-        content.addSubview(clearButton)
-        clearCurrentButton = clearButton
-
-        let addButton = NSButton(title: strings.customImageEditorAddButton,
-                                 target: self,
-                                 action: #selector(addImages(_:)))
-        addButton.bezelStyle = .rounded
-        addButton.font = .systemFont(ofSize: 13)
-        addButton.frame = NSRect(x: 578, y: 375, width: 118, height: 28)
-        content.addSubview(addButton)
-
-        // 图库滚动区域
-        let scroll = NSScrollView(frame: NSRect(x: 24, y: 126, width: 672, height: 232))
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.borderType = .bezelBorder
-        scroll.drawsBackground = true
-        scroll.backgroundColor = .controlBackgroundColor
-        let grid = CustomPetLibraryGridView(frame: NSRect(x: 0, y: 0, width: 650, height: 160))
-        scroll.documentView = grid
-        content.addSubview(scroll)
-        libraryScrollView = scroll
-        libraryGrid = grid
-
-        let emptyLabel = NSTextField(wrappingLabelWithString: strings.customImageEditorEmptyLibrary)
-        emptyLabel.font = .systemFont(ofSize: 12.5, weight: .regular)
-        emptyLabel.textColor = .secondaryLabelColor
-        emptyLabel.alignment = .center
-        emptyLabel.frame = NSRect(x: 60, y: 218, width: 600, height: 48)
-        content.addSubview(emptyLabel)
-        emptyLibraryLabel = emptyLabel
-
-        // 文字提示移到弹窗底部
-        let hint = NSTextField(wrappingLabelWithString: strings.customImageEditorLibraryHint)
-        hint.font = .systemFont(ofSize: 12.5, weight: .regular)
-        hint.textColor = .secondaryLabelColor
-        hint.frame = NSRect(x: 24, y: 66, width: 672, height: 36)
-        content.addSubview(hint)
-
-        // 底部状态与按钮
-        let status = label("",
-                           font: .systemFont(ofSize: 11.5, weight: .regular),
-                           color: .secondaryLabelColor,
-                           frame: NSRect(x: 24, y: 22, width: 470, height: 16))
-        content.addSubview(status)
-        statusLabel = status
-
-        let cancelButton = NSButton(title: strings.customImageEditorCancelButton,
-                                    target: self,
-                                    action: #selector(cancelPressed))
-        cancelButton.bezelStyle = .rounded
-        cancelButton.font = .systemFont(ofSize: 13)
-        cancelButton.frame = NSRect(x: 520, y: 16, width: 84, height: 30)
-        cancelButton.keyEquivalent = "\u{1b}"
-        content.addSubview(cancelButton)
-
-        let saveButton = NSButton(title: strings.customImageEditorSaveButton,
-                                  target: self,
-                                  action: #selector(savePressed))
-        saveButton.bezelStyle = .rounded
-        saveButton.font = .systemFont(ofSize: 13)
-        saveButton.frame = NSRect(x: 612, y: 16, width: 84, height: 30)
-        saveButton.keyEquivalent = "\r"
-        content.addSubview(saveButton)
+    private func makeButton(_ title: String, x: CGFloat, y: CGFloat, width: CGFloat,
+                            action: Selector) -> NSButton {
+        let button = NSButton(title: title, target: self, action: action)
+        button.bezelStyle = .rounded
+        button.font = .systemFont(ofSize: 13)
+        button.frame = NSRect(x: x, y: y, width: width, height: 30)
+        return button
     }
 
-    private func updateActiveMoodUI() {
+    private func setStatus(_ message: String, isError: Bool) {
+        statusLabel?.stringValue = message
+        statusLabel?.textColor = isError ? .systemRed : .secondaryLabelColor
+    }
+
+    // MARK: - 状态刷新
+
+    func updateUI() {
+        let t = Strings.current
         for mood in orderedMoods {
-            let assignedItem: CustomPetImageLibraryItem? = assignments[mood].flatMap { id in
-                libraryItems.first { $0.id == id }
-            }
-            if let preview = previewViews[mood] {
-                preview.image = assignedItem?.image
-                preview.isActive = mood == activeMood
-                preview.setAccessibilityValue(assignedItem == nil
-                    ? strings.customImageEditorBuiltInPlaceholder
-                    : strings.customImageEditorCurrentImageLabel(mood))
-            }
+            guard let preview = previewViews[mood] else { continue }
+            let item = assignedItem(for: mood)
+            preview.image = item?.image
+            preview.isActive = mood == activeMood
+            preview.setAccessibilityValue(item == nil
+                ? t.customImageEditorBuiltInPlaceholder
+                : t.customImageEditorCurrentImageLabel(mood))
         }
-        let activeAssigned = assignments[activeMood].flatMap { id in
-            libraryItems.first { $0.id == id }
-        }
-        clearCurrentButton?.isEnabled = activeAssigned != nil
-        libraryTitleLabel?.stringValue = strings.customImageEditorLibraryTitle(count: libraryItems.count)
-        emptyLibraryLabel?.isHidden = !libraryItems.isEmpty
+        libraryTitleLabel?.stringValue = t.customImageEditorLibraryTitle(count: state.items.count)
+        clearButton?.isEnabled = assignedItem(for: activeMood) != nil
+        emptyLabel?.isHidden = !state.items.isEmpty
+        revertButton?.isEnabled = isDirty
+        saveButton?.isEnabled = isDirty
+        restoreButton?.isEnabled = !state.items.isEmpty
 
-        let availableWidth = libraryScrollView?.contentSize.width ?? 0
-        let gridWidth = availableWidth > 0 ? availableWidth : 632
-        libraryGrid?.reload(items: libraryItems,
-                            assignments: assignments,
-                            activeMood: activeMood,
-                            width: gridWidth,
-                            onClick: { [weak self] id in
-            self?.assignToActiveMood(id)
-        }, menuProvider: { [weak self] id in
-            self?.makeContextMenu(for: id)
-        })
+        if let scroll = libraryScrollView, let grid = libraryGrid {
+            let availableWidth = scroll.contentSize.width > 0 ? scroll.contentSize.width : bounds.width - 8
+            grid.reload(items: state.items, assignments: state.assignments, activeMood: activeMood,
+                        width: availableWidth,
+                        onClick: { [weak self] id in self?.assignToActiveMood(id) },
+                        menuProvider: { [weak self] id in self?.makeContextMenu(for: id) })
+            var frame = grid.frame
+            frame.size.height = max(frame.height, scroll.contentSize.height)
+            grid.frame = frame
+        }
     }
+
+    private func selectMood(_ mood: Mood) {
+        activeMood = mood
+        updateUI()
+        setStatus("", isError: false)
+    }
+
+    func reloadFromDisk(clearStatus: Bool = true) {
+        let disk = onReloadLibrary()
+        state = CustomPetImageLibraryState(library: disk)
+        if clearStatus { setStatus("", isError: false) }
+        updateUI()
+        onStateChanged()
+    }
+
+    func discardPendingChanges() {
+        guard isDirty else { return }
+        reloadFromDisk(clearStatus: true)
+    }
+
+    // MARK: - 菜单与点击分配
 
     private func makeContextMenu(for itemID: String) -> NSMenu {
+        let t = Strings.current
         let menu = NSMenu()
-        let header = NSMenuItem(title: strings.customImageEditorSetAsHeader, action: nil, keyEquivalent: "")
+        let header = NSMenuItem(title: t.customImageEditorSetAsHeader, action: nil, keyEquivalent: "")
         header.isEnabled = false
         menu.addItem(header)
         for mood in orderedMoods {
-            let item = NSMenuItem(title: strings.customImageEditorAssignToMood(mood),
+            let item = NSMenuItem(title: t.customImageEditorAssignToMood(mood),
                                   action: #selector(assignFromMenu(_:)),
                                   keyEquivalent: "")
             item.target = self
             item.tag = mood.rawValue
             item.representedObject = itemID
-            item.state = assignments[mood] == itemID ? .on : .off
+            item.state = state.assignments[mood] == itemID ? .on : .off
             menu.addItem(item)
         }
         menu.addItem(.separator())
-        let remove = NSMenuItem(title: strings.customImageEditorRemoveFromLibrary,
+        let remove = NSMenuItem(title: t.customImageEditorRemoveFromLibrary,
                                 action: #selector(removeFromMenu(_:)),
                                 keyEquivalent: "")
         remove.target = self
@@ -464,60 +535,64 @@ final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
         return menu
     }
 
-    func runModal() -> Bool {
-        NSApp.activate(ignoringOtherApps: true)
-        window.center()
-        window.makeKeyAndOrderFront(nil)
-        return NSApp.runModal(for: window) == .OK
-    }
-
-    func windowWillClose(_ notification: Notification) {
-        NSApp.stopModal(withCode: .cancel)
-    }
-
-    private func setStatus(_ message: String, isError: Bool) {
-        statusLabel?.stringValue = message
-        statusLabel?.textColor = isError ? .systemRed : .secondaryLabelColor
-    }
-
-    private func selectMood(_ mood: Mood) {
-        activeMood = mood
-        if let index = orderedMoods.firstIndex(of: mood) {
-            tabControl.selectedSegment = index
-        }
-        updateActiveMoodUI()
+    private func assignToActiveMood(_ itemID: String) {
+        guard state.items.contains(where: { $0.id == itemID }) else { return }
+        state.assignments[activeMood] = itemID
+        updateUI()
         setStatus("", isError: false)
     }
 
-    @objc private func tabChanged(_ sender: NSSegmentedControl) {
-        let index = sender.selectedSegment
-        guard index >= 0, index < orderedMoods.count else { return }
-        selectMood(orderedMoods[index])
+    @objc private func assignFromMenu(_ sender: NSMenuItem) {
+        guard let itemID = sender.representedObject as? String,
+              state.items.contains(where: { $0.id == itemID }),
+              let mood = Mood(rawValue: sender.tag) else { return }
+        state.assignments[mood] = itemID
+        activeMood = mood
+        updateUI()
+        setStatus("", isError: false)
     }
+
+    @objc private func removeFromMenu(_ sender: NSMenuItem) {
+        guard let itemID = sender.representedObject as? String else { return }
+        state.items.removeAll { $0.id == itemID }
+        for (mood, id) in state.assignments where id == itemID {
+            state.assignments.removeValue(forKey: mood)
+        }
+        updateUI()
+        setStatus("", isError: false)
+    }
+
+    // MARK: - 按钮动作
 
     @objc private func clearCurrentMood() {
-        assignments.removeValue(forKey: activeMood)
-        updateActiveMoodUI()
+        state.assignments.removeValue(forKey: activeMood)
+        updateUI()
         setStatus("", isError: false)
     }
 
-    @objc private func addImages(_ sender: NSButton) {
+    @objc private func addImages() {
+        let t = Strings.current
         let panel = NSOpenPanel()
-        panel.title = strings.customImagePanelTitle
-        panel.message = strings.customImagePanelMessage
-        panel.prompt = strings.customImagePanelPrompt
+        panel.title = t.customImagePanelTitle
+        panel.message = t.customImagePanelMessage
+        panel.prompt = t.customImagePanelPrompt
         panel.allowedContentTypes = [.image]
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
         panel.canCreateDirectories = false
-        panel.beginSheetModal(for: window) { [weak self] response in
+        let completion: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard let self, response == .OK else { return }
             self.importImages(from: panel.urls)
         }
+        if let hostWindow = window {
+            panel.beginSheetModal(for: hostWindow, completionHandler: completion)
+        } else {
+            panel.begin(completionHandler: completion)
+        }
     }
 
-    /// 规范化、去重并立即持久化新添加的图片；情绪分配仍只在点「保存」时提交
+    /// 规范化、去重并立即持久化新添加的图片；情绪分配仍只在点「保存更改」时提交
     func importImages(from urls: [URL]) {
         var skipped = 0
         var newItems: [CustomPetImageLibraryItem] = []
@@ -527,7 +602,7 @@ final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
                 skipped += 1
                 continue
             }
-            if libraryItems.contains(where: { $0.data == data }) ||
+            if state.items.contains(where: { $0.data == data }) ||
                 newItems.contains(where: { $0.data == data }) {
                 continue
             }
@@ -536,64 +611,47 @@ final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
         }
         guard !newItems.isEmpty else {
             if skipped > 0 {
-                setStatus(strings.customImageEditorImportSkipped(count: skipped), isError: true)
+                setStatus(Strings.current.customImageEditorImportSkipped(count: skipped), isError: true)
             }
-            updateActiveMoodUI()
+            updateUI()
             return
         }
         guard onPersistItems(newItems) else {
-            setStatus(strings.customImageSaveFailedBubble, isError: true)
-            updateActiveMoodUI()
+            setStatus(Strings.current.customImageSaveFailedBubble, isError: true)
+            updateUI()
             return
         }
-        libraryItems.append(contentsOf: newItems)
+        state.items.append(contentsOf: newItems)
+        state.savedItemIDs.formUnion(newItems.map { $0.id })
         if skipped > 0 {
-            setStatus(strings.customImageEditorImportSkipped(count: skipped), isError: true)
+            setStatus(Strings.current.customImageEditorImportSkipped(count: skipped), isError: true)
         } else {
             setStatus("", isError: false)
         }
-        updateActiveMoodUI()
+        updateUI()
+        onStateChanged()
     }
 
-    private func assignToActiveMood(_ itemID: String) {
-        guard libraryItems.contains(where: { $0.id == itemID }) else { return }
-        assignments[activeMood] = itemID
-        updateActiveMoodUI()
-        setStatus("", isError: false)
+    @objc private func revertTapped() {
+        reloadFromDisk(clearStatus: true)
     }
 
-    @objc private func assignFromMenu(_ sender: NSMenuItem) {
-        guard let itemID = sender.representedObject as? String,
-              libraryItems.contains(where: { $0.id == itemID }),
-              let mood = Mood(rawValue: sender.tag) else { return }
-        assignments[mood] = itemID
-        selectMood(mood)
-    }
-
-    @objc private func removeFromMenu(_ sender: NSMenuItem) {
-        guard let itemID = sender.representedObject as? String else { return }
-        libraryItems.removeAll { $0.id == itemID }
-        var nextAssignments = assignments
-        for (mood, assignedID) in assignments where assignedID == itemID {
-            nextAssignments.removeValue(forKey: mood)
-        }
-        assignments = nextAssignments
-        updateActiveMoodUI()
-        setStatus("", isError: false)
-    }
-
-    @objc private func cancelPressed() {
-        NSApp.stopModal(withCode: .cancel)
-        window.orderOut(nil)
-    }
-
-    @objc private func savePressed() {
-        let library = CustomPetImageLibrary(items: libraryItems, assignments: assignments)
+    @objc private func saveTapped() {
+        let library = CustomPetImageLibrary(items: state.items, assignments: state.assignments)
         if onSave(library) {
-            NSApp.stopModal(withCode: .OK)
-            window.orderOut(nil)
+            state.savedAssignments = state.assignments
+            state.savedItemIDs = Set(state.items.map { $0.id })
+            setStatus("", isError: false)
+            updateUI()
+            onStateChanged()
         } else {
-            setStatus(strings.customImageSaveFailedBubble, isError: true)
+            setStatus(Strings.current.customImageSaveFailedBubble, isError: true)
+            updateUI()
         }
+    }
+
+    @objc private func restoreBuiltInTapped() {
+        onRestoreBuiltIn()
+        reloadFromDisk(clearStatus: true)
     }
 }

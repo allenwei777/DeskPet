@@ -1,4 +1,5 @@
 import AppKit
+import UserNotifications
 
 final class PetWindow: NSWindow {
     // 无边框窗口默认不接受点击，重写后鼠标事件才能进来
@@ -302,6 +303,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         self.window = window
         self.petView = petView
+        // 允许应用在前台时也显示系统通知横幅（仅用户开启系统通知后才会发送）
+        UNUserNotificationCenter.current().delegate = self
         // 切换分辨率、插拔显示器或菜单栏/Dock 变化后，把宠物重新归位到可见屏幕
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
@@ -320,5 +323,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
+    }
+}
+
+
+extension AppDelegate: UNUserNotificationCenterDelegate {
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound])
     }
 }
