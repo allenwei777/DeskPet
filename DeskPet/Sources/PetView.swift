@@ -1248,7 +1248,7 @@ final class PetView: NSView {
         ctx.cgContext.scaleBy(x: 1, y: breathe)
         ctx.cgContext.translateBy(x: -cx, y: -baseY)
         if let custom = customPetImage {
-            drawCustomPet(custom, centerX: cx, baseY: baseY, dozing: nap.isResting)
+            drawCustomPet(custom, centerX: cx, baseY: baseY, seated: seated, dozing: nap.isResting)
         } else {
             drawCat(centerX: cx, baseY: baseY, seated: seated, mood: currentMood, palette: palette, dozing: nap.isResting)
             if currentMood == .superHappy && !nap.isResting {
@@ -1300,8 +1300,11 @@ final class PetView: NSView {
         p.fill()
     }
 
-    private func drawCustomPet(_ image: NSImage, centerX cx: CGFloat, baseY: CGFloat, dozing: Bool) {
-        let bounds = NSRect(x: cx - 68, y: baseY + 4, width: 136, height: 136)
+    private func drawCustomPet(_ image: NSImage, centerX cx: CGFloat, baseY: CGFloat, seated: Bool, dozing: Bool) {
+        // 贴边时主体底部直接对齐窗口边缘（四边旋转后即贴住屏幕边缘）；
+        // 自由悬浮时保留少量底部留白，避免位置看起来突然上移
+        let bottomY: CGFloat = seated ? 0 : baseY + 4
+        let bounds = NSRect(x: cx - 68, y: bottomY, width: 136, height: 136)
         let rect = CustomPetImageFit.rect(sourceSize: image.size, in: bounds)
         if rect.width > 0, rect.height > 0 {
             let hints: [NSImageRep.HintKey: Any] = [.interpolation: NSImageInterpolation.high.rawValue]

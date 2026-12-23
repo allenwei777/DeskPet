@@ -40,8 +40,41 @@ enum CustomPetImageStore {
         guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
             return nil
         }
-        let rep = NSBitmapImageRep(cgImage: cgImage)
+        guard let trimmed = trimmedTransparentMargins(of: cgImage) else { return nil }
+        let rep = NSBitmapImageRep(cgImage: trimmed)
         return rep.representation(using: .png, properties: [:])
+    }
+
+    /// 去掉图片四周的透明留白，让主体真正填满输出画布；
+    /// 否则宠物贴边时，图片自带的透明边距会变成屏幕边缘的额外空隙
+    static func trimmedTransparentMargins(of image: CGImage, alphaThreshold: UInt8 = 8) -> CGImage? {
+        let width = image.width
+        let height = image.height
+        guard width > 0, height > 0 else { return nil }
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        guard let context = CGContext(data: &pixels, width: width, height: height,
+                                      bitsPerComponent: 8, bytesPerRow: width * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else {
+            return nil
+        }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        var minX = width, maxX = 0, minY = height, maxY = 0
+        var found = false
+        for y in 0..<height {
+            for x in 0..<width {
+                let alpha = pixels[(y * width + x) * 4 + 3]
+                guard alpha > alphaThreshold else { continue }
+                found = true
+                if x < minX { minX = x }
+                if x > maxX { maxX = x }
+                if y < minY { minY = y }
+                if y > maxY { maxY = y }
+            }
+        }
+        guard found else { return nil }
+        let rect = CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
+        return image.cropping(to: rect)
     }
 
     /// 读取并复制选中的图片到应用数据目录；成功返回保存路径
