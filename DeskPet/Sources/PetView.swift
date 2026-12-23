@@ -1092,15 +1092,19 @@ final class PetView: NSView {
 
     @objc private func chooseCustomImage(_ sender: NSMenuItem) {
         let editor = CustomPetImageEditorController(
-            initialLibrary: CustomPetImageStore.loadLibrary()
-        ) { [weak self] library in
-            guard let self else { return false }
-            guard CustomPetImageStore.saveLibrary(library) else { return false }
-            self.customPetImages = CustomPetImageStore.loadSavedImages()
-            self.showBubble(Strings.current.customImageAppliedBubble)
-            self.notifyAccessibilityStateChanged()
-            return true
-        }
+            initialLibrary: CustomPetImageStore.loadLibrary(),
+            onSave: { [weak self] library in
+                guard let self else { return false }
+                guard CustomPetImageStore.saveLibrary(library) else { return false }
+                self.customPetImages = CustomPetImageStore.loadSavedImages()
+                self.showBubble(Strings.current.customImageAppliedBubble)
+                self.notifyAccessibilityStateChanged()
+                return true
+            },
+            persistItems: { items in
+                CustomPetImageStore.addItems(items)
+            }
+        )
         _ = editor.runModal()
     }
 

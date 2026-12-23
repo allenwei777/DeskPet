@@ -1595,6 +1595,87 @@ final class CustomPetImageTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.legacyImageURL(in: dir).path))
     }
 
+    func testAddItemsPersistsImmediatelyWithoutChangingSavedAssignments() {
+        let dir = makeTemporaryDirectory()
+        let dataA = makePNGData(color: .systemOrange, width: 30, height: 24)
+        let dataB = makePNGData(color: .systemBlue, width: 24, height: 30)
+        let dataC = makePNGData(color: .systemTeal, width: 28, height: 28)
+        let initial = CustomPetImageLibrary(
+            items: [makeItem(id: "img-a", data: dataA)],
+            assignments: [.happy: "img-a", .calm: "img-a"]
+        )
+        XCTAssertTrue(CustomPetImageStore.saveLibrary(initial, in: dir))
+
+        XCTAssertTrue(CustomPetImageStore.addItems([
+            makeItem(id: "img-b", data: dataB),
+            makeItem(id: "img-c", data: dataC)
+        ], in: dir))
+
+        let loaded = CustomPetImageStore.loadLibrary(in: dir)
+        XCTAssertEqual(loaded.items.map { $0.id }, ["img-a", "img-b", "img-c"])
+        XCTAssertEqual(loaded.items[1].data, dataB)
+        XCTAssertEqual(loaded.items[2].data, dataC)
+        XCTAssertEqual(loaded.assignments, [.happy: "img-a", .calm: "img-a"])
+        XCTAssertNil(loaded.assignments[.sad])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: CustomPetImageStore.itemURL(id: "img-b", in: dir).path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: CustomPetImageStore.itemURL(id: "img-c", in: dir).path))
+        XCTAssertEqual(Set(CustomPetImageStore.loadSavedImages(in: dir).keys), Set([Mood.happy, Mood.calm]))
+    }
+
+    func testAddItemsMigratesLegacyLibraryAndKeepsLegacyAssignments() {
+        let dir = makeTemporaryDirectory()
+        let legacyData = makePNGData(color: .systemGreen, width: 24, height: 24)
+        let newData = makePNGData(color: .systemPurple, width: 26, height: 22)
+        try! legacyData.write(to: CustomPetImageStore.legacyImageURL(in: dir))
+
+        XCTAssertTrue(CustomPetImageStore.addItems([makeItem(id: "img-new", data: newData)], in: dir))
+
+        let loaded = CustomPetImageStore.loadLibrary(in: dir)
+        XCTAssertEqual(loaded.items.count, 2)
+        XCTAssertEqual(loaded.items.last?.id, "img-new")
+        XCTAssertEqual(loaded.items.last?.data, newData)
+        XCTAssertEqual(loaded.assignments.count, Mood.allCases.count)
+        let legacyID = loaded.assignments[.happy]
+        XCTAssertNotNil(legacyID)
+        XCTAssertNotEqual(legacyID, "img-new")
+        for mood in Mood.allCases {
+            XCTAssertEqual(loaded.assignments[mood], legacyID)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.legacyImageURL(in: dir).path))
+    }
+
+    func testAddItemsRejectsInvalidIDsWithoutWriting() {
+        let dir = makeTemporaryDirectory()
+        let data = makePNGData(color: .systemOrange)
+        XCTAssertFalse(CustomPetImageStore.addItems([makeItem(id: "../bad", data: data)], in: dir))
+        XCTAssertTrue(CustomPetImageStore.loadLibrary(in: dir).items.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.manifestURL(in: dir).path))
+    }
+
+    func testAddItemsRollsBackWrittenFilesWhenManifestOrFileWriteFails() {
+        let dir = makeTemporaryDirectory()
+        let dataA = makePNGData(color: .systemOrange)
+        let dataB = makePNGData(color: .systemBlue)
+        let dataC = makePNGData(color: .systemTeal)
+        XCTAssertTrue(CustomPetImageStore.saveLibrary(
+            CustomPetImageLibrary(items: [makeItem(id: "img-a", data: dataA)], assignments: [.happy: "img-a"]),
+            in: dir
+        ))
+        // Make one destination path a directory so writing that PNG fails after an earlier item succeeds
+        let blockedURL = CustomPetImageStore.itemURL(id: "img-blocked", in: dir)
+        try! FileManager.default.createDirectory(at: blockedURL, withIntermediateDirectories: true)
+
+        XCTAssertFalse(CustomPetImageStore.addItems([
+            makeItem(id: "img-first", data: dataB),
+            makeItem(id: "img-blocked", data: dataC)
+        ], in: dir))
+
+        let loaded = CustomPetImageStore.loadLibrary(in: dir)
+        XCTAssertEqual(loaded.items.map { $0.id }, ["img-a"])
+        XCTAssertEqual(loaded.assignments, [.happy: "img-a"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: CustomPetImageStore.itemURL(id: "img-first", in: dir).path))
+    }
+
     func testCustomImageStringsAndAccessibilityValue() {
         let zh = Strings(language: .simplifiedChinese)
         let en = Strings(language: .english)
@@ -1613,8 +1694,8 @@ final class CustomPetImageTests: XCTestCase {
         XCTAssertEqual(en.customImageEditorLibraryTitle(count: 3), "Image Library (3)")
         XCTAssertEqual(zh.customImageEditorLibraryTitle(count: 3), "图片库（3）")
         XCTAssertEqual(en.customImageEditorAddButton, "Add Images…")
-        XCTAssertEqual(en.customImageEditorLibraryHint, "Click an image to set it for the current mood, or right-click any image to assign it to any mood. The same image can be reused across moods, so you can change combinations without uploading again.")
-        XCTAssertEqual(zh.customImageEditorLibraryHint, "点击图片可设为当前情绪的图片，右键任意图片可设置成任意情绪的图片；同一张图可被多个情绪复用，不用重复上传，随时自由搭配。")
+        XCTAssertEqual(en.customImageEditorLibraryHint, "Click an image to set it for the current mood, or right-click to assign it to any mood. Added images are saved to the library immediately; mood assignments take effect when you click Save. The same image can be reused across moods.")
+        XCTAssertEqual(zh.customImageEditorLibraryHint, "点击图片设为当前情绪的图片，右键可设为任意情绪；添加图片会立即保存到图库，情绪分配点「保存」后生效；同一张图可被多个情绪复用。")
         XCTAssertEqual(zh.customImageEditorAddButton, "添加图片…")
         XCTAssertEqual(en.customImageEditorSetAsHeader, "Set as Mood Image")
         XCTAssertEqual(en.customImageEditorAssignToMood(.happy), "Set as Happy image")

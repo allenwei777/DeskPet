@@ -224,8 +224,8 @@ struct Strings {
     }
     var customImageEditorAddButton: String { pick("添加图片…", "Add Images…") }
     var customImageEditorLibraryHint: String {
-        pick("点击图片可设为当前情绪的图片，右键任意图片可设置成任意情绪的图片；同一张图可被多个情绪复用，不用重复上传，随时自由搭配。",
-             "Click an image to set it for the current mood, or right-click any image to assign it to any mood. The same image can be reused across moods, so you can change combinations without uploading again.")
+        pick("点击图片设为当前情绪的图片，右键可设为任意情绪；添加图片会立即保存到图库，情绪分配点「保存」后生效；同一张图可被多个情绪复用。",
+             "Click an image to set it for the current mood, or right-click to assign it to any mood. Added images are saved to the library immediately; mood assignments take effect when you click Save. The same image can be reused across moods.")
     }
     var customImageEditorEmptyLibrary: String {
         pick("还没有图片，点「添加图片…」可一次选择多张图片。",

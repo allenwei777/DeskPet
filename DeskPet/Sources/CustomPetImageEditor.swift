@@ -238,7 +238,7 @@ final class CustomPetLibraryGridView: NSView {
     }
 }
 
-/// 「外观 → 自定义图片…」弹窗：顶部五种情绪 Tab + 五个心情预览卡片 + 图片库（右键设置情绪 / 移除 / 批量添加）
+/// 「外观 → 自定义图片…」弹窗：顶部五种情绪 Tab + 五个心情预览卡片 + 图片库（添加即保存；情绪分配点保存生效）
 final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
     private let window: NSWindow
     private let strings: Strings
@@ -246,6 +246,7 @@ final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
     private var libraryItems: [CustomPetImageLibraryItem]
     private var assignments: [Mood: String]
     private let onSave: (CustomPetImageLibrary) -> Bool
+    private let onPersistItems: ([CustomPetImageLibraryItem]) -> Bool
     private var activeMood: Mood
 
     private var tabControl: NSSegmentedControl!
@@ -257,10 +258,13 @@ final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
     private var emptyLibraryLabel: NSTextField!
     private var statusLabel: NSTextField!
 
-    init(initialLibrary: CustomPetImageLibrary, onSave: @escaping (CustomPetImageLibrary) -> Bool) {
+    init(initialLibrary: CustomPetImageLibrary,
+         onSave: @escaping (CustomPetImageLibrary) -> Bool,
+         persistItems: @escaping ([CustomPetImageLibraryItem]) -> Bool = { CustomPetImageStore.addItems($0) }) {
         self.libraryItems = initialLibrary.items
         self.assignments = initialLibrary.assignments
         self.onSave = onSave
+        self.onPersistItems = persistItems
         self.strings = Strings.current
         self.activeMood = Mood.allCases.reversed().first ?? .superHappy
         self.window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 640),
@@ -509,26 +513,46 @@ final class CustomPetImageEditorController: NSObject, NSWindowDelegate {
         panel.canCreateDirectories = false
         panel.beginSheetModal(for: window) { [weak self] response in
             guard let self, response == .OK else { return }
-            var skipped = 0
-            for url in panel.urls {
-                guard let data = CustomPetImageStore.normalizedPNGData(from: url),
-                      let image = NSImage(data: data) else {
-                    skipped += 1
-                    continue
-                }
-                if self.libraryItems.contains(where: { $0.data == data }) {
-                    continue
-                }
-                let id = "img-\(UUID().uuidString.lowercased())"
-                self.libraryItems.append(CustomPetImageLibraryItem(id: id, data: data, image: image))
-            }
-            if skipped > 0 {
-                self.setStatus(self.strings.customImageEditorImportSkipped(count: skipped), isError: true)
-            } else {
-                self.setStatus("", isError: false)
-            }
-            self.updateActiveMoodUI()
+            self.importImages(from: panel.urls)
         }
+    }
+
+    /// 规范化、去重并立即持久化新添加的图片；情绪分配仍只在点「保存」时提交
+    func importImages(from urls: [URL]) {
+        var skipped = 0
+        var newItems: [CustomPetImageLibraryItem] = []
+        for url in urls {
+            guard let data = CustomPetImageStore.normalizedPNGData(from: url),
+                  let image = NSImage(data: data) else {
+                skipped += 1
+                continue
+            }
+            if libraryItems.contains(where: { $0.data == data }) ||
+                newItems.contains(where: { $0.data == data }) {
+                continue
+            }
+            let id = "img-\(UUID().uuidString.lowercased())"
+            newItems.append(CustomPetImageLibraryItem(id: id, data: data, image: image))
+        }
+        guard !newItems.isEmpty else {
+            if skipped > 0 {
+                setStatus(strings.customImageEditorImportSkipped(count: skipped), isError: true)
+            }
+            updateActiveMoodUI()
+            return
+        }
+        guard onPersistItems(newItems) else {
+            setStatus(strings.customImageSaveFailedBubble, isError: true)
+            updateActiveMoodUI()
+            return
+        }
+        libraryItems.append(contentsOf: newItems)
+        if skipped > 0 {
+            setStatus(strings.customImageEditorImportSkipped(count: skipped), isError: true)
+        } else {
+            setStatus("", isError: false)
+        }
+        updateActiveMoodUI()
     }
 
     private func assignToActiveMood(_ itemID: String) {

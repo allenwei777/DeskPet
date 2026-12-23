@@ -276,6 +276,61 @@ enum CustomPetImageStore {
         }
     }
 
+    /// 立即把新添加的图库图片写入磁盘；保留磁盘上已有的情绪分配与顺序，不删除任何旧文件。
+    /// 用于「添加图片…」直接保存：无需按保存即可在新会话中看到新图，情绪分配仍由 saveLibrary 提交。
+    @discardableResult
+    static func addItems(_ newItems: [CustomPetImageLibraryItem],
+                         in directory: URL = defaultDirectoryURL()) -> Bool {
+        guard !newItems.isEmpty else { return true }
+        let ids = newItems.map { $0.id }
+        guard newItems.allSatisfy({ isValidItemID($0.id) }),
+              Set(ids).count == ids.count else {
+            return false
+        }
+        let fileManager = FileManager.default
+        let manifestPath = manifestURL(in: directory)
+
+        if let manifestData = try? Data(contentsOf: manifestPath),
+           let existing = try? JSONDecoder().decode(Manifest.self, from: manifestData) {
+            let libDir = libraryDirectoryURL(in: directory)
+            let priorURLs = (try? fileManager.contentsOfDirectory(at: libDir, includingPropertiesForKeys: nil)) ?? []
+            let priorIDs = priorURLs
+                .filter { $0.pathExtension.lowercased() == "png" }
+                .map { $0.deletingPathExtension().lastPathComponent }
+                .filter { isValidItemID($0) }
+            let priorIDSet = Set(priorIDs)
+            guard ids.allSatisfy({ !priorIDSet.contains($0) }) else { return false }
+
+            var order = (existing.order ?? []).filter { isValidItemID($0) }
+            for id in priorIDs.sorted() where !order.contains(id) { order.append(id) }
+            for id in ids where !order.contains(id) { order.append(id) }
+
+            var writtenURLs: [URL] = []
+            do {
+                try fileManager.createDirectory(at: libDir, withIntermediateDirectories: true)
+                for item in newItems {
+                    let url = itemURL(id: item.id, in: directory)
+                    try item.data.write(to: url, options: .atomic)
+                    writtenURLs.append(url)
+                }
+                let manifest = Manifest(assignments: existing.assignments, order: order)
+                let encoded = try JSONEncoder().encode(manifest)
+                try encoded.write(to: manifestPath, options: .atomic)
+                return true
+            } catch {
+                // 任一步失败都撤销本次已写入的新图片，旧清单保持原样
+                for url in writtenURLs { try? fileManager.removeItem(at: url) }
+                return false
+            }
+        }
+
+        // 尚无新清单（例如旧版单图 / 按情绪图片）：先将旧图库迁移并合并新图片，再写清单
+        let base = loadLibrary(in: directory)
+        var combined = base.items
+        combined.append(contentsOf: newItems)
+        return saveLibrary(CustomPetImageLibrary(items: combined, assignments: base.assignments), in: directory)
+    }
+
     /// 按当前情绪分配加载图片（供 PetView 使用）
     static func loadSavedImages(in directory: URL = defaultDirectoryURL()) -> [Mood: NSImage] {
         let library = loadLibrary(in: directory)
