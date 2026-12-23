@@ -4,13 +4,14 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 
 ## Released
 
-### v0.8.0 — Custom pet image (2026-12-22)
+### v0.8.0 — Custom pet image & settings (2026-12-22)
 
+- **Settings window & slim menu**: native AppKit four-tab settings window (`Mood & Appearance` / `Desktop` / `Focus & Reminders` / `General`) opened from right-click **Settings…** (`⌘,`), covering all low-frequency settings and live pomodoro/sitting status; right-click menu slimmed to high-frequency actions (status lines, Pat head, Pomodoro submenu, edge sitting, edge crawling, Settings, Reset position, Quit). Reuses PetView actions/persistence through a snapshot/delegate bridge and rebuilds localized pages on language change
 - **Custom image library & per-mood assignments**: right-click → **Appearance → Custom Images…** opens a dialog with five mood tabs, five compact preview cards showing all moods' current images at once (click a tab or card to switch; active card highlighted), and a scrollable library; **Add Images…** supports multi-select upload and persists added images immediately (cancel/close keeps them); left-clicking a library image assigns it to the currently selected mood while right-clicking sets it for any mood (both coexist; same image reusable across moods), and clearing affects just the active mood; assign/clear updates live, Save commits pending assignments/removals, Cancel discards only pending changes
 - **Local-only processing**: ImageIO normalizes orientation, trims transparent margins, and caps the longest side at 1024 px, then stores library images under `~/Library/Application Support/DeskPet/custom-images/` with mood assignments/order in `custom-images.json`; originals are untouched, nothing is uploaded, unreadable files are skipped with feedback, and legacy single/per-mood files migrate on save or first add
 - **Crawl direction corrected**: edge crawling now travels true clockwise around the perimeter (bottom → left → top → right → bottom) with clockwise 90° corner turns
 - **Behavior preserved**: each mood draws its assigned library image (unset moods use the built-in cat); proportional bottom-center fit, flush seated edges, dragging, crawling transforms, settle bounce, dozing `z` overlay, bubbles, Reduce Motion, and VoiceOver all continue to work; uploaded pictures stay static
-- **Tests and docs**: 20 new tests (suite now 106), bilingual strings, README/landing-page/privacy updates
+- **Tests and docs**: 20 custom-image tests plus settings string tests (suite now 107), bilingual strings, README/landing-page/privacy updates
 
 ### v0.7.0 — Compatibility and accessibility (2026-12-21)
 
