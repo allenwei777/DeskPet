@@ -6,11 +6,11 @@ DeskPet aims to stay small, native, and invisible to your privacy. This page lis
 
 ### v0.8.0 — Custom pet image (2026-12-22)
 
-- **Optional custom image**: right-click → **Appearance → Choose Image…** picks a local image through the system open panel, trims transparent padding, and renders it in place of the built-in vector cat; when seated the artwork sits flush against all four screen edges; **Use Built-in Cat** or picking a coat restores the vector cat
-- **Local-only processing**: ImageIO normalizes orientation and caps the longest side at 1024 px, then writes one PNG copy to `~/Library/Application Support/DeskPet/custom-pet.png`; the original file is untouched, nothing is uploaded, and invalid files preserve the current appearance
+- **Custom images per mood**: right-click → **Appearance → Custom Images…** opens a five-row dialog to choose/clear an image for Super Happy, Happy, Calm, Sad, and Very Sad; assigned images replace the built-in cat for their mood, unset moods fall back to the built-in cat; trimmed artwork sits flush against all four screen edges when seated; **Use Built-in Cat** or picking a coat restores the vector cat
+- **Local-only processing**: ImageIO normalizes orientation, trims transparent margins, and caps the longest side at 1024 px, then writes per-mood PNGs to `~/Library/Application Support/DeskPet/custom-pet-<mood>.png`; the original files are untouched, nothing is uploaded, invalid files preserve the current appearance, and legacy single `custom-pet.png` maps to all moods until saved
 - **Crawl direction corrected**: edge crawling now travels true clockwise around the perimeter (bottom → left → top → right → bottom) with clockwise 90° corner turns
-- **Behavior preserved**: proportional bottom-center fit, dragging, edge sitting/crawling transforms, settle bounce, dozing `z` overlay, bubbles, Reduce Motion, and VoiceOver all continue to work; the uploaded picture stays static and moods affect bubbles/behavior only
-- **Tests and docs**: 11 new tests (suite now 97), bilingual strings, README/landing-page/privacy updates
+- **Behavior preserved**: each mood draws its assigned custom image (unset moods use the built-in cat); proportional bottom-center fit, flush seated edges, dragging, crawling transforms, settle bounce, dozing `z` overlay, bubbles, Reduce Motion, and VoiceOver all continue to work; uploaded pictures stay static
+- **Tests and docs**: 13 new tests (suite now 99), bilingual strings, README/landing-page/privacy updates
 
 ### v0.7.0 — Compatibility and accessibility (2026-12-21)
 

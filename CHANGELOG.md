@@ -8,12 +8,13 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Added
 
-- **Optional custom pet image**: right-click → **Appearance → Choose Image…** （中文「外观 → 选择图片…」） opens a system image picker (`NSOpenPanel` restricted to image content types); **Use Built-in Cat** （中文「恢复默认猫咪」） restores the built-in vector cat. Picking a built-in coat also restores the vector cat and removes the saved copy
-- `DeskPet/Sources/CustomPetImage.swift`: `CustomPetImageStore` reads only the user-selected file via ImageIO, normalizes EXIF orientation, caps the longest side at 1024 px, writes a PNG copy to `~/Library/Application Support/DeskPet/custom-pet.png`, and loads it on launch; failed/invalid images keep the previous appearance and show a short failure bubble; `CustomPetImageFit` provides proportional bottom-center fit geometry
+- **Optional custom pet images per mood**: right-click → **Appearance → Custom Images…**（中文「外观 → 自定义图片…」） opens a dialog with one row per mood (Super Happy, Happy, Calm, Sad, Very Sad); each row offers **Choose…** / **Clear**, with **Save** and **Cancel** actions. Assigned images are used for their matching mood, unset moods fall back to the built-in vector cat. **Use Built-in Cat**（中文「恢复默认猫咪」） or picking a built-in coat deletes all saved copies and restores the vector cat
+- `DeskPet/Sources/CustomPetImage.swift`: `CustomPetImageStore` reads only user-selected files via ImageIO, normalizes EXIF orientation, caps the longest side at 1024 px, trims transparent margins, and saves per-mood PNGs at `~/Library/Application Support/DeskPet/custom-pet-<mood>.png`; loading restores all configured moods, and a legacy single `custom-pet.png` is mapped to all five moods until a new set is saved. Invalid images keep the previous appearance; `CustomPetImageFit` provides proportional bottom-center fit geometry
+- `DeskPet/Sources/CustomPetImageEditor.swift`: programmatic AppKit dialog with five mood rows, image preview thumbnails, Choose/Clear buttons, Save/Cancel, per-row failure feedback, and save error handling
 - Custom image import automatically trims transparent margins so the visible artwork fills the saved PNG; when seated on a screen edge, the custom image anchors flush to the window edge (rotation makes it touch all four edges) instead of leaving the vector-cat drawing inset
-- Custom image rendering in `PetView`: replaces only the built-in cat drawing, so dragging, edge sitting/crawling rotation and creep, drag-release bounce, dozing `z`s, bubbles, menus, Reduce Motion, and VoiceOver all continue to work; the uploaded image itself stays static and moods do not redraw its expression
+- Custom image rendering in `PetView`: selects `customPetImages[displayedMood]` and replaces only the built-in cat drawing for that mood, so dragging, edge sitting/crawling rotation and creep, drag-release bounce, dozing `z`s, bubbles, menus, Reduce Motion, and VoiceOver all continue to work; unconfigured moods still draw the vector cat, and uploaded images stay static
 - Bilingual menu, panel, and bubble strings plus VoiceOver value (`Custom image, Mood: …` / `自定义图片，心情：…` and help text) for the custom image state
-- `CustomPetImageTests` (11 tests) covering proportional/bottom-aligned fit geometry, invalid sizes, PNG normalization/downscaling, import/load/remove, failed replacement preserving the existing copy, and localized strings/accessibility value; test suite is now 97 tests
+- `CustomPetImageTests` (13 tests) covering fit geometry, invalid sizes, PNG normalization/downscaling/transparent-margin trimming, per-mood save/load, removal of unselected moods and legacy file, legacy single-image fallback, save failure handling, remove-all, and localized strings/accessibility value; test suite is now 99 tests
 
 ### Fixed
 
@@ -22,7 +23,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
-- Privacy copy now states the exact boundary: no automatic folder scanning and no network upload; only the explicitly chosen image is read and one downscaled local copy is written when custom images are enabled
+- Privacy copy now states the exact boundary: no automatic folder scanning and no network upload; only explicitly chosen images are read, and one downscaled local PNG is written per configured mood when custom images are enabled
 - Project version bumped to `0.8.0` (build `8`) in `project.yml` and regenerated `DeskPet/Info.plist` / `DeskPet.xcodeproj`
 - Updated English/Chinese READMEs, ROADMAP, and landing-page feature cards/privacy text
 

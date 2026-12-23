@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DeskPet · 住在 Mac 桌面上的小猫</title>
-<meta name="description" content="DeskPet 是一只住在 macOS 桌面上的小猫：透明置顶、随便拖到任何角落、五档大小、五档情绪，支持中英双语、五套毛色、自定义图片、空闲打盹，尊重系统减弱动态效果并支持 VoiceOver，还会跟着星期自动换心情。纯原生 Swift 手绘，不联网、不主动读文件、不要权限。开源免费下载。">
+<meta name="description" content="DeskPet 是一只住在 macOS 桌面上的小猫：透明置顶、随便拖到任何角落、五档大小、五档情绪，支持中英双语、五套毛色、五种情绪自定义图片、空闲打盹，尊重系统减弱动态效果并支持 VoiceOver，还会跟着星期自动换心情。纯原生 Swift 手绘，不联网、不主动读文件、不要权限。开源免费下载。">
 <meta property="og:title" content="DeskPet · 住在 Mac 桌面上的小猫">
-<meta property="og:description" content="透明置顶、随便拖、五档情绪、中英双语、五套毛色、自定义图片、空闲打盹、减弱动态效果与 VoiceOver 支持、每日自动心情。纯原生 Swift 手绘，开源免费。">
+<meta property="og:description" content="透明置顶、随便拖、五档情绪、中英双语、五套毛色、五种情绪自定义图片、空闲打盹、减弱动态效果与 VoiceOver 支持、每日自动心情。纯原生 Swift 手绘，开源免费。">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M20 42 L28 12 L44 32 Z' fill='%23FFF7ED' stroke='%234A3333' stroke-width='4'/%3E%3Cpath d='M80 42 L72 12 L56 32 Z' fill='%23FFF7ED' stroke='%234A3333' stroke-width='4'/%3E%3Cellipse cx='50' cy='58' rx='34' ry='30' fill='%23FFF7ED' stroke='%234A3333' stroke-width='4'/%3E%3Ccircle cx='38' cy='55' r='3.5' fill='%232A211F'/%3E%3Ccircle cx='62' cy='55' r='3.5' fill='%232A211F'/%3E%3Cpath d='M44 66 Q50 72 56 66' fill='none' stroke='%234A3333' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
@@ -204,7 +204,7 @@ footer .foot-line{margin:4px 0}
     <div>
       <div class="eyebrow">🐱 macOS 桌面宠物 · 开源免费</div>
       <h1>一只住在你桌面上、<br><em>随你摆布</em>的小猫</h1>
-      <p class="hero-sub">透明置顶、不抢焦点，想拖到哪就放到哪。五档大小、五档情绪，支持中英双语、五套毛色、自定义图片、空闲打盹、系统减弱动态效果与 VoiceOver，还会跟着今天是周几自动换心情。</p>
+      <p class="hero-sub">透明置顶、不抢焦点，想拖到哪就放到哪。五档大小、五档情绪，支持中英双语、五套毛色、五种情绪自定义图片、空闲打盹、系统减弱动态效果与 VoiceOver，还会跟着今天是周几自动换心情。</p>
       <div class="tags">
         <span class="tag">🔒 不联网</span>
         <span class="tag">📁 不主动读文件</span>
@@ -266,7 +266,7 @@ footer .foot-line{margin:4px 0}
       <div class="feature">
         <div class="feature-icon">🖼</div>
         <h3>自定义宠物图片</h3>
-        <p>右键「外观 → 选择图片…」选一张本地图片作为桌面宠物；自动压缩并仅保存在本机，不联网不上传，拖拽、贴边蠕动、气泡和无障碍能力全部保留。</p>
+        <p>右键「外观 → 自定义图片…」弹出窗口，可为超级快乐 / 快乐 / 平和 / 悲伤 / 非常悲伤五种情绪分别选择本地图片；自动裁边压缩并仅保存在本机，不联网不上传，拖拽、贴边蠕动、气泡和无障碍能力全部保留。</p>
       </div>
       <div class="feature">
         <div class="feature-icon">🍅</div>
@@ -478,7 +478,7 @@ footer .foot-line{margin:4px 0}
         </div>
         <div class="privacy-item">
           <div class="p-head"><span>📁</span><span>不主动读文件</span></div>
-          <p>不会扫描任何目录；只读取你在「选择图片…」里主动选中的那张图片，绝不上传。</p>
+          <p>不会扫描任何目录；只读取你在「自定义图片…」弹窗里主动选中的图片，绝不上传。</p>
         </div>
         <div class="privacy-item">
           <div class="p-head"><span>🛡</span><span>不申请系统权限</span></div>
@@ -486,7 +486,7 @@ footer .foot-line{margin:4px 0}
         </div>
         <div class="privacy-item">
           <div class="p-head"><span>📍</span><span>只写本机小文件</span></div>
-          <p>偏好保存在 <code>~/Library/Preferences/com.allenwei777.deskpet.plist</code>；只有使用自定义图片时才额外保存一份压缩副本到 <code>~/Library/Application Support/DeskPet/custom-pet.png</code>，恢复默认猫咪即删除。</p>
+          <p>偏好保存在 <code>~/Library/Preferences/com.allenwei777.deskpet.plist</code>；只有使用自定义图片时才为已配置的情绪各保存一份压缩副本到 <code>~/Library/Application Support/DeskPet/custom-pet-&lt;情绪&gt;.png</code>，恢复默认猫咪即删除。</p>
         </div>
       </div>
     </div>
