@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.9.1] - 2026-12-28
+
+### Added
+
+- **One-click offline Mochi sample pack in Custom Images**: the original Mochi pack is now bundled inside `DeskPet.app` under `Contents/Resources/SamplePacks/Mochi/` (project.yml folder reference + fallback `build.sh`/`package.sh` copy) and exposed as **Settings → Custom Images → Add Sample Pack** next to **Use Built-in Cat**. Clicking it decodes all 6 assets locally (five 512 px PNGs + the 8-frame GIF), immediately persists new items to the library, auto-assigns any moods that do not already have a custom image (Super Happy / Calm / Sad / Very Sad get their PNGs; Happy gets the waving GIF), saves those assignments automatically, and reports “6 new image(s), 5 mood(s) applied automatically”. Re-clicking is idempotent; existing mood assignments are preserved; missing or incomplete bundled resources fail safely without changing state; no network request is made, preserving the offline/no-network boundary. Added `SamplePetPack.swift` (`MochiSamplePack`), localized button/tooltip/status/error strings, concise footer hint copy, and 3 `MochiSamplePackTests` covering offline asset loading + mapping, incomplete/missing directory failure, and bilingual strings (suite now 122 tests). Also trimmed the Custom Images bottom hint to two lines and reserved 40 pt height to prevent clipping in English.
+- Updated website, both READMEs, sample-pack README (including rebuilt ZIP), and progress to `0.9.1` (build `10`) in `project.yml` / `DeskPet/Info.plist`.
+
 ## [0.9.0] - 2026-12-28
 
 ### Added

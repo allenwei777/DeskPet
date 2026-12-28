@@ -38,7 +38,7 @@ A tiny native macOS desktop cat that stays private by default: no network code, 
 - **Accessible by default**: honors the macOS **Reduce Motion** setting live (no relaunch needed) by disabling hops, breathing, crawl wriggle shape changes, corner tweens, settle bounce, decorative floating, gaze animation, pat wiggle, drag lift, and focus anticipation while keeping movement, snapping, crawling, bubbles, and menus intact; **VoiceOver** announces the pet with localized coat/mood/dozing state and a press action to pat it.
 - **Five moods**: Super Happy, Happy, Calm, Sad, Very Sad, each with its own face, motion, and speech bubbles.
 - **Weekly automatic mood** (on by default): the cat's mood follows the weekday, going from Monday's Very Sad to Friday's Super Happy.
-- **Purely native**: Swift + AppKit, the built-in cat is drawn entirely with `NSBezierPath`. No third-party dependencies, no XIB, no bundled image assets; the app binary is around 550 KB and the universal DMG stays well under 2 MB.
+- **Purely native**: Swift + AppKit, the built-in cat is drawn entirely with `NSBezierPath`. No third-party dependencies, no XIB; the binary is around 550 KB and the universal DMG is about 640 KB. The only bundled image assets are the optional original Mochi sample pack (~200 KB) for offline one-click import.
 - **Private by design**: no network code, no automatic file access, no system permissions, and no global keyboard/mouse monitoring. When gaze follow is on it only samples the current pointer coordinates locally while the cursor is near the cat; it records nothing and uploads nothing. It reads only an image you explicitly pick and writes only its preferences plist plus that optional image copy.
 
 ## Install
@@ -86,7 +86,9 @@ Want a different character — and different combinations for each mood? Bring y
 
 ![DeskPet sample pet pack Mochi: five mood images and GIF badge](docs/assets/sample-pack.png)
 
-Want to try custom images right away? Download the original **Mochi** sample pack: [DeskPet-Mochi-Sample-Pack.zip](docs/sample-packs/DeskPet-Mochi-Sample-Pack.zip) (or browse [the plain files](docs/sample-packs/mochi/)). It includes five transparent PNG moods plus an original waving-and-bouncing **GIF**; the generator lives in [`scripts/generate-mochi-sample.swift`](scripts/generate-mochi-sample.swift) and all sample artwork is original and released under the same MIT license as DeskPet. Unzip, open **Settings → Custom Images → Add Images…**, select all six files, assign them to moods, and press **Save Changes** — assign the GIF to any mood you want animated.
+Want to try custom images right away? **The Mochi pack is bundled inside the app for offline one-click import.** Open **Settings → Custom Images** and click **Add Sample Pack**: it decodes all six images locally, adds them to the library immediately, assigns the five still-empty moods automatically (Super Happy / Calm / Sad / Very Sad use their PNGs; Happy uses the waving GIF), and saves. Re-clicking is idempotent, missing resources fail safely, and if you already assigned a mood, your choice is preserved — only unassigned moods are filled. No network request is made.
+
+You can also download the same original pack as [DeskPet-Mochi-Sample-Pack.zip](docs/sample-packs/DeskPet-Mochi-Sample-Pack.zip) (or browse [the plain files](docs/sample-packs/mochi/)) to share it or import manually with **Add Images…**. It includes five transparent PNG moods plus an original waving-and-bouncing **GIF**; the generator lives in [`scripts/generate-mochi-sample.swift`](scripts/generate-mochi-sample.swift) and all sample artwork is original and released under the same MIT license as DeskPet.
 
 ### Size and position
 
@@ -197,7 +199,7 @@ The mood value (0–100) maps to five levels:
 
 ### Homebrew Cask (optional)
 
-A ready-to-publish Homebrew Cask lives at [`packaging/homebrew/deskpet.rb`](packaging/homebrew/deskpet.rb) and currently points at `v0.8.0` with its verified SHA-256. It is not in the official Homebrew Cask repository yet; maintainers can copy it into a `homebrew-tap` repository, or test it locally with your Homebrew's local-cask support (`brew install --cask --no-quarantine ./packaging/homebrew/deskpet.rb`). After each release run `./scripts/update-homebrew-cask.sh vX.Y.Z` to refresh `version` and `sha256`. Because DeskPet is ad-hoc signed, Gatekeeper's first-launch approval still applies.
+A ready-to-publish Homebrew Cask lives at [`packaging/homebrew/deskpet.rb`](packaging/homebrew/deskpet.rb) and currently points at `v0.9.0` with its verified SHA-256. It is not in the official Homebrew Cask repository yet; maintainers can copy it into a `homebrew-tap` repository, or test it locally with your Homebrew's local-cask support (`brew install --cask --no-quarantine ./packaging/homebrew/deskpet.rb`). After each release run `./scripts/update-homebrew-cask.sh vX.Y.Z` to refresh `version` and `sha256`. Because DeskPet is ad-hoc signed, Gatekeeper's first-launch approval still applies.
 
 ## Community & contributing
 
@@ -231,7 +233,7 @@ open build/DeskPet.app # run
 - With only Command Line Tools, it falls back to compiling directly with `swiftc`.
 - `package.sh` compiles arm64 and x86_64 separately and merges them into a universal binary with `lipo`.
 - You can also open `DeskPet.xcodeproj` in Xcode and run it there.
-- Run the unit tests (requires full Xcode): `xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`. The suite currently has 119 tests covering mood logic, edge snapping/crawling, crawl speed, display-change recovery geometry, pomodoro, sitting reminder, nap state/preferences, settle bounce math, animation cadence, Reduce Motion policy, language resolution/localized strings, accessibility strings, coat themes, and custom image library storage/immediate-add persistence/rollback/fitting/normalization/migration/assignment validation, PetPresence gaze/pat/focus motion math and gaze preference persistence, GIF/APNG decode/trimming/frame timing/import/persistence, settings-window bilingual strings, and system notification preference persistence; pull requests run them automatically in CI.
+- Run the unit tests (requires full Xcode): `xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`. The suite currently has 122 tests covering mood logic, edge snapping/crawling, crawl speed, display-change recovery geometry, pomodoro, sitting reminder, nap state/preferences, settle bounce math, animation cadence, Reduce Motion policy, language resolution/localized strings, accessibility strings, coat themes, and custom image library storage/immediate-add persistence/rollback/fitting/normalization/migration/assignment validation, PetPresence gaze/pat/focus motion math and gaze preference persistence, GIF/APNG decode/trimming/frame timing/import/persistence, bundled Mochi sample-pack loading/mapping/failure handling, settings-window bilingual strings, and system notification preference persistence; pull requests run them automatically in CI.
 
 ## Project structure
 
