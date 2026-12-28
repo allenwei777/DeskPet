@@ -16,13 +16,16 @@ targets:
     platform: macOS
     sources:
       - path: DeskPet/Sources
+      - path: docs/sample-packs/mochi
+        type: folder
+        buildPhase: resources
     info:
       path: DeskPet/Info.plist
       properties:
         CFBundleName: DeskPet
         CFBundleDisplayName: DeskPet
-        CFBundleShortVersionString: "0.9.0"
-        CFBundleVersion: "9"
+        CFBundleShortVersionString: "0.9.1"
+        CFBundleVersion: "10"
         LSMinimumSystemVersion: "13.0"
         LSUIElement: true
         NSHighResolutionCapable: true

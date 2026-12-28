@@ -2033,3 +2033,67 @@ final class CustomPetAnimationTests: XCTestCase {
         XCTAssertEqual(animation.frameIndex(at: 1.0), 0)
     }
 }
+
+// MARK: - 内置示例宠物包
+
+final class MochiSamplePackTests: XCTestCase {
+    private var repoMochiDirectory: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("docs/sample-packs/mochi", isDirectory: true)
+    }
+
+    func testMochiPackLoadsAllAssetsOfflineWithMoodMapping() {
+        guard let loaded = MochiSamplePack.load(from: repoMochiDirectory) else {
+            return XCTFail("bundled Mochi sample assets failed to load")
+        }
+        XCTAssertEqual(loaded.count, 6)
+        let byFile = Dictionary(uniqueKeysWithValues: loaded.map { ($0.entry.fileName, $0) })
+        XCTAssertEqual(byFile["mochi-super-happy.png"]?.entry.mood, .superHappy)
+        XCTAssertEqual(byFile["mochi-happy-bounce.gif"]?.entry.mood, .happy)
+        XCTAssertEqual(byFile["mochi-calm.png"]?.entry.mood, .calm)
+        XCTAssertEqual(byFile["mochi-sad.png"]?.entry.mood, .sad)
+        XCTAssertEqual(byFile["mochi-very-sad.png"]?.entry.mood, .verySad)
+        XCTAssertNil(byFile["mochi-happy.png"]?.entry.mood)
+        let gif = byFile["mochi-happy-bounce.gif"]?.imported
+        XCTAssertEqual(gif?.fileExtension, "gif")
+        XCTAssertEqual(gif?.animation?.frames.count, 8)
+        for name in ["mochi-super-happy.png", "mochi-happy.png", "mochi-calm.png", "mochi-sad.png", "mochi-very-sad.png"] {
+            let imported = byFile[name]?.imported
+            XCTAssertEqual(imported?.fileExtension, "png")
+            XCTAssertNil(imported?.animation)
+            XCTAssertFalse(imported?.data.isEmpty ?? true)
+        }
+    }
+
+    func testMochiPackFailsGracefullyWhenDirectoryMissingOrIncomplete() throws {
+        XCTAssertNil(MochiSamplePack.load(from: nil))
+        let missing = FileManager.default.temporaryDirectory
+            .appendingPathComponent("deskpet-missing-pack-\(UUID().uuidString)", isDirectory: true)
+        XCTAssertNil(MochiSamplePack.load(from: missing))
+
+        let incomplete = FileManager.default.temporaryDirectory
+            .appendingPathComponent("deskpet-incomplete-pack-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: incomplete, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: incomplete) }
+        let source = repoMochiDirectory.appendingPathComponent("mochi-calm.png")
+        try FileManager.default.copyItem(at: source, to: incomplete.appendingPathComponent("mochi-calm.png"))
+        XCTAssertNil(MochiSamplePack.load(from: incomplete), "incomplete pack must not partially import")
+    }
+
+    func testMochiPackLocalizedSampleStrings() {
+        let zh = Strings(language: .simplifiedChinese)
+        let en = Strings(language: .english)
+        XCTAssertEqual(zh.customImageEditorSamplePackButton, "添加示例包")
+        XCTAssertEqual(en.customImageEditorSamplePackButton, "Add Sample Pack")
+        XCTAssertFalse(zh.customImageEditorSamplePackTooltip.isEmpty)
+        XCTAssertFalse(en.customImageEditorSamplePackTooltip.isEmpty)
+        XCTAssertTrue(zh.customImageEditorSamplePackAdded(newCount: 6, appliedCount: 5).contains("6"))
+        XCTAssertTrue(en.customImageEditorSamplePackAdded(newCount: 6, appliedCount: 5).contains("5"))
+        XCTAssertFalse(zh.customImageEditorSamplePackUpToDate.isEmpty)
+        XCTAssertFalse(en.customImageEditorSamplePackUpToDate.isEmpty)
+        XCTAssertFalse(zh.customImageEditorSamplePackUnavailable.isEmpty)
+        XCTAssertFalse(en.customImageEditorSamplePackSaveFailed.isEmpty)
+    }
+}

@@ -326,6 +326,7 @@ final class CustomPetImageManagerView: NSView {
     private var libraryTitleLabel: NSTextField?
     private var clearButton: NSButton?
     private var addButton: NSButton?
+    private var samplePackButton: NSButton?
     private var backdropView: CustomPetLibraryBackdropView?
     private var libraryScrollView: NSScrollView?
     private var libraryGrid: CustomPetLibraryGridView?
@@ -445,6 +446,14 @@ final class CustomPetImageManagerView: NSView {
         addSubview(restore)
         restoreButton = restore
 
+        let sample = makeButton(t.customImageEditorSamplePackButton, x: 138, y: 350, width: 132,
+                                action: #selector(samplePackTapped))
+        sample.font = .systemFont(ofSize: 12.5)
+        sample.toolTip = t.customImageEditorSamplePackTooltip
+        sample.setAccessibilityLabel(t.customImageEditorSamplePackTooltip)
+        addSubview(sample)
+        samplePackButton = sample
+
         let revert = makeButton(t.customImageEditorRevertButton, x: 288, y: 350, width: 80,
                                 action: #selector(revertTapped))
         revert.font = .systemFont(ofSize: 12.5)
@@ -493,7 +502,11 @@ final class CustomPetImageManagerView: NSView {
         clearButton?.frame = NSRect(x: 170, y: 128, width: 210, height: 30)
         addButton?.frame = NSRect(x: 388, y: 128, width: 104, height: 30)
 
-        let actionsY = height - 86
+        // 底部信息区固定三行：操作按钮 / 状态 / 两行提示，给足高度避免英文提示被裁切
+        let hintHeight: CGFloat = 40
+        let hintY = height - hintHeight - 4
+        let statusY = hintY - 20
+        let actionsY = statusY - 36
         let backdropY: CGFloat = 162
         let backdropBottom = max(backdropY + 96, actionsY - 12)
         let backdropHeight = backdropBottom - backdropY
@@ -502,10 +515,11 @@ final class CustomPetImageManagerView: NSView {
         emptyLabel?.frame = NSRect(x: 12, y: backdropY + (backdropHeight - 44) / 2, width: width - 24, height: 44)
 
         restoreButton?.frame = NSRect(x: 0, y: actionsY, width: 130, height: 30)
+        samplePackButton?.frame = NSRect(x: 138, y: actionsY, width: 132, height: 30)
         revertButton?.frame = NSRect(x: 288, y: actionsY, width: 80, height: 30)
         saveButton?.frame = NSRect(x: 376, y: actionsY, width: 116, height: 30)
-        statusLabel?.frame = NSRect(x: 0, y: actionsY + 36, width: width, height: 16)
-        hintLabel?.frame = NSRect(x: 0, y: height - 32, width: width, height: 32)
+        statusLabel?.frame = NSRect(x: 0, y: statusY, width: width, height: 16)
+        hintLabel?.frame = NSRect(x: 0, y: hintY, width: width, height: hintHeight)
         syncGridHeight()
     }
 
@@ -713,6 +727,76 @@ final class CustomPetImageManagerView: NSView {
             setStatus("", isError: false)
         }
         updateUI()
+        onStateChanged()
+    }
+
+    @objc private func samplePackTapped() {
+        addSamplePack(from: MochiSamplePack.bundledDirectory())
+    }
+
+    /// 离线内置示例包：解码 5 张心情图 + GIF，新增的立即持久化到图库；未分配的心情自动套用并保存。
+    /// 已有自定义情绪分配不会被覆盖，只把图片加入图库，保留用户当前搭配。
+    func addSamplePack(from directory: URL?) {
+        let t = Strings.current
+        guard let loaded = MochiSamplePack.load(from: directory) else {
+            setStatus(t.customImageEditorSamplePackUnavailable, isError: true)
+            updateUI()
+            return
+        }
+        var newItems: [CustomPetImageLibraryItem] = []
+        var idsByFile: [String: String] = [:]
+        for (entry, imported) in loaded {
+            if let existing = state.items.first(where: { $0.data == imported.data }) {
+                idsByFile[entry.fileName] = existing.id
+                continue
+            }
+            if let pending = newItems.first(where: { $0.data == imported.data }) {
+                idsByFile[entry.fileName] = pending.id
+                continue
+            }
+            let id = "img-\(UUID().uuidString.lowercased())"
+            let item = CustomPetImageLibraryItem(id: id, data: imported.data, image: imported.image,
+                                                 animation: imported.animation,
+                                                 fileExtension: imported.fileExtension)
+            newItems.append(item)
+            idsByFile[entry.fileName] = id
+        }
+        if !newItems.isEmpty {
+            guard onPersistItems(newItems) else {
+                setStatus(t.customImageEditorSamplePackSaveFailed, isError: true)
+                updateUI()
+                return
+            }
+            state.items.append(contentsOf: newItems)
+            state.savedItemIDs.formUnion(newItems.map { $0.id })
+        }
+        var applied = 0
+        for (entry, _) in loaded {
+            guard let mood = entry.mood, let id = idsByFile[entry.fileName] else { continue }
+            if state.assignments[mood] == nil {
+                state.assignments[mood] = id
+                applied += 1
+            }
+        }
+        if applied > 0 {
+            let library = CustomPetImageLibrary(items: state.items, assignments: state.assignments)
+            if onSave(library) {
+                state.savedAssignments = state.assignments
+                state.savedItemIDs = Set(state.items.map { $0.id })
+            } else {
+                setStatus(t.customImageEditorSamplePackSaveFailed, isError: true)
+                updateUI()
+                onStateChanged()
+                return
+            }
+        }
+        updateUI()
+        if newItems.isEmpty && applied == 0 {
+            setStatus(t.customImageEditorSamplePackUpToDate, isError: false)
+        } else {
+            setStatus(t.customImageEditorSamplePackAdded(newCount: newItems.count, appliedCount: applied),
+                      isError: false)
+        }
         onStateChanged()
     }
 

@@ -47,6 +47,12 @@ sed -e "s/\$(EXECUTABLE_NAME)/$APP_NAME/g" \
     -e "s/\$(DEVELOPMENT_LANGUAGE)/zh_CN/g" \
     DeskPet/Info.plist > "$APP_PATH/Contents/Info.plist"
 
+# 内置示例宠物包「团子 Mochi」：随 app 离线分发，无需联网下载
+RES_DIR="$APP_PATH/Contents/Resources/SamplePacks/Mochi"
+rm -rf "$RES_DIR"
+mkdir -p "$RES_DIR"
+cp docs/sample-packs/mochi/mochi-* "$RES_DIR/"
+
 echo "==> ad-hoc 签名 …"
 codesign --force --deep --sign - "$APP_PATH"
 codesign --verify --deep --strict "$APP_PATH"
