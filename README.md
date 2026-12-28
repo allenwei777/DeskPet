@@ -80,6 +80,12 @@ Want a different character — and different combinations for each mood? Bring y
 - Each mood draws its assigned image proportionally inside the design canvas, anchored at the bottom center; when the pet is seated on an edge, the visible artwork sits flush against the screen edge. A mood's image replaces only the built-in vector cat drawing for that mood; dragging, edge snapping/crawling rotation and creep, drag-release bounce, dozing `z`s, speech bubbles, menu actions, Reduce Motion, and VoiceOver all keep working. Static pictures stay still; **GIF/APNG assignments play their frames in sync with the pet's animation clock** (30 fps) at the pet's graceful 10 fps idle cadence only when no animation is needed, and library thumbnails/preview cards show the first frame with a **GIF** badge. With Reduce Motion on, custom animations freeze on their first frame. Moods still change bubbles and behavior, and each mood shows its assigned picture instead of a redrawn expression.
 - **Use Built-in Cat** on the Custom Images page (or picking a coat) deletes the whole custom library and returns to the vector cat. Images that cannot be read are skipped with a message on the page; if saving fails, the page shows an inline error and keeps your pending assignments.
 
+### Official sample pet pack (Mochi)
+
+![DeskPet sample pet pack Mochi: five mood images and GIF badge](docs/assets/sample-pack.png)
+
+Want to try custom images right away? Download the original **Mochi** sample pack: [DeskPet-Mochi-Sample-Pack.zip](docs/sample-packs/DeskPet-Mochi-Sample-Pack.zip) (or browse [the plain files](docs/sample-packs/mochi/)). It includes five transparent PNG moods plus an original waving-and-bouncing **GIF**; the generator lives in [`scripts/generate-mochi-sample.swift`](scripts/generate-mochi-sample.swift) and all sample artwork is original and released under the same MIT license as DeskPet. Unzip, open **Settings → Custom Images → Add Images…**, select all six files, assign them to moods, and press **Save Changes** — assign the GIF to any mood you want animated.
+
 ### Size and position
 
 - **Settings → Mood & Appearance → Size**: Ultra Small 50% / Small 70% / Standard 100% / Large 140% / Ultra Large 180%. The cat scales around the bottom center.
