@@ -68,6 +68,10 @@ final class PetView: NSView {
     var customPetImages: [Mood: NSImage] = [:] {
         didSet { needsDisplay = true }
     }
+    /// 各情绪当前分配的 GIF/APNG 动图（静态图不在其中）
+    var customPetAnimations: [Mood: CustomPetAnimation] = [:] {
+        didSet { needsDisplay = true }
+    }
 
     /// 当前停靠的屏幕边缘；nil 表示自由悬浮
     var seatEdge: SeatEdge? {
@@ -106,7 +110,9 @@ final class PetView: NSView {
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        customPetImages = CustomPetImageStore.loadSavedImages()
+        let savedAssets = CustomPetImageStore.loadSavedAssets()
+        customPetImages = savedAssets.images
+        customPetAnimations = savedAssets.animations
         moodStore.onMoodChange = { [weak self] _, newMood in
             guard let self else { return }
             let strings = Strings.current
@@ -213,6 +219,9 @@ final class PetView: NSView {
         }
         if gaze.isActive || gazeTarget.isActive || patWiggleRemaining > 0
             || focusAnticipationRemaining > 0 || dragLift > 0.01 || dragging {
+            return true
+        }
+        if customPetAnimations[displayedMood] != nil && !reduceMotionEnabled {
             return true
         }
         return false
@@ -1087,9 +1096,10 @@ final class PetView: NSView {
     }
 
     private func setCoat(_ coat: CoatTheme) {
-        if !customPetImages.isEmpty {
+        if !customPetImages.isEmpty || !customPetAnimations.isEmpty {
             CustomPetImageStore.removeAllSavedImages()
             customPetImages = [:]
+            customPetAnimations = [:]
         }
         coatTheme = coat
         AppearancePrefs.saveCoat(coat)
@@ -1103,6 +1113,7 @@ final class PetView: NSView {
     private func restoreBuiltInCat() {
         CustomPetImageStore.removeAllSavedImages()
         customPetImages = [:]
+        customPetAnimations = [:]
         showBubble(text.builtInCatRestoredBubble)
         notifyAccessibilityStateChanged()
     }
@@ -1261,7 +1272,9 @@ final class PetView: NSView {
             }
         }
         let effectiveGaze: GazeDirection = (nap.isResting || reduceMotionEnabled) ? .zero : gaze
-        if let custom = customPetImages[currentMood] {
+        if let animation = customPetAnimations[currentMood] {
+            drawCustomPetAnimation(animation, centerX: cx, baseY: baseY, seated: seated, dozing: nap.isResting)
+        } else if let custom = customPetImages[currentMood] {
             drawCustomPet(custom, centerX: cx, baseY: baseY, seated: seated, dozing: nap.isResting)
         } else {
             drawCat(centerX: cx, baseY: baseY, seated: seated, mood: currentMood, palette: palette, dozing: nap.isResting, gaze: effectiveGaze)
@@ -1323,6 +1336,24 @@ final class PetView: NSView {
         if rect.width > 0, rect.height > 0 {
             let hints: [NSImageRep.HintKey: Any] = [.interpolation: NSImageInterpolation.high.rawValue]
             image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1.0, respectFlipped: false, hints: hints)
+        }
+        if dozing {
+            drawSleepZ(centerX: cx, baseY: baseY, ink: coatTheme.palette.ink)
+        }
+    }
+
+    private func drawCustomPetAnimation(_ animation: CustomPetAnimation, centerX cx: CGFloat, baseY: CGFloat,
+                                        seated: Bool, dozing: Bool) {
+        let bottomY: CGFloat = seated ? 0 : baseY + 4
+        let bounds = NSRect(x: cx - 68, y: bottomY, width: 136, height: 136)
+        let rect = CustomPetImageFit.rect(sourceSize: animation.trimmedSize, in: bounds)
+        if rect.width > 0, rect.height > 0 {
+            // Reduce Motion 开启时冻结在第一帧，避免自定义动图造成持续闪烁/运动
+            let elapsed = reduceMotionEnabled ? 0 : time
+            let frame = animation.frame(at: elapsed)
+            let hints: [NSImageRep.HintKey: Any] = [.interpolation: NSImageInterpolation.high.rawValue]
+            frame.image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1.0,
+                             respectFlipped: false, hints: hints)
         }
         if dozing {
             drawSleepZ(centerX: cx, baseY: baseY, ink: coatTheme.palette.ink)
@@ -1731,7 +1762,9 @@ extension PetView: PetSettingsDelegate {
 
     func settingsSaveCustomImageLibrary(_ library: CustomPetImageLibrary) -> Bool {
         guard CustomPetImageStore.saveLibrary(library) else { return false }
-        customPetImages = CustomPetImageStore.loadSavedImages()
+        let assets = CustomPetImageStore.loadSavedAssets()
+        customPetImages = assets.images
+        customPetAnimations = assets.animations
         showBubble(Strings.current.customImageAppliedBubble)
         notifyAccessibilityStateChanged()
         return true

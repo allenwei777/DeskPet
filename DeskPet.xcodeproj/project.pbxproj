@@ -13,6 +13,7 @@
 		380E1D54A81EC175D515718D /* PetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D18CA942A5A931CC9B2987A8 /* PetView.swift */; };
 		4C93A726843D95E726E4BFDA /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCF62829BE3C5F5B0FFF4A74 /* main.swift */; };
 		6E402DE1F1BEEECCD5D082A6 /* Mood.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67EC6C6003BF3AFD016B8D76 /* Mood.swift */; };
+		98E2D8538207C16C936C7966 /* CustomPetAnimation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 263FCA4360A37EECA6C286FA /* CustomPetAnimation.swift */; };
 		9B207EF393B637AB948AA5F8 /* CustomPetImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53F4DB5B7E4D754565AC8964 /* CustomPetImage.swift */; };
 		9B8A446180918946BF0CAC86 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8997018AB2C2EBB65CEA66D /* Localization.swift */; };
 		B9F6FBF062C7885E193B8A38 /* CustomPetImageEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CED924166422052EFE4AB4D /* CustomPetImageEditor.swift */; };
@@ -39,6 +40,7 @@
 /* Begin PBXFileReference section */
 		05CB4949D74BE33AC2B6FE85 /* PetSettingsWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PetSettingsWindow.swift; sourceTree = "<group>"; };
 		2344BA039564AEEBB9FD2F85 /* DeskPetTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DeskPetTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		263FCA4360A37EECA6C286FA /* CustomPetAnimation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomPetAnimation.swift; sourceTree = "<group>"; };
 		2A2252213F90D572F7EF22D1 /* SittingReminder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SittingReminder.swift; sourceTree = "<group>"; };
 		2CED924166422052EFE4AB4D /* CustomPetImageEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomPetImageEditor.swift; sourceTree = "<group>"; };
 		3D31ACA2303BE7E59920CC25 /* DeskPet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DeskPet.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -99,6 +101,7 @@
 				E9BE039E6BA2C9D38B2B2804 /* AppDelegate.swift */,
 				9B990F4E5B28ACFBC3F00765 /* CoatTheme.swift */,
 				B19C65B7A952AF46B01BF6A6 /* CompanionMotion.swift */,
+				263FCA4360A37EECA6C286FA /* CustomPetAnimation.swift */,
 				53F4DB5B7E4D754565AC8964 /* CustomPetImage.swift */,
 				2CED924166422052EFE4AB4D /* CustomPetImageEditor.swift */,
 				A8997018AB2C2EBB65CEA66D /* Localization.swift */,
@@ -197,6 +200,7 @@
 				078B7590600D15D03F223675 /* AppDelegate.swift in Sources */,
 				273843F38DF2909C82482ADB /* CoatTheme.swift in Sources */,
 				D32865F96CE514DA23D66684 /* CompanionMotion.swift in Sources */,
+				98E2D8538207C16C936C7966 /* CustomPetAnimation.swift in Sources */,
 				9B207EF393B637AB948AA5F8 /* CustomPetImage.swift in Sources */,
 				B9F6FBF062C7885E193B8A38 /* CustomPetImageEditor.swift in Sources */,
 				9B8A446180918946BF0CAC86 /* Localization.swift in Sources */,

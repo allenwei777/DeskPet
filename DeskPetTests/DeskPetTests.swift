@@ -1,5 +1,7 @@
 import XCTest
 import AppKit
+import ImageIO
+import UniformTypeIdentifiers
 @testable import DeskPet
 
 final class MoodTests: XCTestCase {
@@ -1895,5 +1897,139 @@ final class PetPresenceTests: XCTestCase {
         WindowPrefs.saveGazeFollow(false)
         XCTAssertFalse(WindowPrefs.loadGazeFollow())
         XCTAssertTrue(WindowPrefs.loadGazeFollow() == false)
+    }
+}
+
+
+// MARK: - 自定义动图（GIF / APNG）
+
+final class CustomPetAnimationTests: XCTestCase {
+    private func makeFrame(rect: CGRect, color: CGColor) -> CGImage {
+        let width = 100, height = 100
+        let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                            space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.clear(CGRect(x: 0, y: 0, width: width, height: height))
+        ctx.setFillColor(color)
+        ctx.fill(rect)
+        return ctx.makeImage()!
+    }
+
+    private func makeAnimatedData(type: UTType, ext: String, delay: Double = 0.12) -> Data? {
+        let frame1 = makeFrame(rect: CGRect(x: 20, y: 20, width: 60, height: 60),
+                               color: CGColor(red: 1, green: 0.2, blue: 0.2, alpha: 1))
+        let frame2 = makeFrame(rect: CGRect(x: 30, y: 30, width: 40, height: 40),
+                               color: CGColor(red: 0.2, green: 0.6, blue: 1, alpha: 1))
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data, type.identifier as CFString, 2, nil) else { return nil }
+        let options: [CFString: Any]
+        if ext == "gif" {
+            options = [kCGImagePropertyGIFDictionary: [
+                kCGImagePropertyGIFDelayTime: delay,
+                kCGImagePropertyGIFUnclampedDelayTime: delay,
+                kCGImagePropertyGIFLoopCount: 0,
+            ]]
+        } else {
+            options = [kCGImagePropertyPNGDictionary: [
+                kCGImagePropertyAPNGDelayTime: delay,
+                kCGImagePropertyAPNGUnclampedDelayTime: delay,
+                kCGImagePropertyAPNGLoopCount: 0,
+            ]]
+        }
+        CGImageDestinationAddImage(dest, frame1, options as CFDictionary)
+        CGImageDestinationAddImage(dest, frame2, options as CFDictionary)
+        guard CGImageDestinationFinalize(dest) else { return nil }
+        return data as Data
+    }
+
+    private func verifyAnimation(ext: String, type: UTType) {
+        guard let data = makeAnimatedData(type: type, ext: ext) else {
+            return XCTFail("failed to generate \(ext) sample")
+        }
+        guard let animation = CustomPetAnimationLoader.load(data: data, fileExtension: ext) else {
+            return XCTFail("failed to decode \(ext) animation")
+        }
+        XCTAssertEqual(animation.frames.count, 2)
+        XCTAssertEqual(animation.frames[0].duration, 0.12, accuracy: 0.03)
+        XCTAssertLessThan(animation.trimmedSize.width, 100, "transparent margin should be trimmed")
+        XCTAssertGreaterThan(animation.trimmedSize.width, 50)
+        XCTAssertEqual(animation.frameIndex(at: 0), 0)
+        XCTAssertEqual(animation.frameIndex(at: 0.13), 1)
+        XCTAssertEqual(animation.frameIndex(at: 0.25), 0, "animation loops back to first frame")
+    }
+
+    func testGIFAnimationDecodeTrimDelayAndLoop() {
+        verifyAnimation(ext: "gif", type: .gif)
+    }
+
+    func testAPNGAnimationDecodeTrimDelayAndLoop() {
+        verifyAnimation(ext: "png", type: .png)
+    }
+
+    func testAnimatedImportPersistReloadAndAssets() throws {
+        let workDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("deskpet-anim-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: workDir) }
+
+        guard let gifData = makeAnimatedData(type: .gif, ext: "gif") else {
+            return XCTFail("failed to generate gif sample")
+        }
+        let sourceURL = workDir.appendingPathComponent("pet.gif")
+        try gifData.write(to: sourceURL)
+
+        guard let imported = CustomPetImageStore.importImage(from: sourceURL) else {
+            return XCTFail("importImage returned nil for animated GIF")
+        }
+        XCTAssertEqual(imported.fileExtension, "gif")
+        XCTAssertEqual(imported.animation?.frames.count, 2)
+        XCTAssertFalse(imported.data.isEmpty)
+
+        let item = CustomPetImageLibraryItem(id: "anim-1", data: imported.data, image: imported.image,
+                                             animation: imported.animation, fileExtension: imported.fileExtension)
+        let storeDir = workDir.appendingPathComponent("store", isDirectory: true)
+        XCTAssertTrue(CustomPetImageStore.addItems([item], in: storeDir))
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: CustomPetImageStore.itemURL(id: "anim-1", in: storeDir, fileExtension: "gif").path))
+        XCTAssertTrue(CustomPetImageStore.saveLibrary(
+            CustomPetImageLibrary(items: [item], assignments: [.happy: "anim-1"]), in: storeDir))
+
+        let loaded = CustomPetImageStore.loadLibrary(in: storeDir)
+        XCTAssertEqual(loaded.items.count, 1)
+        XCTAssertTrue(loaded.items[0].isAnimated)
+        XCTAssertEqual(loaded.items[0].animation?.frames.count, 2)
+        let assets = CustomPetImageStore.loadSavedAssets(in: storeDir)
+        XCTAssertEqual(assets.animations[.happy]?.frames.count, 2)
+        XCTAssertNotNil(assets.images[.happy])
+    }
+
+    func testStaticPNGImportStillUsesStaticPNGPath() throws {
+        let workDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("deskpet-static-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: workDir) }
+        let cg = makeFrame(rect: CGRect(x: 10, y: 10, width: 40, height: 30),
+                           color: CGColor(red: 0.2, green: 1, blue: 0.3, alpha: 1))
+        let data = NSMutableData()
+        let dest = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(dest, cg, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(dest))
+        let url = workDir.appendingPathComponent("static.png")
+        try (data as Data).write(to: url)
+        let imported = CustomPetImageStore.importImage(from: url)
+        XCTAssertNotNil(imported)
+        XCTAssertNil(imported?.animation)
+        XCTAssertEqual(imported?.fileExtension, "png")
+    }
+
+    func testFrameIndexHandlesNegativeAndExactBoundaries() {
+        let frame1 = CustomPetAnimation.Frame(image: NSImage(size: NSSize(width: 10, height: 10)), duration: 0.5)
+        let frame2 = CustomPetAnimation.Frame(image: NSImage(size: NSSize(width: 10, height: 10)), duration: 0.5)
+        let animation = CustomPetAnimation(frames: [frame1, frame2])
+        XCTAssertEqual(animation.totalDuration, 1.0, accuracy: 0.001)
+        XCTAssertEqual(animation.frameIndex(at: -0.1), 1)
+        XCTAssertEqual(animation.frameIndex(at: 0.0), 0)
+        XCTAssertEqual(animation.frameIndex(at: 0.5), 1)
+        XCTAssertEqual(animation.frameIndex(at: 1.0), 0)
     }
 }

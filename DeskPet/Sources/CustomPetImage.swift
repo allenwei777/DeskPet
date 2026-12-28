@@ -1,11 +1,32 @@
 import AppKit
 import ImageIO
 
-/// 图库中的一张自定义图片（已规范化、裁掉透明留白）
+/// 图库中的一张自定义图片（静态 PNG 或 GIF/APNG 动图；均已规范化并裁掉透明留白）
 struct CustomPetImageLibraryItem {
     let id: String
     let data: Data
     let image: NSImage
+    let animation: CustomPetAnimation?
+    let fileExtension: String
+
+    init(id: String, data: Data, image: NSImage,
+         animation: CustomPetAnimation? = nil, fileExtension: String = "png") {
+        self.id = id
+        self.data = data
+        self.image = image
+        self.animation = animation
+        self.fileExtension = fileExtension
+    }
+
+    var isAnimated: Bool { animation != nil }
+}
+
+/// 导入结果：静态图片规范化为 PNG，GIF/APNG 动图保留原始编码并附带解码后的帧
+struct CustomPetImportedImage {
+    let data: Data
+    let image: NSImage
+    let animation: CustomPetAnimation?
+    let fileExtension: String
 }
 
 /// 自定义图片图库及其情绪分配：items 为所有上传过的图片，assignments 为情绪 → item id
@@ -22,6 +43,7 @@ enum CustomPetImageStore {
     static let legacyFileName = "custom-pet.png"
     static let libraryDirectoryName = "custom-images"
     static let manifestFileName = "custom-images.json"
+    static let storedExtensions: Set<String> = ["png", "gif"]
     private static let legacyPerMoodPrefix = "custom-pet-"
 
     private struct Manifest: Codable {
@@ -44,8 +66,10 @@ enum CustomPetImageStore {
         directory.appendingPathComponent(manifestFileName, isDirectory: false)
     }
 
-    static func itemURL(id: String, in directory: URL = defaultDirectoryURL()) -> URL {
-        libraryDirectoryURL(in: directory).appendingPathComponent("\(id).png", isDirectory: false)
+    static func itemURL(id: String, in directory: URL = defaultDirectoryURL(),
+                        fileExtension: String = "png") -> URL {
+        let ext = storedExtensions.contains(fileExtension.lowercased()) ? fileExtension.lowercased() : "png"
+        return libraryDirectoryURL(in: directory).appendingPathComponent("\(id).\(ext)", isDirectory: false)
     }
 
     static func isValidItemID(_ id: String) -> Bool {
@@ -106,6 +130,28 @@ enum CustomPetImageStore {
         return rep.representation(using: .png, properties: [:])
     }
 
+    /// 导入用户选中的图片：静态图走原有 PNG 规范化；GIF / APNG 动图保留原始文件字节并解码帧。
+    static func importImage(from sourceURL: URL, maxPixelSize: Int = maxPixelSize) -> CustomPetImportedImage? {
+        guard let source = CGImageSourceCreateWithURL(sourceURL as CFURL, nil),
+              CGImageSourceGetCount(source) > 0 else {
+            return nil
+        }
+        let frameCount = CGImageSourceGetCount(source)
+        if frameCount > 1,
+           let ext = CustomPetAnimationLoader.supportedExtension(for: source),
+           let data = try? Data(contentsOf: sourceURL), !data.isEmpty,
+           let animation = CustomPetAnimationLoader.load(data: data, fileExtension: ext),
+           let firstFrame = animation.frames.first?.image {
+            return CustomPetImportedImage(data: data, image: firstFrame,
+                                          animation: animation, fileExtension: ext)
+        }
+        guard let data = normalizedPNGData(from: sourceURL, maxPixelSize: maxPixelSize),
+              let image = NSImage(data: data), image.size.width > 0, image.size.height > 0 else {
+            return nil
+        }
+        return CustomPetImportedImage(data: data, image: image, animation: nil, fileExtension: "png")
+    }
+
     /// 去掉图片四周的透明留白，让主体真正填满输出画布；
     /// 否则宠物贴边时，图片自带的透明边距会变成屏幕边缘的额外空隙
     static func trimmedTransparentMargins(of image: CGImage, alphaThreshold: UInt8 = 8) -> CGImage? {
@@ -154,14 +200,24 @@ enum CustomPetImageStore {
         let libDir = libraryDirectoryURL(in: directory)
         let urls = (try? fileManager.contentsOfDirectory(at: libDir, includingPropertiesForKeys: nil)) ?? []
         var itemsByID: [String: CustomPetImageLibraryItem] = [:]
-        for url in urls where url.pathExtension.lowercased() == "png" {
+        for url in urls {
+            let ext = url.pathExtension.lowercased()
+            guard storedExtensions.contains(ext) else { continue }
             let id = url.deletingPathExtension().lastPathComponent
             guard isValidItemID(id),
-                  let data = try? Data(contentsOf: url), !data.isEmpty,
-                  let image = NSImage(data: data), image.size.width > 0, image.size.height > 0 else {
+                  let data = try? Data(contentsOf: url), !data.isEmpty else {
                 continue
             }
-            itemsByID[id] = CustomPetImageLibraryItem(id: id, data: data, image: image)
+            if let animation = CustomPetAnimationLoader.load(data: data, fileExtension: ext),
+               let firstFrame = animation.frames.first?.image {
+                itemsByID[id] = CustomPetImageLibraryItem(id: id, data: data, image: firstFrame,
+                                                          animation: animation, fileExtension: ext)
+                continue
+            }
+            guard let image = NSImage(data: data), image.size.width > 0, image.size.height > 0 else {
+                continue
+            }
+            itemsByID[id] = CustomPetImageLibraryItem(id: id, data: data, image: image, fileExtension: ext)
         }
 
         var orderedItems: [CustomPetImageLibraryItem] = []
@@ -246,14 +302,15 @@ enum CustomPetImageStore {
             }
 
             let existingURLs = (try? fileManager.contentsOfDirectory(at: libDir, includingPropertiesForKeys: nil)) ?? []
-            for url in existingURLs where url.pathExtension.lowercased() == "png" {
+            for url in existingURLs where storedExtensions.contains(url.pathExtension.lowercased()) {
                 let id = url.deletingPathExtension().lastPathComponent
                 if !validIDs.contains(id) {
                     try fileManager.removeItem(at: url)
                 }
             }
             for item in uniqueItems {
-                try item.data.write(to: itemURL(id: item.id, in: directory), options: .atomic)
+                try item.data.write(to: itemURL(id: item.id, in: directory, fileExtension: item.fileExtension),
+                                    options: .atomic)
             }
 
             var assignmentMap: [String: String] = [:]
@@ -295,7 +352,7 @@ enum CustomPetImageStore {
             let libDir = libraryDirectoryURL(in: directory)
             let priorURLs = (try? fileManager.contentsOfDirectory(at: libDir, includingPropertiesForKeys: nil)) ?? []
             let priorIDs = priorURLs
-                .filter { $0.pathExtension.lowercased() == "png" }
+                .filter { storedExtensions.contains($0.pathExtension.lowercased()) }
                 .map { $0.deletingPathExtension().lastPathComponent }
                 .filter { isValidItemID($0) }
             let priorIDSet = Set(priorIDs)
@@ -309,7 +366,7 @@ enum CustomPetImageStore {
             do {
                 try fileManager.createDirectory(at: libDir, withIntermediateDirectories: true)
                 for item in newItems {
-                    let url = itemURL(id: item.id, in: directory)
+                    let url = itemURL(id: item.id, in: directory, fileExtension: item.fileExtension)
                     try item.data.write(to: url, options: .atomic)
                     writtenURLs.append(url)
                 }
@@ -345,6 +402,27 @@ enum CustomPetImageStore {
             }
         }
         return result
+    }
+
+    /// 同时返回各情绪的首帧图片与动图（供 PetView 绘制使用；静态图只出现在 images 中）
+    static func loadSavedAssets(in directory: URL = defaultDirectoryURL())
+        -> (images: [Mood: NSImage], animations: [Mood: CustomPetAnimation]) {
+        let library = loadLibrary(in: directory)
+        var imagesByID: [String: NSImage] = [:]
+        var animationsByID: [String: CustomPetAnimation] = [:]
+        for item in library.items {
+            imagesByID[item.id] = item.image
+            if let animation = item.animation {
+                animationsByID[item.id] = animation
+            }
+        }
+        var images: [Mood: NSImage] = [:]
+        var animations: [Mood: CustomPetAnimation] = [:]
+        for (mood, id) in library.assignments {
+            if let image = imagesByID[id] { images[mood] = image }
+            if let animation = animationsByID[id] { animations[mood] = animation }
+        }
+        return (images, animations)
     }
 
     static func removeAllSavedImages(in directory: URL = defaultDirectoryURL()) {

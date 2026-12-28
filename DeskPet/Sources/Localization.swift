@@ -207,8 +207,8 @@ struct Strings {
     var useBuiltInCat: String { pick("恢复默认猫咪", "Use Built-in Cat") }
     var customImagePanelTitle: String { pick("添加宠物图片", "Add Pet Images") }
     var customImagePanelMessage: String {
-        pick("选中的图片会复制到本机应用数据目录，仅用于显示桌面宠物。",
-             "Selected images are copied to local app data and used only to display your desktop pet.")
+        pick("支持 PNG/JPEG 等静态图和 GIF/APNG 动图；选中的图片会复制到本机应用数据目录，仅用于显示桌面宠物。",
+             "Supports static PNG/JPEG and animated GIF/APNG files; selected images are copied to local app data and used only to display your desktop pet.")
     }
     var customImagePanelPrompt: String { pick("添加", "Add") }
     var customImageEditorTitle: String { pick("自定义宠物图片", "Custom Pet Images") }
@@ -227,8 +227,8 @@ struct Strings {
     }
     var customImageEditorAddButton: String { pick("添加图片…", "Add Images…") }
     var customImageEditorLibraryHint: String {
-        pick("点击图片设为当前情绪的图片，右键可设为任意情绪；添加图片会立即保存到图库，情绪分配点「保存更改」后生效。",
-             "Click an image to set it for the current mood, or right-click to assign it to any mood. Added images are saved immediately; mood assignments take effect when you click Save Changes.")
+        pick("点击图片设为当前情绪的图片，右键可设为任意情绪；支持静态图和 GIF/APNG 动图（GIF 标记），添加图片会立即保存到图库，情绪分配点「保存更改」后生效。",
+             "Click an image to set it for the current mood, or right-click to assign it to any mood. Static images and GIF/APNG animations (GIF badge) are supported. Added images are saved immediately; mood assignments take effect when you click Save Changes.")
     }
     var customImageEditorEmptyLibrary: String {
         pick("还没有图片，点「添加图片…」可一次选择多张图片。",
