@@ -195,6 +195,19 @@ The mood value (0–100) maps to five levels:
 - In auto mode, clicking still makes the cat hop and bubble, but does not change the value; decay is paused. At midnight the cat switches to the new day's mood and shows a bubble.
 - **Settings → Mood & Appearance → Daily auto mood (by weekday)** can be unchecked to return to manual mode; check it again to jump back to today's mood immediately. The manual mood selector on the same page is enabled only when daily auto mood is off.
 
+### Homebrew Cask (optional)
+
+A ready-to-publish Homebrew Cask lives at [`packaging/homebrew/deskpet.rb`](packaging/homebrew/deskpet.rb) and currently points at `v0.8.0` with its verified SHA-256. It is not in the official Homebrew Cask repository yet; maintainers can copy it into a `homebrew-tap` repository, or test it locally with your Homebrew's local-cask support (`brew install --cask --no-quarantine ./packaging/homebrew/deskpet.rb`). After each release run `./scripts/update-homebrew-cask.sh vX.Y.Z` to refresh `version` and `sha256`. Because DeskPet is ad-hoc signed, Gatekeeper's first-launch approval still applies.
+
+## Community & contributing
+
+DeskPet is a small macOS-only, native Swift + AppKit, offline-by-default project. Contributions that keep it lightweight, permission-light, and easy to audit are welcome!
+
+- Look for issues labeled **`good first issue`** or open a feature request before starting larger work.
+- Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for build/test commands, privacy guardrails, sample-pack rules, and the maintainer release checklist.
+- Bug reports and feature proposals use the issue forms under `.github/ISSUE_TEMPLATE/`; pull requests use `.github/PULL_REQUEST_TEMPLATE.md`.
+- Never include private/company information or third-party character art.
+
 ## Privacy
 
 - **No network**: there is no networking code at all.

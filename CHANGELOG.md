@@ -2,9 +2,11 @@
 
 All notable changes to this project are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.9.0] - 2026-12-28
 
 ### Added
+
+- **Community & distribution infrastructure**: added `.github/ISSUE_TEMPLATE/` issue forms (bug report with macOS/version/area fields, feature request with native/offline/privacy guardrails, config links to website and private vulnerability reporting), `.github/PULL_REQUEST_TEMPLATE.md`, `.github/release.yml` release-note categories, `.github/RELEASE_NOTES_TEMPLATE.md`, and `CONTRIBUTING.md` (good-first-issue areas, macOS-only Swift/AppKit/no-dependency guardrails, build/test/sample-generator commands, PR/release checklist, Homebrew Cask instructions). Added `packaging/homebrew/deskpet.rb` (ready-to-publish Cask pinned to v0.8.0 with verified SHA-256) plus `scripts/update-homebrew-cask.sh` to refresh version/sha after a release. `package.sh` now assembles the DMG with a `DeskPet.app` + `Applications` symlink staging folder, copies original `packaging/dmg-background.png` (generated reproducibly by `scripts/generate-dmg-background.swift`) into `.background/`, and applies a best-effort Finder icon/background layout before converting to compressed UDZO (unattended environments keep a normal drag-to-Applications DMG).
 
 - **Hero demo & sharper README/website positioning**: added `docs/assets/presence.gif` (1280×380, 18 frames) rendered from the real AppKit `PetView` showing nearby-cursor gaze, pat wiggle, pomodoro start anticipation, and an animated Mochi GIF pet. Both READMEs now lead with this animated demo plus the macOS settings window screenshot, refreshed intro copy around privacy/lightweight/native focus, and updated app-size wording (binary ~550 KB, universal DMG well under 2 MB). The website hero was rewritten around 「一只会看鼠标、陪你专注的桌面小猫」 with new tags, a demo section, a presence feature card, and updated zero-permission privacy copy.
 
@@ -12,10 +14,11 @@ All notable changes to this project are documented in this file. The format foll
 - **Official sample pet pack (Mochi) + showcase**: added an original MIT-licensed sample pack under `docs/sample-packs/mochi/` (five 512 px transparent mood PNGs, an 8-frame waving/bouncing GIF, and pack README), generated reproducibly by `scripts/generate-mochi-sample.swift`; added `docs/assets/sample-pack.png`, a website showcase section with a ZIP download (also hosted at `docs/sample-packs/DeskPet-Mochi-Sample-Pack.zip`), and bilingual README sections. No third-party character art is included.
 - **Animated custom pet images (GIF / APNG)**: importing via **Settings → Custom Images → Add Images…** now supports animated GIF and APNG in addition to static images. Animated sources keep their original encoded bytes locally as `<id>.gif` / `<id>.png`; `CustomPetAnimationLoader` decodes up to 120 frames capped at 384 px, reads per-frame GIF/APNG delays, and crops every frame to the union transparent-margin bounds so playback never jitters or leaves edge gaps. Library items and mood preview cards show a **GIF** badge (first-frame thumbnails), the pet renders the timed frame on its animation clock, `needsSmoothAnimation` keeps 30 fps while an animated mood is displayed, and Reduce Motion freezes custom animations on frame 0. Static PNG/JPEG/HEIC imports still use the normalized PNG path. `CustomPetImageLibraryItem` adds `animation` / `fileExtension` and `CustomPetImageStore.importImage`, `loadSavedAssets`; 5 new `CustomPetAnimationTests` cover GIF/APNG decode/trim/delay/looping, animated import + persistence + reload, static fallback, and frame-index boundaries; suite is now 119 tests.
 
-- `PetPresence.swift` pure logic (`GazeDirection`, `PetPresence.gazeTarget`, `smoothGaze`, `patWiggle`, `focusAnticipation`); 6 new `PetPresenceTests` cover gaze direction/clamping/dead-zone/far-cursor/rotation, smoothing convergence, pat and focus curves, and preference persistence; suite is now 114 tests.
+- `PetPresence.swift` pure logic (`GazeDirection`, `PetPresence.gazeTarget`, `smoothGaze`, `patWiggle`, `focusAnticipation`); 6 new `PetPresenceTests` cover gaze direction/clamping/dead-zone/far-cursor/rotation, smoothing convergence, pat and focus curves, and preference persistence.
 
 ### Changed
 
+- Project version bumped to `0.9.0` (build `9`) in `project.yml`, `DeskPet/Info.plist`, and regenerated `DeskPet.xcodeproj`; unit test suite is now 119 tests.
 - **Settings window height & chrome**: removed the redundant icon/title/subtitle header card from every settings page; the window now supports vertical resizing by dragging its top/bottom edge (width locked at 760 pt, minimum height 500 pt), with pages and the embedded custom-image manager following the height.
 - **Go for a walk copy**: the right-click and Desktop switch now reads **Go for a walk** / 「去散步」, changes to **Take a break** / 「歇会」 while the pet is actively crawling (state is evaluated each time the menu opens), shows 「去散步啦～」/「歇会儿～」 feedback bubbles, and the speed row reads **Walk speed** / 「散步速度」.
 

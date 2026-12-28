@@ -190,6 +190,19 @@
 - 自动模式下点击不改数值（仍会跳 + 冒气泡），衰减暂停；过零点自动切换到新一天档位并冒气泡
 - **设置 → 心情与外观** 可取消「每日自动情绪（按星期）」切回手动模式，再勾上立刻回到当天档位；同页的「手动切换心情」五档按钮仅在关闭每日自动情绪后可用
 
+### Homebrew Cask（可选）
+
+仓库里的 [`packaging/homebrew/deskpet.rb`](packaging/homebrew/deskpet.rb) 是一份可直接发布的 Homebrew Cask，目前指向 `v0.8.0` 并带有已验证的 SHA-256 校验值。它尚未进入 Homebrew 官方 Cask 仓库；维护者可以把它复制到自己的 `homebrew-tap` 仓库，或在支持本地 Cask 的 Homebrew 环境下用 `brew install --cask --no-quarantine ./packaging/homebrew/deskpet.rb` 测试安装。每次发布新版本后运行 `./scripts/update-homebrew-cask.sh vX.Y.Z` 即可刷新 `version` 与 `sha256`。由于应用使用 ad-hoc 签名，首次打开仍需按上文放行一次。
+
+## 社区与贡献
+
+DeskPet 是一个小而专注的 macOS 原生项目：纯 Swift + AppKit、默认离线、默认零权限。欢迎符合这些边界的贡献！
+
+- 可以先找带有 **`good first issue`** 标签的 Issue，较大的功能建议先开 Issue 对齐行为边界。
+- 构建与测试命令、隐私红线、示例宠物包版权要求、维护者发布清单见 [`CONTRIBUTING.md`](CONTRIBUTING.md)（英文）。
+- Bug 反馈与功能建议使用 `.github/ISSUE_TEMPLATE/` 的 Issue 表单，Pull Request 使用 `.github/PULL_REQUEST_TEMPLATE.md`。
+- 不要提交公司/私人信息或第三方受版权保护的角色形象。
+
 ## 隐私
 
 - **不联网**：无任何网络请求代码
