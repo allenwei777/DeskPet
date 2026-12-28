@@ -33,6 +33,7 @@ enum WindowPrefs {
     private static let originYKey = "deskpet.window.origin.y"
     private static let edgeSittingKey = "deskpet.window.edgeSitting"
     private static let edgeClimbingKey = "deskpet.window.edgeClimbing"
+    private static let gazeFollowKey = "deskpet.window.gazeFollow"
     private static let seatEdgeKey = "deskpet.window.seatEdge"
     private static let crawlSpeedMultiplierKey = "deskpet.window.crawlSpeedMultiplier"
     private static let sittingReminderEnabledKey = "deskpet.reminder.enabled"
@@ -83,6 +84,17 @@ enum WindowPrefs {
         let d = UserDefaults.standard
         d.set(Double(origin.x), forKey: originXKey)
         d.set(Double(origin.y), forKey: originYKey)
+    }
+
+    /// 鼠标靠近时眼神跟随：默认开启；仅本机读取指针位置，不监听输入、不需要系统权限
+    static func loadGazeFollow() -> Bool {
+        let d = UserDefaults.standard
+        guard d.object(forKey: gazeFollowKey) != nil else { return true }
+        return d.bool(forKey: gazeFollowKey)
+    }
+
+    static func saveGazeFollow(_ enabled: Bool) {
+        UserDefaults.standard.set(enabled, forKey: gazeFollowKey)
     }
 
     /// 坐屏幕边缘：默认关闭，需用户在右键菜单主动开启

@@ -20,6 +20,14 @@ final class PetView: NSView {
     private(set) var reduceMotionEnabled = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     private var bubbleAlpha: CGFloat = 0
 
+    // MARK: - 低权限生命感反馈（眼神跟随 / 摸摸头 / 拖动 / 番茄钟蓄力）
+    private var gaze = GazeDirection.zero
+    private var gazeTarget = GazeDirection.zero
+    private var gazePollAccumulator: CGFloat = 0
+    private var patWiggleRemaining: CGFloat = 0
+    private var focusAnticipationRemaining: CGFloat = 0
+    private var dragLift: CGFloat = 0
+
     // MARK: - 情绪
     private let moodStore = MoodStore.shared
 
@@ -203,6 +211,10 @@ final class PetView: NSView {
         if crawling && !mouseIsDown && !contextMenuOpen && !nap.isResting {
             return true
         }
+        if gaze.isActive || gazeTarget.isActive || patWiggleRemaining > 0
+            || focusAnticipationRemaining > 0 || dragLift > 0.01 || dragging {
+            return true
+        }
         return false
     }
 
@@ -273,6 +285,17 @@ final class PetView: NSView {
         let blinkTarget: CGFloat = blinking ? 1 : 0
         blink += (blinkTarget - blink) * 0.55
 
+        gazePollAccumulator += dt
+        if gazePollAccumulator >= 0.08 {
+            gazePollAccumulator = 0
+            updateGazeTarget()
+        }
+        gaze = PetPresence.smoothGaze(current: gaze, target: gazeTarget, dt: dt)
+        dragLift = PetPresence.smoothValue(current: dragLift, target: dragging ? 1 : 0,
+                                           dt: dt, rate: PetPresence.dragLiftRate)
+        if patWiggleRemaining > 0 { patWiggleRemaining = max(0, patWiggleRemaining - dt) }
+        if focusAnticipationRemaining > 0 { focusAnticipationRemaining = max(0, focusAnticipationRemaining - dt) }
+
         if jumping {
             jumpY += jumpVel
             jumpVel -= 1.05
@@ -294,6 +317,33 @@ final class PetView: NSView {
 
         needsDisplay = true
         updateAnimationCadence()
+    }
+
+    /// 只在本机读取当前指针位置并转换为宠物本地视线方向；不注册全局事件监听，不需要辅助功能/输入监控权限。
+    private func updateGazeTarget() {
+        guard WindowPrefs.loadGazeFollow(), !nap.isResting,
+              let window = window, window.isVisible else {
+            gazeTarget = .zero
+            return
+        }
+        let rotation: CGFloat
+        if crawling {
+            rotation = crawlAngle
+        } else if let edge = seatEdge {
+            switch edge {
+            case .bottom: rotation = 0
+            case .top: rotation = .pi
+            case .left: rotation = -.pi / 2
+            case .right: rotation = .pi / 2
+            }
+        } else {
+            rotation = 0
+        }
+        let frame = window.frame
+        gazeTarget = PetPresence.gazeTarget(mouse: NSEvent.mouseLocation,
+                                           petCenter: NSPoint(x: frame.midX, y: frame.midY),
+                                           scale: scale,
+                                           rotation: rotation)
     }
 
     // MARK: - 鼠标事件
@@ -651,6 +701,10 @@ final class PetView: NSView {
         let woke = recordInteraction(showWakeBubble: false)
         noteSittingReminderInteraction()
         // 0.35s 冷却由 MoodStore 统一管理；自动模式下仍会返回 true 以保持跳跃/气泡反馈
+        if !reduceMotionEnabled {
+            patWiggleRemaining = PetPresence.patDuration
+            updateAnimationCadence()
+        }
         let before = moodStore.mood
         guard moodStore.interact() else {
             if woke { showBubble(text.napWakeBubble) }
@@ -779,6 +833,7 @@ final class PetView: NSView {
         celebrationMood = nil
         let minutes = Int(PomodoroState.focusDuration / 60)
         showBubble(text.pomodoroStartedBubble(minutes: minutes))
+        startFocusAnticipation()
     }
 
     @objc private func togglePomodoroPause(_ sender: NSMenuItem) {
@@ -818,6 +873,15 @@ final class PetView: NSView {
         celebrationMood = nil
         let minutes = Int(PomodoroState.focusDuration / 60)
         showBubble(text.pomodoroRestartedBubble(minutes: minutes))
+        startFocusAnticipation()
+    }
+
+    /// 开始专注时小幅蓄力两下 + 轻跳，表达「开工啦」；Reduce Motion 下跳过装饰动作
+    private func startFocusAnticipation() {
+        guard !reduceMotionEnabled else { return }
+        focusAnticipationRemaining = PetPresence.focusAnticipationDuration
+        startDecorativeJump(velocity: 2.8)
+        updateAnimationCadence()
     }
 
     @objc private func stopPomodoro(_ sender: NSMenuItem) {
@@ -1168,10 +1232,39 @@ final class PetView: NSView {
         ctx.cgContext.translateBy(x: cx, y: baseY)
         ctx.cgContext.scaleBy(x: 1, y: breathe)
         ctx.cgContext.translateBy(x: -cx, y: -baseY)
+        if !reduceMotionEnabled {
+            // 互动反馈：摸摸头轻晃、拖动时轻轻提气、番茄钟开始前蓄力、鼠标靠近时微微探身
+            if patWiggleRemaining > 0 {
+                let progress = 1 - patWiggleRemaining / PetPresence.patDuration
+                let w = PetPresence.patWiggle(progress: progress)
+                ctx.cgContext.translateBy(x: cx, y: baseY)
+                ctx.cgContext.rotate(by: w.rotation)
+                ctx.cgContext.scaleBy(x: w.scaleX, y: w.scaleY)
+                ctx.cgContext.translateBy(x: -cx, y: -baseY)
+            }
+            if focusAnticipationRemaining > 0 {
+                let progress = 1 - focusAnticipationRemaining / PetPresence.focusAnticipationDuration
+                let a = PetPresence.focusAnticipation(progress: progress)
+                ctx.cgContext.translateBy(x: cx, y: baseY)
+                ctx.cgContext.scaleBy(x: a.scaleX, y: a.scaleY)
+                ctx.cgContext.translateBy(x: -cx, y: -baseY)
+            }
+            if dragLift > 0.01 {
+                ctx.cgContext.translateBy(x: cx, y: baseY)
+                ctx.cgContext.scaleBy(x: 1 - 0.025 * dragLift, y: 1 + 0.04 * dragLift)
+                ctx.cgContext.translateBy(x: -cx, y: -baseY)
+            }
+            if seatEdge == nil && !crawling && gaze.isActive {
+                ctx.cgContext.translateBy(x: cx, y: baseY)
+                ctx.cgContext.rotate(by: -gaze.x * 0.045)
+                ctx.cgContext.translateBy(x: -cx, y: -baseY)
+            }
+        }
+        let effectiveGaze: GazeDirection = (nap.isResting || reduceMotionEnabled) ? .zero : gaze
         if let custom = customPetImages[currentMood] {
             drawCustomPet(custom, centerX: cx, baseY: baseY, seated: seated, dozing: nap.isResting)
         } else {
-            drawCat(centerX: cx, baseY: baseY, seated: seated, mood: currentMood, palette: palette, dozing: nap.isResting)
+            drawCat(centerX: cx, baseY: baseY, seated: seated, mood: currentMood, palette: palette, dozing: nap.isResting, gaze: effectiveGaze)
             if currentMood == .superHappy && !nap.isResting {
                 // 超级快乐：头两侧飘小爱心（随坐姿一起旋转）
                 let floatLeft = MotionPolicy.floatOffset(reduceMotion: reduceMotionEnabled, time: time, speed: 3, amplitude: 5)
@@ -1237,7 +1330,8 @@ final class PetView: NSView {
     }
 
     private func drawCat(centerX cx: CGFloat, baseY: CGFloat, seated: Bool = false,
-                         mood: Mood, palette: CatPalette, dozing: Bool = false) {
+                         mood: Mood, palette: CatPalette, dozing: Bool = false,
+                         gaze: GazeDirection = .zero) {
         let outline = palette.outline
         let fur = palette.fur
         let earInner = palette.earInner
@@ -1347,6 +1441,13 @@ final class PetView: NSView {
             }
         }
 
+        // 脸部整体随视线做 1–2pt 的轻微偏转，让「眼神跟随」看起来像转头而不只是眼珠动
+        let faceGazeActive = !dozing && gaze.isActive
+        NSGraphicsContext.saveGraphicsState()
+        if faceGazeActive, let cg = NSGraphicsContext.current?.cgContext {
+            cg.translateBy(x: gaze.x * 1.6, y: gaze.y * 1.1)
+        }
+
         // 腮红：随情绪变淡；打盹时保持柔和的淡腮红
         let blushAlpha: CGFloat
         if dozing {
@@ -1419,9 +1520,10 @@ final class PetView: NSView {
                 ink.setFill()
                 NSBezierPath(ovalIn: eyeRect).fill()
                 if blink < 0.35 && mood != .sad {
-                    // 眼睛高光
+                    // 眼睛高光：在眼白内再随视线偏移一点，增强「在看鼠标」的感觉
                     NSColor.white.setFill()
-                    NSBezierPath(ovalIn: NSRect(x: cx + sx - 3.2, y: baseY + 65.2,
+                    NSBezierPath(ovalIn: NSRect(x: cx + sx - 3.2 + gaze.x * 1.2,
+                                                y: baseY + 65.2 + gaze.y * 0.9,
                                                 width: 3.2, height: 3.2)).fill()
                 }
             }
@@ -1494,6 +1596,7 @@ final class PetView: NSView {
         mouth.lineCapStyle = .round
         ink.setStroke()
         mouth.stroke()
+        NSGraphicsContext.restoreGraphicsState()
 
         if dozing {
             drawSleepZ(centerX: cx, baseY: baseY, ink: ink)

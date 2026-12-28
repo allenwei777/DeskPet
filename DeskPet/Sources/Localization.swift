@@ -436,6 +436,12 @@ struct Strings {
     var settingsSectionMood: String { pick("心情", "Mood") }
     var settingsSectionAppearance: String { pick("外观", "Appearance") }
     var settingsSectionEdge: String { pick("屏幕边缘", "Screen Edges") }
+    var settingsSectionPresence: String { pick("互动", "Interaction") }
+    var settingsGazeFollow: String { pick("鼠标靠近时眼神跟随", "Eyes follow cursor nearby") }
+    var settingsGazeNote: String {
+        pick("只在本机读取鼠标位置用于视线，不监听输入、不记录、不上报，也不需要额外系统权限。",
+             "Reads pointer position locally only for gaze. No input monitoring, logging, upload, or extra permission.")
+    }
     var settingsSectionNap: String { pick("空闲打盹", "Doze When Idle") }
     var settingsSectionPomodoro: String { pick("番茄钟", "Pomodoro") }
     var settingsSectionSitting: String { pick("久坐提醒", "Sitting Reminder") }

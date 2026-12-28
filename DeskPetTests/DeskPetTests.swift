@@ -877,6 +877,10 @@ final class LocalizationTests: XCTestCase {
 
         XCTAssertEqual(zh.moodTitle(.calm), "平和")
         XCTAssertEqual(en.moodTitle(.calm), "Calm")
+        XCTAssertEqual(zh.settingsGazeFollow, "鼠标靠近时眼神跟随")
+        XCTAssertEqual(en.settingsGazeFollow, "Eyes follow cursor nearby")
+        XCTAssertFalse(zh.settingsGazeNote.isEmpty)
+        XCTAssertFalse(en.settingsGazeNote.isEmpty)
         XCTAssertEqual(zh.quit, "退出")
         XCTAssertEqual(en.quit, "Quit")
         XCTAssertEqual(zh.edgeClimbing, "去散步")
@@ -1811,5 +1815,85 @@ final class SystemNotificationPrefsTests: XCTestCase {
         SystemNotificationPrefs.saveEnabled(false, to: defaults)
         XCTAssertFalse(SystemNotificationPrefs.loadEnabled(from: defaults))
         XCTAssertEqual(SystemNotificationPrefs.enabledKey, "deskpet.notifications.enabled")
+    }
+}
+
+// MARK: - 低权限生命感反馈
+
+final class PetPresenceTests: XCTestCase {
+    func testGazeTargetPointsTowardNearbyCursorAndClamps() {
+        let center = NSPoint(x: 100, y: 100)
+        let right = PetPresence.gazeTarget(mouse: NSPoint(x: 100 + 300, y: 100), petCenter: center, scale: 1, rotation: 0)
+        XCTAssertEqual(right.x, 1, accuracy: 1e-6)
+        XCTAssertEqual(right.y, 0, accuracy: 1e-6)
+
+        let near = PetPresence.gazeTarget(mouse: NSPoint(x: 100 + 105, y: 100 + 105), petCenter: center, scale: 1, rotation: 0)
+        XCTAssertGreaterThan(near.x, 0.4)
+        XCTAssertGreaterThan(near.y, 0.4)
+    }
+
+    func testGazeTargetIgnoresDeadZoneAndFarCursor() {
+        let center = NSPoint(x: 100, y: 100)
+        XCTAssertEqual(PetPresence.gazeTarget(mouse: NSPoint(x: 105, y: 100), petCenter: center, scale: 1, rotation: 0), .zero)
+        let far = PetPresence.gazeTarget(mouse: NSPoint(x: 100 + PetPresence.noticeDistance + 20, y: 100),
+                                         petCenter: center, scale: 1, rotation: 0)
+        XCTAssertEqual(far, .zero)
+    }
+
+    func testGazeTargetAccountsForRotatedSeatedPet() {
+        let center = NSPoint(x: 100, y: 100)
+        let local = PetPresence.gazeTarget(mouse: NSPoint(x: 100 + 300, y: 100),
+                                           petCenter: center, scale: 1, rotation: .pi / 2)
+        XCTAssertEqual(local.x, 0, accuracy: 1e-6)
+        XCTAssertEqual(local.y, -1, accuracy: 1e-6, "pet rotated +90° should see a screen-right cursor as local down")
+    }
+
+    func testGazeSmoothingMovesPartwayAndConverges() {
+        let current = GazeDirection.zero
+        let target = GazeDirection(x: 1, y: 0)
+        XCTAssertEqual(PetPresence.smoothGaze(current: current, target: target, dt: 0), current)
+        let step = PetPresence.smoothGaze(current: current, target: target, dt: 0.05)
+        XCTAssertGreaterThan(step.x, 0.2)
+        XCTAssertLessThan(step.x, 0.95)
+        var value = current
+        for _ in 0..<120 {
+            value = PetPresence.smoothGaze(current: value, target: target, dt: 1.0 / 30.0)
+        }
+        XCTAssertEqual(value.x, 1, accuracy: 0.01)
+    }
+
+    func testPatWiggleAndFocusAnticipationStartEndAtRest() {
+        let patStart = PetPresence.patWiggle(progress: 0)
+        let patEnd = PetPresence.patWiggle(progress: 1)
+        XCTAssertEqual(patStart.rotation, 0, accuracy: 1e-6)
+        XCTAssertEqual(patStart.scaleX, 1, accuracy: 1e-6)
+        XCTAssertEqual(patEnd.rotation, 0, accuracy: 1e-6)
+        XCTAssertEqual(patEnd.scaleX, 1, accuracy: 1e-6)
+        let patMid = PetPresence.patWiggle(progress: 0.25)
+        XCTAssertGreaterThan(abs(patMid.rotation), 0.01)
+        XCTAssertGreaterThan(patMid.scaleX, 1)
+
+        let focusStart = PetPresence.focusAnticipation(progress: 0)
+        let focusEnd = PetPresence.focusAnticipation(progress: 1)
+        XCTAssertEqual(focusStart.scaleX, 1, accuracy: 1e-6)
+        XCTAssertEqual(focusEnd.scaleX, 1, accuracy: 1e-6)
+        let focusMid = PetPresence.focusAnticipation(progress: 0.25)
+        XCTAssertGreaterThan(focusMid.scaleX, 1)
+        XCTAssertLessThan(focusMid.scaleY, 1)
+    }
+
+    func testGazeFollowPreferenceDefaultsOnAndPersists() {
+        let key = "deskpet.window.gazeFollow"
+        let defaults = UserDefaults.standard
+        let hadValue = defaults.object(forKey: key) != nil
+        let oldValue = defaults.bool(forKey: key)
+        defer {
+            if hadValue { defaults.set(oldValue, forKey: key) } else { defaults.removeObject(forKey: key) }
+        }
+        defaults.removeObject(forKey: key)
+        XCTAssertTrue(WindowPrefs.loadGazeFollow())
+        WindowPrefs.saveGazeFollow(false)
+        XCTAssertFalse(WindowPrefs.loadGazeFollow())
+        XCTAssertTrue(WindowPrefs.loadGazeFollow() == false)
     }
 }
