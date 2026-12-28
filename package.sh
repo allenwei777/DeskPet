@@ -53,7 +53,52 @@ codesign --verify --deep --strict "$APP_PATH"
 
 echo "==> 打包 zip / dmg …"
 ( cd "$STAGE" && ditto -c -k --keepParent "$APP_NAME.app" "$DIST_DIR/$APP_NAME.zip" )
-hdiutil create -volname "$APP_NAME" -srcfolder "$APP_PATH" -ov -format UDZO "$DIST_DIR/$APP_NAME.dmg" >/dev/null
+
+DMG_STAGE="$DIST_DIR/dmg-stage"
+DMG_RW="$DIST_DIR/$APP_NAME-rw.dmg"
+rm -rf "$DMG_STAGE" "$DMG_RW"
+mkdir -p "$DMG_STAGE/.background"
+cp -R "$APP_PATH" "$DMG_STAGE/$APP_NAME.app"
+ln -s /Applications "$DMG_STAGE/Applications"
+if [ -f "packaging/dmg-background.png" ]; then
+    cp "packaging/dmg-background.png" "$DMG_STAGE/.background/background.png"
+fi
+
+# 先用可读写镜像挂载，尽可能让 Finder 记住背景与图标位置；无图形会话/无自动化权限时保持普通可拖拽 DMG。
+hdiutil create -volname "$APP_NAME" -srcfolder "$DMG_STAGE" -ov -format UDRW "$DMG_RW" >/dev/null
+DMG_MOUNT="$(mktemp -d /tmp/deskpet-dmg.XXXXXX)"
+if hdiutil attach -nobrowse -readwrite -mountpoint "$DMG_MOUNT" "$DMG_RW" >/dev/null 2>&1; then
+    /usr/bin/perl -e 'alarm 12; exec @ARGV' /usr/bin/osascript <<'APPLESCRIPT' >/dev/null 2>&1 || true
+tell application "Finder"
+  tell disk "DeskPet"
+    open
+    delay 1
+    set current view of container window to icon view
+    set toolbar visible of container window to false
+    set statusbar visible of container window to false
+    set viewOptions to the icon view options of container window
+    set arrangement of viewOptions to not arranged
+    set icon size of viewOptions to 96
+    if exists file ".background:background.png" then
+      set background picture of viewOptions to file ".background:background.png"
+    end if
+    set bounds of container window to {100, 100, 700, 500}
+    set position of item "DeskPet.app" of container window to {150, 200}
+    set position of item "Applications" of container window to {450, 200}
+    close
+    open
+    update without registering applications
+    delay 1
+    close
+  end tell
+end tell
+APPLESCRIPT
+    hdiutil detach "$DMG_MOUNT" >/dev/null 2>&1 || hdiutil detach -force "$DMG_MOUNT" >/dev/null 2>&1 || true
+else
+    rmdir "$DMG_MOUNT" 2>/dev/null || true
+fi
+hdiutil convert "$DMG_RW" -format UDZO -imagekey zlib-level=9 -o "$DIST_DIR/$APP_NAME.dmg" >/dev/null
+rm -rf "$DMG_STAGE" "$DMG_RW" "$DMG_MOUNT"
 
 echo "    架构: $(lipo -archs "$APP_PATH/Contents/MacOS/$APP_NAME")"
 rm -rf "$STAGE"

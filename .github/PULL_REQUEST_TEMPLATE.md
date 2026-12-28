@@ -1,28 +1,22 @@
-## What does this PR do?
+## Summary
 
-<!-- Briefly describe what changed and why. Link related issues, e.g. "Closes #12". -->
+<!-- What changed, and why? Link related issues with "Closes #". -->
 
-## Type of change
+## How it was verified
 
-- [ ] New feature (feat)
-- [ ] Bug fix (fix)
-- [ ] Refactor / cleanup (refactor)
-- [ ] Documentation (docs)
-- [ ] Build / CI / scripts (chore, ci)
+- [ ] `./build.sh` succeeds locally (or CI Build is green)
+- [ ] Unit tests added/updated when logic changed (`./DeskPetTests/DeskPetTests.swift`)
+- [ ] Interaction/rendering checked on macOS (describe any manual checks)
+- [ ] `./package.sh` succeeds when packaging or release files changed
+- [ ] Docs/CHANGELOG/website updated when behavior or user-facing copy changed
 
-## How to verify
+## Screenshots or GIFs
 
-<!-- Steps a reviewer can follow, e.g. ./build.sh, launch build/DeskPet.app, try these menu actions, and see this result. -->
+<!-- If UI or visual behavior changed, attach real DeskPet renders/screenshots (not mockups). -->
 
-1.
-2.
+## Project guardrails
 
-## Checklist
-
-- [ ] `./build.sh` succeeds locally and the app launches
-- [ ] No third-party dependencies added (DeskPet stays pure Swift + AppKit)
-- [ ] No new network requests, file reads, or permission requests
-- [ ] No personal or company information in code, comments, or assets
-- [ ] Updated `README.md` / `README.zh-CN.md` when behavior or UI changed
-- [ ] Considered compatibility with existing saved preferences (position / size / mood)
-- [ ] Attached before/after screenshots for visual changes
+- [ ] macOS-only native Swift + AppKit; no third-party dependencies, no network code, no analytics
+- [ ] No new automatic file access or global keyboard/mouse monitoring; any new permission is opt-in and default off
+- [ ] No private/company information or third-party copyrighted character art
+- [ ] Existing `main` remains backwards compatible for preferences and saved custom-image libraries (or migration is documented/tested)

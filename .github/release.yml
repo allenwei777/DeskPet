@@ -1,0 +1,22 @@
+changelog:
+  categories:
+    - title: Features
+      labels:
+        - enhancement
+        - feature
+    - title: Bug fixes
+      labels:
+        - bug
+        - fix
+    - title: Documentation & website
+      labels:
+        - documentation
+        - docs
+        - website
+    - title: Accessibility & privacy
+      labels:
+        - accessibility
+        - privacy
+    - title: Other changes
+      labels:
+        - "*"
