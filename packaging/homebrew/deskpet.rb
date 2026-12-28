@@ -1,6 +1,6 @@
 cask "deskpet" do
-  version "0.8.0"
-  sha256 "1a0a252cee09ab2e2b0adac0c4677c21699ab5cb67469f22f6f7847ff398c87c"
+  version "0.9.0"
+  sha256 "05beb89d556af695a0c1aaa8e9409cd61f6d6f5f7ae3b44ac2935dd92bce77f3"
 
   url "https://github.com/allenwei777/DeskPet/releases/download/v#{version}/DeskPet.dmg"
   name "DeskPet"
