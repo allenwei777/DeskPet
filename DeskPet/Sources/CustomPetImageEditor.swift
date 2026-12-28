@@ -13,6 +13,9 @@ final class CustomPetPreviewView: NSView {
     var image: NSImage? {
         didSet { needsDisplay = true }
     }
+    var isAnimated = false {
+        didSet { needsDisplay = true }
+    }
     var placeholder = "" {
         didSet { needsDisplay = true }
     }
@@ -98,6 +101,22 @@ final class CustomPetPreviewView: NSView {
         let dot = NSBezierPath(ovalIn: NSRect(x: outer.minX + 9, y: outer.maxY - 16, width: 7, height: 7))
         color(for: mood).setFill()
         dot.fill()
+
+        if isAnimated {
+            let badgeRect = NSRect(x: outer.maxX - 34, y: outer.maxY - 20, width: 27, height: 13)
+            NSColor.controlAccentColor.setFill()
+            NSBezierPath(roundedRect: badgeRect, xRadius: 4, yRadius: 4).fill()
+            let badgeStyle = NSMutableParagraphStyle()
+            badgeStyle.alignment = .center
+            let badgeAttrs: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: 8, weight: .bold),
+                .foregroundColor: NSColor.white,
+                .paragraphStyle: badgeStyle,
+            ]
+            NSAttributedString(string: "GIF", attributes: badgeAttrs).draw(
+                in: NSRect(x: badgeRect.minX, y: badgeRect.minY + 1, width: badgeRect.width, height: 11)
+            )
+        }
 
         let style = NSMutableParagraphStyle()
         style.alignment = .center
@@ -187,6 +206,22 @@ final class CustomPetLibraryItemView: NSView {
             NSColor.controlAccentColor.setStroke()
             highlight.lineWidth = 2
             highlight.stroke()
+        }
+
+        if item.isAnimated {
+            let badgeRect = NSRect(x: bounds.maxX - 31, y: bounds.maxY - 20, width: 24, height: 13)
+            NSColor.controlAccentColor.withAlphaComponent(0.92).setFill()
+            NSBezierPath(roundedRect: badgeRect, xRadius: 4, yRadius: 4).fill()
+            let style = NSMutableParagraphStyle()
+            style.alignment = .center
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: 8, weight: .bold),
+                .foregroundColor: NSColor.white,
+                .paragraphStyle: style,
+            ]
+            NSAttributedString(string: "GIF", attributes: attrs).draw(
+                in: NSRect(x: badgeRect.minX, y: badgeRect.minY + 1, width: badgeRect.width, height: 11)
+            )
         }
 
         // 已分配情绪的小色点，方便看出这张图复用了哪些心情
@@ -513,6 +548,7 @@ final class CustomPetImageManagerView: NSView {
             guard let preview = previewViews[mood] else { continue }
             let item = assignedItem(for: mood)
             preview.image = item?.image
+            preview.isAnimated = item?.isAnimated ?? false
             preview.isActive = mood == activeMood
             preview.setAccessibilityValue(item == nil
                 ? t.customImageEditorBuiltInPlaceholder
@@ -644,17 +680,18 @@ final class CustomPetImageManagerView: NSView {
         var skipped = 0
         var newItems: [CustomPetImageLibraryItem] = []
         for url in urls {
-            guard let data = CustomPetImageStore.normalizedPNGData(from: url),
-                  let image = NSImage(data: data) else {
+            guard let imported = CustomPetImageStore.importImage(from: url) else {
                 skipped += 1
                 continue
             }
-            if state.items.contains(where: { $0.data == data }) ||
-                newItems.contains(where: { $0.data == data }) {
+            if state.items.contains(where: { $0.data == imported.data }) ||
+                newItems.contains(where: { $0.data == imported.data }) {
                 continue
             }
             let id = "img-\(UUID().uuidString.lowercased())"
-            newItems.append(CustomPetImageLibraryItem(id: id, data: data, image: image))
+            newItems.append(CustomPetImageLibraryItem(id: id, data: imported.data, image: imported.image,
+                                                      animation: imported.animation,
+                                                      fileExtension: imported.fileExtension))
         }
         guard !newItems.isEmpty else {
             if skipped > 0 {

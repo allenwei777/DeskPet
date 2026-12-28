@@ -1,5 +1,7 @@
 import XCTest
 import AppKit
+import ImageIO
+import UniformTypeIdentifiers
 @testable import DeskPet
 
 final class MoodTests: XCTestCase {
@@ -877,6 +879,10 @@ final class LocalizationTests: XCTestCase {
 
         XCTAssertEqual(zh.moodTitle(.calm), "平和")
         XCTAssertEqual(en.moodTitle(.calm), "Calm")
+        XCTAssertEqual(zh.settingsGazeFollow, "鼠标靠近时眼神跟随")
+        XCTAssertEqual(en.settingsGazeFollow, "Eyes follow cursor nearby")
+        XCTAssertFalse(zh.settingsGazeNote.isEmpty)
+        XCTAssertFalse(en.settingsGazeNote.isEmpty)
         XCTAssertEqual(zh.quit, "退出")
         XCTAssertEqual(en.quit, "Quit")
         XCTAssertEqual(zh.edgeClimbing, "去散步")
@@ -1811,5 +1817,219 @@ final class SystemNotificationPrefsTests: XCTestCase {
         SystemNotificationPrefs.saveEnabled(false, to: defaults)
         XCTAssertFalse(SystemNotificationPrefs.loadEnabled(from: defaults))
         XCTAssertEqual(SystemNotificationPrefs.enabledKey, "deskpet.notifications.enabled")
+    }
+}
+
+// MARK: - 低权限生命感反馈
+
+final class PetPresenceTests: XCTestCase {
+    func testGazeTargetPointsTowardNearbyCursorAndClamps() {
+        let center = NSPoint(x: 100, y: 100)
+        let right = PetPresence.gazeTarget(mouse: NSPoint(x: 100 + 300, y: 100), petCenter: center, scale: 1, rotation: 0)
+        XCTAssertEqual(right.x, 1, accuracy: 1e-6)
+        XCTAssertEqual(right.y, 0, accuracy: 1e-6)
+
+        let near = PetPresence.gazeTarget(mouse: NSPoint(x: 100 + 105, y: 100 + 105), petCenter: center, scale: 1, rotation: 0)
+        XCTAssertGreaterThan(near.x, 0.4)
+        XCTAssertGreaterThan(near.y, 0.4)
+    }
+
+    func testGazeTargetIgnoresDeadZoneAndFarCursor() {
+        let center = NSPoint(x: 100, y: 100)
+        XCTAssertEqual(PetPresence.gazeTarget(mouse: NSPoint(x: 105, y: 100), petCenter: center, scale: 1, rotation: 0), .zero)
+        let far = PetPresence.gazeTarget(mouse: NSPoint(x: 100 + PetPresence.noticeDistance + 20, y: 100),
+                                         petCenter: center, scale: 1, rotation: 0)
+        XCTAssertEqual(far, .zero)
+    }
+
+    func testGazeTargetAccountsForRotatedSeatedPet() {
+        let center = NSPoint(x: 100, y: 100)
+        let local = PetPresence.gazeTarget(mouse: NSPoint(x: 100 + 300, y: 100),
+                                           petCenter: center, scale: 1, rotation: .pi / 2)
+        XCTAssertEqual(local.x, 0, accuracy: 1e-6)
+        XCTAssertEqual(local.y, -1, accuracy: 1e-6, "pet rotated +90° should see a screen-right cursor as local down")
+    }
+
+    func testGazeSmoothingMovesPartwayAndConverges() {
+        let current = GazeDirection.zero
+        let target = GazeDirection(x: 1, y: 0)
+        XCTAssertEqual(PetPresence.smoothGaze(current: current, target: target, dt: 0), current)
+        let step = PetPresence.smoothGaze(current: current, target: target, dt: 0.05)
+        XCTAssertGreaterThan(step.x, 0.2)
+        XCTAssertLessThan(step.x, 0.95)
+        var value = current
+        for _ in 0..<120 {
+            value = PetPresence.smoothGaze(current: value, target: target, dt: 1.0 / 30.0)
+        }
+        XCTAssertEqual(value.x, 1, accuracy: 0.01)
+    }
+
+    func testPatWiggleAndFocusAnticipationStartEndAtRest() {
+        let patStart = PetPresence.patWiggle(progress: 0)
+        let patEnd = PetPresence.patWiggle(progress: 1)
+        XCTAssertEqual(patStart.rotation, 0, accuracy: 1e-6)
+        XCTAssertEqual(patStart.scaleX, 1, accuracy: 1e-6)
+        XCTAssertEqual(patEnd.rotation, 0, accuracy: 1e-6)
+        XCTAssertEqual(patEnd.scaleX, 1, accuracy: 1e-6)
+        let patMid = PetPresence.patWiggle(progress: 0.25)
+        XCTAssertGreaterThan(abs(patMid.rotation), 0.01)
+        XCTAssertGreaterThan(patMid.scaleX, 1)
+
+        let focusStart = PetPresence.focusAnticipation(progress: 0)
+        let focusEnd = PetPresence.focusAnticipation(progress: 1)
+        XCTAssertEqual(focusStart.scaleX, 1, accuracy: 1e-6)
+        XCTAssertEqual(focusEnd.scaleX, 1, accuracy: 1e-6)
+        let focusMid = PetPresence.focusAnticipation(progress: 0.25)
+        XCTAssertGreaterThan(focusMid.scaleX, 1)
+        XCTAssertLessThan(focusMid.scaleY, 1)
+    }
+
+    func testGazeFollowPreferenceDefaultsOnAndPersists() {
+        let key = "deskpet.window.gazeFollow"
+        let defaults = UserDefaults.standard
+        let hadValue = defaults.object(forKey: key) != nil
+        let oldValue = defaults.bool(forKey: key)
+        defer {
+            if hadValue { defaults.set(oldValue, forKey: key) } else { defaults.removeObject(forKey: key) }
+        }
+        defaults.removeObject(forKey: key)
+        XCTAssertTrue(WindowPrefs.loadGazeFollow())
+        WindowPrefs.saveGazeFollow(false)
+        XCTAssertFalse(WindowPrefs.loadGazeFollow())
+        XCTAssertTrue(WindowPrefs.loadGazeFollow() == false)
+    }
+}
+
+
+// MARK: - 自定义动图（GIF / APNG）
+
+final class CustomPetAnimationTests: XCTestCase {
+    private func makeFrame(rect: CGRect, color: CGColor) -> CGImage {
+        let width = 100, height = 100
+        let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                            space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.clear(CGRect(x: 0, y: 0, width: width, height: height))
+        ctx.setFillColor(color)
+        ctx.fill(rect)
+        return ctx.makeImage()!
+    }
+
+    private func makeAnimatedData(type: UTType, ext: String, delay: Double = 0.12) -> Data? {
+        let frame1 = makeFrame(rect: CGRect(x: 20, y: 20, width: 60, height: 60),
+                               color: CGColor(red: 1, green: 0.2, blue: 0.2, alpha: 1))
+        let frame2 = makeFrame(rect: CGRect(x: 30, y: 30, width: 40, height: 40),
+                               color: CGColor(red: 0.2, green: 0.6, blue: 1, alpha: 1))
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data, type.identifier as CFString, 2, nil) else { return nil }
+        let options: [CFString: Any]
+        if ext == "gif" {
+            options = [kCGImagePropertyGIFDictionary: [
+                kCGImagePropertyGIFDelayTime: delay,
+                kCGImagePropertyGIFUnclampedDelayTime: delay,
+                kCGImagePropertyGIFLoopCount: 0,
+            ]]
+        } else {
+            options = [kCGImagePropertyPNGDictionary: [
+                kCGImagePropertyAPNGDelayTime: delay,
+                kCGImagePropertyAPNGUnclampedDelayTime: delay,
+                kCGImagePropertyAPNGLoopCount: 0,
+            ]]
+        }
+        CGImageDestinationAddImage(dest, frame1, options as CFDictionary)
+        CGImageDestinationAddImage(dest, frame2, options as CFDictionary)
+        guard CGImageDestinationFinalize(dest) else { return nil }
+        return data as Data
+    }
+
+    private func verifyAnimation(ext: String, type: UTType) {
+        guard let data = makeAnimatedData(type: type, ext: ext) else {
+            return XCTFail("failed to generate \(ext) sample")
+        }
+        guard let animation = CustomPetAnimationLoader.load(data: data, fileExtension: ext) else {
+            return XCTFail("failed to decode \(ext) animation")
+        }
+        XCTAssertEqual(animation.frames.count, 2)
+        XCTAssertEqual(animation.frames[0].duration, 0.12, accuracy: 0.03)
+        XCTAssertLessThan(animation.trimmedSize.width, 100, "transparent margin should be trimmed")
+        XCTAssertGreaterThan(animation.trimmedSize.width, 50)
+        XCTAssertEqual(animation.frameIndex(at: 0), 0)
+        XCTAssertEqual(animation.frameIndex(at: 0.13), 1)
+        XCTAssertEqual(animation.frameIndex(at: 0.25), 0, "animation loops back to first frame")
+    }
+
+    func testGIFAnimationDecodeTrimDelayAndLoop() {
+        verifyAnimation(ext: "gif", type: .gif)
+    }
+
+    func testAPNGAnimationDecodeTrimDelayAndLoop() {
+        verifyAnimation(ext: "png", type: .png)
+    }
+
+    func testAnimatedImportPersistReloadAndAssets() throws {
+        let workDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("deskpet-anim-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: workDir) }
+
+        guard let gifData = makeAnimatedData(type: .gif, ext: "gif") else {
+            return XCTFail("failed to generate gif sample")
+        }
+        let sourceURL = workDir.appendingPathComponent("pet.gif")
+        try gifData.write(to: sourceURL)
+
+        guard let imported = CustomPetImageStore.importImage(from: sourceURL) else {
+            return XCTFail("importImage returned nil for animated GIF")
+        }
+        XCTAssertEqual(imported.fileExtension, "gif")
+        XCTAssertEqual(imported.animation?.frames.count, 2)
+        XCTAssertFalse(imported.data.isEmpty)
+
+        let item = CustomPetImageLibraryItem(id: "anim-1", data: imported.data, image: imported.image,
+                                             animation: imported.animation, fileExtension: imported.fileExtension)
+        let storeDir = workDir.appendingPathComponent("store", isDirectory: true)
+        XCTAssertTrue(CustomPetImageStore.addItems([item], in: storeDir))
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: CustomPetImageStore.itemURL(id: "anim-1", in: storeDir, fileExtension: "gif").path))
+        XCTAssertTrue(CustomPetImageStore.saveLibrary(
+            CustomPetImageLibrary(items: [item], assignments: [.happy: "anim-1"]), in: storeDir))
+
+        let loaded = CustomPetImageStore.loadLibrary(in: storeDir)
+        XCTAssertEqual(loaded.items.count, 1)
+        XCTAssertTrue(loaded.items[0].isAnimated)
+        XCTAssertEqual(loaded.items[0].animation?.frames.count, 2)
+        let assets = CustomPetImageStore.loadSavedAssets(in: storeDir)
+        XCTAssertEqual(assets.animations[.happy]?.frames.count, 2)
+        XCTAssertNotNil(assets.images[.happy])
+    }
+
+    func testStaticPNGImportStillUsesStaticPNGPath() throws {
+        let workDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("deskpet-static-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: workDir) }
+        let cg = makeFrame(rect: CGRect(x: 10, y: 10, width: 40, height: 30),
+                           color: CGColor(red: 0.2, green: 1, blue: 0.3, alpha: 1))
+        let data = NSMutableData()
+        let dest = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(dest, cg, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(dest))
+        let url = workDir.appendingPathComponent("static.png")
+        try (data as Data).write(to: url)
+        let imported = CustomPetImageStore.importImage(from: url)
+        XCTAssertNotNil(imported)
+        XCTAssertNil(imported?.animation)
+        XCTAssertEqual(imported?.fileExtension, "png")
+    }
+
+    func testFrameIndexHandlesNegativeAndExactBoundaries() {
+        let frame1 = CustomPetAnimation.Frame(image: NSImage(size: NSSize(width: 10, height: 10)), duration: 0.5)
+        let frame2 = CustomPetAnimation.Frame(image: NSImage(size: NSSize(width: 10, height: 10)), duration: 0.5)
+        let animation = CustomPetAnimation(frames: [frame1, frame2])
+        XCTAssertEqual(animation.totalDuration, 1.0, accuracy: 0.001)
+        XCTAssertEqual(animation.frameIndex(at: -0.1), 1)
+        XCTAssertEqual(animation.frameIndex(at: 0.0), 0)
+        XCTAssertEqual(animation.frameIndex(at: 0.5), 1)
+        XCTAssertEqual(animation.frameIndex(at: 1.0), 0)
     }
 }

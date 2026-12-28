@@ -237,6 +237,7 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
     // Page 2: 桌面行为
     private var edgeSittingSwitch: NSSwitch?
     private var edgeClimbingSwitch: NSSwitch?
+    private var gazeFollowSwitch: NSSwitch?
     private var crawlSpeedPopUp: NSPopUpButton?
     private var napSwitch: NSSwitch?
     private var napDelayPopUp: NSPopUpButton?
@@ -484,6 +485,7 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
 
         edgeSittingSwitch?.state = snapshot.edgeSittingEnabled ? .on : .off
         edgeClimbingSwitch?.state = snapshot.edgeClimbingEnabled ? .on : .off
+        gazeFollowSwitch?.state = WindowPrefs.loadGazeFollow() ? .on : .off
         let speeds = WindowPrefs.crawlSpeedPresets.map { $0.multiplier }
         crawlSpeedPopUp?.selectItem(at: closestIndex(to: snapshot.crawlSpeedMultiplier, in: speeds))
         napSwitch?.state = snapshot.napEnabled ? .on : .off
@@ -749,8 +751,15 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         edgeCard.addSubview(speed)
         crawlSpeedPopUp = speed
 
-        addSectionHeader(t.settingsSectionNap, y: 188, to: page)
-        let napCard = addCard(y: 210, height: 88, separatorYs: [44], to: page)
+        addSectionHeader(t.settingsSectionPresence, y: 188, to: page)
+        let presenceCard = addCard(y: 210, height: 76, separatorYs: [], to: page)
+        addRowLabel(t.settingsGazeFollow, y: 10, to: presenceCard)
+        gazeFollowSwitch = makeSwitch(x: 434, y: 8, action: #selector(gazeFollowSwitchChanged(_:)))
+        presenceCard.addSubview(gazeFollowSwitch!)
+        _ = addWrappingCaption(t.settingsGazeNote, y: 36, height: 34, to: presenceCard)
+
+        addSectionHeader(t.settingsSectionNap, y: 306, to: page)
+        let napCard = addCard(y: 328, height: 88, separatorYs: [44], to: page)
 
         addRowLabel(t.napEnable, y: 12, to: napCard)
         napSwitch = makeSwitch(x: 434, y: 10, action: #selector(napSwitchChanged(_:)))
@@ -917,6 +926,11 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
 
     @objc private func edgeClimbingSwitchChanged(_ sender: NSSwitch) {
         delegate?.settingsSetEdgeClimbing(sender.state == .on)
+        refresh()
+    }
+
+    @objc private func gazeFollowSwitchChanged(_ sender: NSSwitch) {
+        WindowPrefs.saveGazeFollow(sender.state == .on)
         refresh()
     }
 

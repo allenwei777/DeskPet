@@ -207,8 +207,8 @@ struct Strings {
     var useBuiltInCat: String { pick("恢复默认猫咪", "Use Built-in Cat") }
     var customImagePanelTitle: String { pick("添加宠物图片", "Add Pet Images") }
     var customImagePanelMessage: String {
-        pick("选中的图片会复制到本机应用数据目录，仅用于显示桌面宠物。",
-             "Selected images are copied to local app data and used only to display your desktop pet.")
+        pick("支持 PNG/JPEG 等静态图和 GIF/APNG 动图；选中的图片会复制到本机应用数据目录，仅用于显示桌面宠物。",
+             "Supports static PNG/JPEG and animated GIF/APNG files; selected images are copied to local app data and used only to display your desktop pet.")
     }
     var customImagePanelPrompt: String { pick("添加", "Add") }
     var customImageEditorTitle: String { pick("自定义宠物图片", "Custom Pet Images") }
@@ -227,8 +227,8 @@ struct Strings {
     }
     var customImageEditorAddButton: String { pick("添加图片…", "Add Images…") }
     var customImageEditorLibraryHint: String {
-        pick("点击图片设为当前情绪的图片，右键可设为任意情绪；添加图片会立即保存到图库，情绪分配点「保存更改」后生效。",
-             "Click an image to set it for the current mood, or right-click to assign it to any mood. Added images are saved immediately; mood assignments take effect when you click Save Changes.")
+        pick("点击图片设为当前情绪的图片，右键可设为任意情绪；支持静态图和 GIF/APNG 动图（GIF 标记），添加图片会立即保存到图库，情绪分配点「保存更改」后生效。",
+             "Click an image to set it for the current mood, or right-click to assign it to any mood. Static images and GIF/APNG animations (GIF badge) are supported. Added images are saved immediately; mood assignments take effect when you click Save Changes.")
     }
     var customImageEditorEmptyLibrary: String {
         pick("还没有图片，点「添加图片…」可一次选择多张图片。",
@@ -436,6 +436,12 @@ struct Strings {
     var settingsSectionMood: String { pick("心情", "Mood") }
     var settingsSectionAppearance: String { pick("外观", "Appearance") }
     var settingsSectionEdge: String { pick("屏幕边缘", "Screen Edges") }
+    var settingsSectionPresence: String { pick("互动", "Interaction") }
+    var settingsGazeFollow: String { pick("鼠标靠近时眼神跟随", "Eyes follow cursor nearby") }
+    var settingsGazeNote: String {
+        pick("只在本机读取鼠标位置用于视线，不监听输入、不记录、不上报，也不需要额外系统权限。",
+             "Reads pointer position locally only for gaze. No input monitoring, logging, upload, or extra permission.")
+    }
     var settingsSectionNap: String { pick("空闲打盹", "Doze When Idle") }
     var settingsSectionPomodoro: String { pick("番茄钟", "Pomodoro") }
     var settingsSectionSitting: String { pick("久坐提醒", "Sitting Reminder") }

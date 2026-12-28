@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Website & download
+  - name: Website and download
     url: https://allenwei777.github.io/DeskPet/
-    about: Install instructions, privacy details, and the latest release download.
-  - name: Latest release
-    url: https://github.com/allenwei777/DeskPet/releases/latest
-    about: Download DeskPet.dmg or DeskPet.zip.
+    about: Read the feature overview, privacy boundary, sample pack, and latest download links.
+  - name: Security or privacy concern
+    url: https://github.com/allenwei777/DeskPet/security/advisories/new
+    about: Please report suspected security/privacy issues privately instead of opening a public issue.
