@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DeskPet · 住在 Mac 桌面上的小猫</title>
-<meta name="description" content="DeskPet 是一只住在 macOS 桌面上的小猫：透明置顶、随便拖到任何角落、可贴靠四边去散步、五档大小与情绪、中英双语、五套毛色、五种情绪自定义图片、番茄钟与久坐提醒、空闲打盹，并配备 macOS 系统设置风格的六分区设置窗口（可拖动调高度）；支持系统减弱动态效果与 VoiceOver。纯原生 Swift 手绘，不联网、不主动读文件，默认不申请系统权限（可选的系统通知仅在主动开启时请求）。开源免费下载。">
+<meta name="description" content="DeskPet 是一只住在 macOS 桌面上的原生小猫：不联网、不监听全局键鼠、默认零权限，安装包不到 2 MB。透明置顶、贴边坐、顺时针去散步、鼠标靠近眼神跟随、摸摸头轻晃、番茄钟开工蓄力；支持静态图与 GIF/APNG 动图自定义、macOS 系统设置风格侧栏窗口、可选系统通知、中英双语与五套毛色。纯 Swift + AppKit 手绘，开源免费下载。">
 <meta property="og:title" content="DeskPet · 住在 Mac 桌面上的小猫">
-<meta property="og:description" content="透明置顶、随便拖、贴边坐与去散步、五档情绪、中英双语、五套毛色、自定义图片图库、番茄钟与久坐提醒、macOS 风格设置窗口与可选系统通知。纯原生 Swift 手绘，开源免费。">
+<meta property="og:description" content="会看鼠标、陪你专注、不联网、默认零权限的原生 macOS 桌面小猫。支持贴边去散步、GIF/APNG 自定义宠物、番茄钟、久坐提醒和 macOS 风格设置窗口；纯 Swift + AppKit，开源免费。">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M20 42 L28 12 L44 32 Z' fill='%23FFF7ED' stroke='%234A3333' stroke-width='4'/%3E%3Cpath d='M80 42 L72 12 L56 32 Z' fill='%23FFF7ED' stroke='%234A3333' stroke-width='4'/%3E%3Cellipse cx='50' cy='58' rx='34' ry='30' fill='%23FFF7ED' stroke='%234A3333' stroke-width='4'/%3E%3Ccircle cx='38' cy='55' r='3.5' fill='%232A211F'/%3E%3Ccircle cx='62' cy='55' r='3.5' fill='%232A211F'/%3E%3Cpath d='M44 66 Q50 72 56 66' fill='none' stroke='%234A3333' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
@@ -205,28 +205,29 @@ footer .foot-line{margin:4px 0}
 <section class="hero">
   <div class="container hero-grid">
     <div>
-      <div class="eyebrow">🐱 macOS 桌面宠物 · 开源免费</div>
-      <h1>一只住在你桌面上、<br><em>随你摆布</em>的小猫</h1>
-      <p class="hero-sub">透明置顶、不抢焦点，想拖到哪就放到哪。贴边坐、顺时针去散步，五档大小与情绪，支持中英双语、五套毛色、五种情绪自定义图片、番茄钟与久坐提醒、空闲打盹；还有一个像 macOS 系统设置的侧栏设置窗口，连可选系统通知都一并收好。</p>
+      <div class="eyebrow">🐱 macOS 原生桌面宠物 · 开源免费 · 不联网 · 默认零权限</div>
+      <h1>一只会看鼠标、<br><em>陪你专注</em>的桌面小猫</h1>
+      <p class="hero-sub">不联网、不监听全局键鼠、默认不申请任何系统权限，安装包不到 2 MB。会贴边坐、顺时针去散步，鼠标靠近时会看向你，被摸会晃、番茄钟开工前会蓄力；还能给五种心情分别换静态图或 GIF / APNG 动图，并收进一个像 macOS 系统设置的侧栏窗口。</p>
       <div class="tags">
         <span class="tag">🔒 不联网</span>
         <span class="tag">📁 不主动读文件</span>
         <span class="tag">🛡 默认零权限</span>
-        <span class="tag">📦 不到 200 KB</span>
+        <span class="tag">📦 不到 2 MB</span>
         <span class="tag">🧩 无第三方依赖</span>
+        <span class="tag">👀 眼神跟随</span>
+        <span class="tag">🍅 番茄钟 / 久坐</span>
+        <span class="tag">🖼 GIF / APNG 自定义</span>
+        <span class="tag">⚙️ 设置窗口</span>
         <span class="tag">🌐 中英双语</span>
         <span class="tag">🎨 五套毛色</span>
-        <span class="tag">😴 空闲打盹</span>
         <span class="tag">♿ 无障碍支持</span>
-        <span class="tag">🖼 自定义图片</span>
-        <span class="tag">⚙️ 设置窗口</span>
-        <span class="tag">🔔 可选系统通知</span>
       </div>
       <div class="hero-actions">
         <a class="btn btn-primary" href="https://github.com/allenwei777/DeskPet/releases/latest" target="_blank" rel="noopener">⬇ 下载 macOS 版</a>
+        <a class="btn btn-ghost" href="#sample-pack">先看示例宠物包</a>
         <a class="btn btn-ghost" href="https://github.com/allenwei777/DeskPet" target="_blank" rel="noopener">查看源码</a>
       </div>
-      <div class="hero-note">支持 Apple Silicon 与 Intel，macOS 13.0 及以上。</div>
+      <div class="hero-note">支持 Apple Silicon 与 Intel，macOS 13.0 及以上；不联网、不监听全局键鼠。</div>
     </div>
     <div class="stage" id="heroStage" title="点一下小猫试试">
       <div class="stage-bg"></div>
@@ -235,6 +236,23 @@ footer .foot-line{margin:4px 0}
         <span data-cat="happy"></span>
       </div>
       <div class="stage-hint">👆 点一下小猫，摸摸它</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 真实渲染演示 ===== -->
+<section class="section" id="showcase">
+  <div class="container">
+    <div class="section-head">
+      <div class="kicker">In action</div>
+      <h2>先看它动起来的样子</h2>
+      <p>全部来自 DeskPet 的真实 AppKit 渲染：鼠标靠近时眼神跟随、摸摸头轻晃回弹、番茄钟开工蓄力，以及换上你上传的 GIF 动图宠物。</p>
+    </div>
+    <div class="showcase">
+      <figure class="showcase-item wide">
+        <img src="assets/presence.gif" alt="DeskPet 真实渲染演示：鼠标靠近眼神跟随、摸摸头轻晃、番茄钟开工蓄力、自定义 GIF 动图" loading="lazy">
+        <figcaption>低权限生命感互动（只在本机读取鼠标位置，不监听全局输入、不申请系统权限）、点击反馈、番茄钟开工蓄力，以及 GIF/APNG 自定义宠物。</figcaption>
+      </figure>
     </div>
   </div>
 </section>
@@ -252,6 +270,11 @@ footer .foot-line{margin:4px 0}
         <div class="feature-icon">🖱</div>
         <h3>随便拖，记住位置</h3>
         <p>按住小猫拖到屏幕任何角落，松手就放在那里，下次打开还在原位。</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">👀</div>
+        <h3>低权限生命感互动</h3>
+        <p>鼠标靠近时眼睛和脸轻轻转向你；摸摸头会轻晃回弹，拖动时身体轻轻提气，开始番茄钟前会做两下蓄力。只在本机读取鼠标位置，不监听全局键鼠、不需要辅助功能或输入监控权限，也不记录不上报；可在 <b>设置 → 桌面行为 → 互动</b> 关闭。</p>
       </div>
       <div class="feature">
         <div class="feature-icon">🧲</div>
@@ -535,7 +558,7 @@ footer .foot-line{margin:4px 0}
         </div>
         <div class="privacy-item">
           <div class="p-head"><span>🛡</span><span>默认不申请系统权限</span></div>
-          <p>不用摄像头、麦克风、通讯录、辅助功能、定位；macOS 通知权限仅在「通知」页主动开启系统通知时请求，默认关闭。</p>
+          <p>不用摄像头、麦克风、通讯录、辅助功能、输入监控、定位；眼神跟随只在鼠标靠近时本机临时读取指针坐标，不监听全局键鼠、不记录不上报。macOS 通知权限仅在「通知」页主动开启系统通知时请求，默认关闭。</p>
         </div>
         <div class="privacy-item">
           <div class="p-head"><span>📍</span><span>只写本机小文件</span></div>

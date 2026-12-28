@@ -8,11 +8,13 @@
 
 **English** · [简体中文](README.zh-CN.md) · [项目介绍页 / Website](https://allenwei777.github.io/DeskPet/)
 
-A tiny cat that lives on your macOS desktop. It is transparent, always on top, draggable anywhere, can optionally sit on — or slowly inch along — the edge of your screen, speaks English or Simplified Chinese, comes in five coat colors, can wear custom images you pick locally for each mood, respects macOS Reduce Motion, works with VoiceOver, and its mood changes with the day of the week.
+A tiny native macOS desktop cat that stays private by default: no network code, no global keyboard/mouse monitoring, no system permissions, and a small native Swift + AppKit app bundle. It is transparent, always on top, draggable anywhere, can sit on and walk clockwise around the edge of your screen, glances toward your cursor when it comes near, wiggles when petted, builds focus anticipation for a pomodoro, and can wear your own static or **GIF / APNG animated** images for each mood. It also ships a macOS System Settings–style sidebar window, optional system notifications, five coat colors, bilingual UI, Reduce Motion support, VoiceOver, and a mood that changes with the weekday.
 
-![DeskPet screenshot](docs/assets/screenshot.png)
+![DeskPet in action: eyes follow the cursor, pat wiggle, pomodoro anticipation, and a custom animated GIF pet](docs/assets/presence.gif)
 
-![DeskPet demo — the mood changes from Monday to Friday](docs/assets/demo.gif)
+*Real AppKit rendering of DeskPet: ① nearby cursor gaze ② pat wiggle ③ pomodoro start anticipation ④ custom GIF pet. Web preview is a static first frame; open the [website](https://allenwei777.github.io/DeskPet/) or README on GitHub to see it animate.*
+
+![macOS System Settings–style DeskPet settings window](docs/assets/settings-window.png)
 
 ![Chinese and English speech bubbles](docs/assets/i18n.png)
 
@@ -36,7 +38,7 @@ A tiny cat that lives on your macOS desktop. It is transparent, always on top, d
 - **Accessible by default**: honors the macOS **Reduce Motion** setting live (no relaunch needed) by disabling hops, breathing, crawl wriggle shape changes, corner tweens, settle bounce, decorative floating, gaze animation, pat wiggle, drag lift, and focus anticipation while keeping movement, snapping, crawling, bubbles, and menus intact; **VoiceOver** announces the pet with localized coat/mood/dozing state and a press action to pat it.
 - **Five moods**: Super Happy, Happy, Calm, Sad, Very Sad, each with its own face, motion, and speech bubbles.
 - **Weekly automatic mood** (on by default): the cat's mood follows the weekday, going from Monday's Very Sad to Friday's Super Happy.
-- **Purely native**: Swift + AppKit, the built-in cat is drawn entirely with `NSBezierPath`. No third-party dependencies, no XIB, no bundled image assets, less than 200 KB.
+- **Purely native**: Swift + AppKit, the built-in cat is drawn entirely with `NSBezierPath`. No third-party dependencies, no XIB, no bundled image assets; the app binary is around 550 KB and the universal DMG stays well under 2 MB.
 - **Private by design**: no network code, no automatic file access, no system permissions, and no global keyboard/mouse monitoring. When gaze follow is on it only samples the current pointer coordinates locally while the cursor is near the cat; it records nothing and uploads nothing. It reads only an image you explicitly pick and writes only its preferences plist plus that optional image copy.
 
 ## Install

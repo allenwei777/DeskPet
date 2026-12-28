@@ -2,15 +2,17 @@
 
 **简体中文** · [English](README.md) · [项目介绍页](https://allenwei777.github.io/DeskPet/)
 
-一个 macOS 桌面宠物：透明无边框、始终置顶、跨桌面空间、可拖拽、点击有反应，不占 Dock 图标。支持中英双语界面与五套毛色，可选坐在屏幕边缘、沿边缘蠕动攀爬，也可以用本地图片图库自由搭配五种情绪的自定义宠物；尊重系统「减弱动态效果」并支持 VoiceOver，情绪会随星期自动变化。
+一只住在 macOS 桌面上的原生小猫，默认把隐私放在第一位：不联网、不监听全局键鼠、不申请系统权限、安装包很小，纯 Swift + AppKit 实现。透明无边框、始终置顶、随便拖拽；可以贴边坐、顺时针去散步，鼠标靠近时会看向你，摸摸头会轻晃回弹，番茄钟开工前会蓄力；还支持五种情绪分别上传静态图或 **GIF / APNG 动图**。内置 macOS 系统设置风格侧栏窗口、可选系统通知、五套毛色、中英双语、减弱动态效果与 VoiceOver，情绪随星期自动变化。
 
-![DeskPet 截图](docs/assets/screenshot.png)
+![DeskPet 实拍：鼠标靠近眼神跟随、摸摸头轻晃、番茄钟开工蓄力、自定义 GIF 动图宠物](docs/assets/presence.gif)
 
-![DeskPet 演示 —— 周一至周五情绪自动切换](docs/assets/demo.gif)
+*DeskPet 真实 AppKit 渲染：① 鼠标靠近眼神跟随 ② 摸摸头轻晃回弹 ③ 番茄钟开工蓄力 ④ 自定义 GIF 动图。网页预览如只显示首帧，请到 [项目官网](https://allenwei777.github.io/DeskPet/) 或在 GitHub README 中查看动图。*
+
+![macOS 系统设置风格的 DeskPet 设置窗口](docs/assets/settings-window.png)
 
 ![中英文气泡界面](docs/assets/i18n.png)
 
-纯 Swift + AppKit 实现，无任何第三方依赖，全部内容用 `NSBezierPath` 程序绘制。
+纯 Swift + AppKit 实现，无任何第三方依赖，内置猫咪全部用 `NSBezierPath` 程序绘制；应用二进制约 550 KB，通用 DMG 安装包远小于 2 MB。
 
 ## 功能
 
