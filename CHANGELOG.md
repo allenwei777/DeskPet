@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- **Low-permission presence interactions**: the built-in cat gently turns its face/eyes toward nearby pointer coordinates (1–2 pt face shift, highlight offset, and subtle free-floating lean), adds a short squish-and-wiggle when petting, lifts slightly while dragging before the existing release bounce, and plays a two-beat anticipation squish plus a small hop when a pomodoro focus session starts or restarts. Gaze uses local `NSEvent.mouseLocation` sampling only while the pointer is within 340 pt of the pet — no global event monitors, no Accessibility/Input Monitoring permission, no recording or networking; toggle **Settings → Desktop → Interaction → Eyes follow cursor nearby** (on by default) and `deskpet.window.gazeFollow` persists it. All added motion is disabled when macOS Reduce Motion is on.
+- `PetPresence.swift` pure logic (`GazeDirection`, `PetPresence.gazeTarget`, `smoothGaze`, `patWiggle`, `focusAnticipation`); 6 new `PetPresenceTests` cover gaze direction/clamping/dead-zone/far-cursor/rotation, smoothing convergence, pat and focus curves, and preference persistence; suite is now 114 tests.
+
 ### Changed
 
 - **Settings window height & chrome**: removed the redundant icon/title/subtitle header card from every settings page; the window now supports vertical resizing by dragging its top/bottom edge (width locked at 760 pt, minimum height 500 pt), with pages and the embedded custom-image manager following the height.
