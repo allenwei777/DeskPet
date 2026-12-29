@@ -60,6 +60,12 @@ else
         -e "s/\$(PRODUCT_BUNDLE_IDENTIFIER)/$BUNDLE_ID/g" \
         -e "s/\$(DEVELOPMENT_LANGUAGE)/zh_CN/g" \
         DeskPet/Info.plist > "$APP_PATH/Contents/Info.plist"
+
+    # 内置示例宠物包资源（回退构建路径手动复制；Xcode 构建由 project.yml 的 resources 负责）
+    RES_DIR="$APP_PATH/Contents/Resources/SamplePacks/Mochi"
+    rm -rf "$RES_DIR"
+    mkdir -p "$RES_DIR"
+    cp docs/sample-packs/mochi/mochi-* "$RES_DIR/"
 fi
 
 # 本机可运行的临时签名（分发给别人前再单独做签名/公证）

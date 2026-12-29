@@ -12,7 +12,7 @@
 
 ![中英文气泡界面](docs/assets/i18n.png)
 
-纯 Swift + AppKit 实现，无任何第三方依赖，内置猫咪全部用 `NSBezierPath` 程序绘制；应用二进制约 550 KB，通用 DMG 安装包远小于 2 MB。
+纯 Swift + AppKit 实现，无任何第三方依赖，内置猫咪全部用 `NSBezierPath` 程序绘制；应用二进制约 550 KB，通用 DMG 安装包约 640 KB。唯一的图片资源是随应用离线内置的原创示例包「团子 Mochi」（约 200 KB），用于一键导入。
 
 ## 功能
 
@@ -81,7 +81,9 @@
 
 ![DeskPet 示例宠物包团子 Mochi：五种心情图片与 GIF 徽标](docs/assets/sample-pack.png)
 
-想马上体验自定义图片？可以直接下载原创的 **团子 Mochi** 示例包：[DeskPet-Mochi-Sample-Pack.zip](docs/sample-packs/DeskPet-Mochi-Sample-Pack.zip)（也可以单独查看 [文件列表与说明](docs/sample-packs/mochi/)）。里面有五张透明底心情 PNG 和一张原创挥爪弹跳 **GIF 动图**；素材由 [`scripts/generate-mochi-sample.swift`](scripts/generate-mochi-sample.swift) 生成，全部原创并和 DeskPet 一样按 MIT 许可发布。解压后打开 **设置 → 自定义图片 → 添加图片…** 一次选中六张图，按心情分配后点 **保存更改**；把 GIF 分配给想让它动起来的心情即可。
+想马上体验自定义图片？**团子 Mochi 示例包已经内置在应用里，不用联网下载**：打开 **设置 → 自定义图片**，点 **添加示例包**，应用会本地解码 6 张素材立即写入图库，并自动为还没分配图片的 5 个心情套用（超级快乐 / 平和 / 悲伤 / 非常悲伤用对应 PNG，快乐用挥爪 GIF），同时自动保存。重复点击不会重复添加；已有自定义分配不会被覆盖，只补未分配的心情；内置资源缺失时会报错且不改动现有状态，全程不发起任何网络请求。
+
+也可以继续下载同一套原创示例包 [DeskPet-Mochi-Sample-Pack.zip](docs/sample-packs/DeskPet-Mochi-Sample-Pack.zip)（或查看 [单独文件与说明](docs/sample-packs/mochi/)）用于分享或手动导入；内含五张透明底心情 PNG 和一张原创挥爪弹跳 **GIF 动图**，素材由 [`scripts/generate-mochi-sample.swift`](scripts/generate-mochi-sample.swift) 生成，全部原创并和 DeskPet 一样按 MIT 许可发布。
 
 ### 大小与位置
 
@@ -151,7 +153,7 @@
 ### 松手回弹与空闲降频
 
 - 拖拽松手且没有吸附到边缘时，围绕底部中心播放 0.28 秒压缩回弹，不改变窗口保存坐标；吸附贴边或开始蠕动时不播放回弹。
-- 跳跃、蠕动、眨眼、气泡淡出、庆祝或回弹期间动画保持 30fps；安静悬浮或打盹时降到 10fps。情绪衰减、蠕动位置落盘和气泡淡出都按真实时间累计，在两种帧率下节奏一致。
+- 跳跃、蠕动、眨眼、气泡淡出、庆祝或回弹期间动画保持 30fps；安静悬浮或打盹时降到 10fps。蠕动位置落盘和气泡淡出都按真实时间累计，在两种帧率下节奏一致。
 
 ### 无障碍与屏幕变化兼容
 
@@ -174,7 +176,7 @@
 | 悲伤 | 20~39 | 眼神黯淡无高光、嘴角下弯、一滴泪、腮红很淡 |
 | 非常悲伤 | 0~19 | 闭眼、两滴泪、哭丧嘴、无腮红、跳很低、呼吸很慢 |
 
-- 手动模式：点击/摸摸头 +6（0.35s 冷却）并重置衰减计时；无人互动每 2 分钟 -1
+- 手动模式：点击/摸摸头 +6（0.35s 冷却）；其余时间选定的情绪**保持不变**，不会随时间或跨天自动切换。可在 **设置 → 心情与外观 → 手动切换心情** 选择五档之一，选定后一直保持到你再次切换或通过摸摸头把情绪值加过档位线。
 - 每日自动情绪（默认开启）按星期决定当天档位：
 
 | 星期 | 档位 |
@@ -187,12 +189,12 @@
 | 周六 | 超级快乐 |
 | 周日 | 快乐 |
 
-- 自动模式下点击不改数值（仍会跳 + 冒气泡），衰减暂停；过零点自动切换到新一天档位并冒气泡
+- 自动模式下点击不改数值（仍会跳 + 冒气泡）；过零点自动切换到新一天档位并冒气泡。关闭「每日自动情绪」后会保持当前档位并彻底停止按星期切换；手动切换下拉框任意时刻只会勾选一个当前情绪。
 - **设置 → 心情与外观** 可取消「每日自动情绪（按星期）」切回手动模式，再勾上立刻回到当天档位；同页的「手动切换心情」五档按钮仅在关闭每日自动情绪后可用
 
 ### Homebrew Cask（可选）
 
-仓库里的 [`packaging/homebrew/deskpet.rb`](packaging/homebrew/deskpet.rb) 是一份可直接发布的 Homebrew Cask，目前指向 `v0.8.0` 并带有已验证的 SHA-256 校验值。它尚未进入 Homebrew 官方 Cask 仓库；维护者可以把它复制到自己的 `homebrew-tap` 仓库，或在支持本地 Cask 的 Homebrew 环境下用 `brew install --cask --no-quarantine ./packaging/homebrew/deskpet.rb` 测试安装。每次发布新版本后运行 `./scripts/update-homebrew-cask.sh vX.Y.Z` 即可刷新 `version` 与 `sha256`。由于应用使用 ad-hoc 签名，首次打开仍需按上文放行一次。
+仓库里的 [`packaging/homebrew/deskpet.rb`](packaging/homebrew/deskpet.rb) 是一份可直接发布的 Homebrew Cask，目前指向 `v0.9.0` 并带有已验证的 SHA-256 校验值。它尚未进入 Homebrew 官方 Cask 仓库；维护者可以把它复制到自己的 `homebrew-tap` 仓库，或在支持本地 Cask 的 Homebrew 环境下用 `brew install --cask --no-quarantine ./packaging/homebrew/deskpet.rb` 测试安装。每次发布新版本后运行 `./scripts/update-homebrew-cask.sh vX.Y.Z` 即可刷新 `version` 与 `sha256`。由于应用使用 ad-hoc 签名，首次打开仍需按上文放行一次。
 
 ## 社区与贡献
 
@@ -228,7 +230,7 @@ open build/DeskPet.app # 运行
 
 也可以直接用 Xcode 打开 `DeskPet.xcodeproj` 运行。
 
-单元测试（需要完整 Xcode）：`xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`；当前共 119 个测试，覆盖情绪逻辑、贴边吸附与蠕动、蠕动速度、屏幕变化归位几何、番茄钟、久坐提醒、打盹状态与偏好、回弹数学、动画帧率策略、Reduce Motion 策略、语言解析与双语文案、无障碍文案、毛色主题、自定义图片图库存取/添加即时持久化/回滚/适配/规范化/旧版迁移/分配校验，眼神/摸摸头/番茄钟蓄力动效数学与眼神偏好持久化、GIF/APNG 解码/裁边/帧时序/导入持久化、设置窗口双语文案，以及系统通知偏好持久化；提交 PR 时 CI 会自动运行。
+单元测试（需要完整 Xcode）：`xcodebuild test -project DeskPet.xcodeproj -scheme DeskPet -destination 'platform=macOS'`；当前共 122 个测试，覆盖情绪逻辑、贴边吸附与蠕动、蠕动速度、屏幕变化归位几何、番茄钟、久坐提醒、打盹状态与偏好、回弹数学、动画帧率策略、Reduce Motion 策略、语言解析与双语文案、无障碍文案、毛色主题、自定义图片图库存取/添加即时持久化/回滚/适配/规范化/旧版迁移/分配校验，眼神/摸摸头/番茄钟蓄力动效数学与眼神偏好持久化、GIF/APNG 解码/裁边/帧时序/导入持久化、内置 Mochi 示例包加载/映射/失败保护、设置窗口双语文案，以及系统通知偏好持久化；提交 PR 时 CI 会自动运行。
 
 ## 目录结构
 

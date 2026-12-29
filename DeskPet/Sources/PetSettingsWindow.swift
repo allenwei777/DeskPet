@@ -224,6 +224,8 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
     private var pages: [NSView] = []
     private var selectedIndex = 0
     private var refreshTimer: Timer?
+    private var menuTrackingDepth = 0
+    private var menuTrackingObservers: [NSObjectProtocol] = []
     private var didPositionWindow = false
     private var currentCustomManager: CustomPetImageManagerView?
 
@@ -281,12 +283,31 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         window.isMovableByWindowBackground = true
         window.backgroundColor = SettingsPalette.windowBackground
         window.minSize = NSSize(width: 760, height: 500)
+        installMenuTrackingObservers()
         buildShell()
         rebuildSidebarAndPages()
     }
 
     deinit {
         refreshTimer?.invalidate()
+        for observer in menuTrackingObservers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
+    /// 下拉菜单展开期间暂停 0.5 秒定时刷新，避免定时 selectItem 与菜单跟踪互相覆盖导致多个勾选。
+    private func installMenuTrackingObservers() {
+        let center = NotificationCenter.default
+        menuTrackingObservers.append(center.addObserver(forName: NSMenu.didBeginTrackingNotification,
+                                                        object: nil, queue: .main) { [weak self] _ in
+            self?.menuTrackingDepth += 1
+        })
+        menuTrackingObservers.append(center.addObserver(forName: NSMenu.didEndTrackingNotification,
+                                                        object: nil, queue: .main) { [weak self] _ in
+            guard let self else { return }
+            self.menuTrackingDepth = max(0, self.menuTrackingDepth - 1)
+            if self.menuTrackingDepth == 0 { self.refresh() }
+        })
     }
 
     // MARK: - 外壳
@@ -467,6 +488,7 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
     // MARK: - 刷新动态状态
 
     func refresh() {
+        guard menuTrackingDepth == 0 else { return }
         guard let snapshot = delegate?.settingsSnapshot() else { return }
         let t = Strings.current
 
@@ -476,20 +498,20 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         weeklySwitch?.state = snapshot.weeklyAutoEnabled ? .on : .off
         manualMoodPopUp?.isEnabled = !snapshot.weeklyAutoEnabled
         if let index = orderedMoods.firstIndex(of: snapshot.mood) {
-            manualMoodPopUp?.selectItem(at: index)
+            setPopUpSelection(manualMoodPopUp, index: index)
         }
         if let index = CoatTheme.allCases.firstIndex(of: snapshot.coat) {
-            coatPopUp?.selectItem(at: index)
+            setPopUpSelection(coatPopUp, index: index)
         }
-        scalePopUp?.selectItem(at: closestIndex(to: snapshot.scale, in: WindowPrefs.scalePresets))
+        setPopUpSelection(scalePopUp, index: closestIndex(to: snapshot.scale, in: WindowPrefs.scalePresets))
 
         edgeSittingSwitch?.state = snapshot.edgeSittingEnabled ? .on : .off
         edgeClimbingSwitch?.state = snapshot.edgeClimbingEnabled ? .on : .off
         gazeFollowSwitch?.state = WindowPrefs.loadGazeFollow() ? .on : .off
         let speeds = WindowPrefs.crawlSpeedPresets.map { $0.multiplier }
-        crawlSpeedPopUp?.selectItem(at: closestIndex(to: snapshot.crawlSpeedMultiplier, in: speeds))
+        setPopUpSelection(crawlSpeedPopUp, index: closestIndex(to: snapshot.crawlSpeedMultiplier, in: speeds))
         napSwitch?.state = snapshot.napEnabled ? .on : .off
-        napDelayPopUp?.selectItem(at: closestIndex(to: snapshot.napThreshold, in: NapState.thresholdPresets))
+        setPopUpSelection(napDelayPopUp, index: closestIndex(to: snapshot.napThreshold, in: NapState.thresholdPresets))
 
         pomodoroStatusLabel?.stringValue = t.pomodoroMenuTitle(phase: snapshot.pomodoroPhase,
                                                                isPaused: snapshot.pomodoroIsPaused,
@@ -511,8 +533,8 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         sittingStatusLabel?.stringValue = t.sittingReminderMenuTitle(isEnabled: snapshot.sittingEnabled,
                                                                      remaining: snapshot.sittingRemaining)
         sittingEnabledSwitch?.state = snapshot.sittingEnabled ? .on : .off
-        sittingIntervalPopUp?.selectItem(at: closestIndex(to: snapshot.sittingInterval,
-                                                          in: SittingReminderState.intervalPresets))
+        setPopUpSelection(sittingIntervalPopUp, index: closestIndex(to: snapshot.sittingInterval,
+                                                                    in: SittingReminderState.intervalPresets))
         sittingSnoozeButton?.isEnabled = snapshot.sittingEnabled
         sittingResetButton?.isEnabled = snapshot.sittingEnabled
         sittingTestButton?.isEnabled = snapshot.sittingEnabled
@@ -530,9 +552,25 @@ final class PetSettingsWindowController: NSObject, NSWindowDelegate {
         }
 
         if let index = AppLanguage.allCases.firstIndex(of: snapshot.languageSetting) {
-            languagePopUp?.selectItem(at: index)
+            setPopUpSelection(languagePopUp, index: index)
         }
         versionLabel?.stringValue = snapshot.appVersion
+    }
+
+    /// 同步 NSPopUpButton 的选中项与每个菜单项的勾选状态，确保任意时刻只有一个勾选。
+    private func setPopUpSelection(_ popUp: NSPopUpButton?, index: Int) {
+        guard let popUp = popUp, index >= 0, index < popUp.numberOfItems else { return }
+        if popUp.indexOfSelectedItem != index {
+            popUp.selectItem(at: index)
+        }
+        if let items = popUp.menu?.items {
+            for (itemIndex, item) in items.enumerated() {
+                let desired: NSControl.StateValue = itemIndex == index ? .on : .off
+                if item.state != desired {
+                    item.state = desired
+                }
+            }
+        }
     }
 
     private func closestIndex(to value: CGFloat, in candidates: [CGFloat]) -> Int {

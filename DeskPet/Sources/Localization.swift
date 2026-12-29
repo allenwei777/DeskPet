@@ -226,13 +226,33 @@ struct Strings {
         pick("图片库（\(count)）", "Image Library (\(count))")
     }
     var customImageEditorAddButton: String { pick("添加图片…", "Add Images…") }
+    var customImageEditorSamplePackButton: String { pick("添加示例包", "Add Sample Pack") }
+    var customImageEditorSamplePackTooltip: String {
+        pick("内置示例「团子 Mochi」：5 张心情图 + 挥爪 GIF，无需联网",
+             "Bundled Mochi sample: 5 mood images + waving GIF, fully offline")
+    }
+    func customImageEditorSamplePackAdded(newCount: Int, appliedCount: Int) -> String {
+        pick("已添加团子 Mochi 示例包：新增 \(newCount) 张，自动应用 \(appliedCount) 个心情。",
+             "Added the Mochi sample pack: \(newCount) new image(s), \(appliedCount) mood(s) applied automatically.")
+    }
+    var customImageEditorSamplePackUpToDate: String {
+        pick("团子 Mochi 示例包已在图库中。", "The Mochi sample pack is already in your library.")
+    }
+    var customImageEditorSamplePackUnavailable: String {
+        pick("找不到内置示例包资源，请通过源码或最新安装包重新构建应用。",
+             "Bundled sample pack files are missing; rebuild the app from source or the latest package.")
+    }
+    var customImageEditorSamplePackSaveFailed: String {
+        pick("示例包已加入图库，但保存情绪分配失败，请点「保存更改」重试。",
+             "Sample pack images were added, but saving mood assignments failed. Try Save Changes again.")
+    }
     var customImageEditorLibraryHint: String {
-        pick("点击图片设为当前情绪的图片，右键可设为任意情绪；支持静态图和 GIF/APNG 动图（GIF 标记），添加图片会立即保存到图库，情绪分配点「保存更改」后生效。",
-             "Click an image to set it for the current mood, or right-click to assign it to any mood. Static images and GIF/APNG animations (GIF badge) are supported. Added images are saved immediately; mood assignments take effect when you click Save Changes.")
+        pick("点击图片设为当前情绪，右键可设为任意情绪；支持 GIF/APNG 动图。添加图片立即保存，情绪分配点「保存更改」生效。",
+             "Click an image for this mood; right-click for any mood. GIF/APNG supported. Added images save immediately; mood assignments need Save Changes.")
     }
     var customImageEditorEmptyLibrary: String {
-        pick("还没有图片，点「添加图片…」可一次选择多张图片。",
-             "No images yet. Click Add Images… to choose one or more files at once.")
+        pick("还没有图片，可点「添加图片…」选本地图片，或点下方「添加示例包」一键体验团子 Mochi。",
+             "No images yet. Click Add Images… to pick local files, or Add Sample Pack below to try Mochi instantly.")
     }
     var customImageEditorSetAsHeader: String { pick("设为情绪图片", "Set as Mood Image") }
     func customImageEditorAssignToMood(_ mood: Mood) -> String {
@@ -472,8 +492,8 @@ struct Strings {
     }
     var settingsManualMood: String { pick("手动切换心情", "Set mood manually") }
     var settingsManualMoodHint: String {
-        pick("关闭「每日自动情绪」后可手动切换五档心情。",
-             "Turn off Daily auto mood to switch between the five moods manually.")
+        pick("关闭「每日自动情绪」后可手动切换五档心情；选定后保持不变，点击小猫仍可增加情绪值。",
+             "Turn off Daily auto mood to pick any mood manually. Your choice stays until you change it or pet the cat.")
     }
     var settingsCoat: String { pick("毛色", "Coat") }
     var settingsCustomImages: String { pick("自定义宠物图片", "Custom pet images") }
