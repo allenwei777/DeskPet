@@ -662,7 +662,7 @@ final class MoodStoreTests: XCTestCase {
         XCTAssertEqual(store.value, 100, accuracy: 0.0001, "interaction cannot exceed 100")
     }
 
-    func testInteractionResetsDecayClock() {
+    func testManualModeValueDoesNotDecayOverTime() {
         let clock = TestClock(fixedDate())
         let (defaults, suite) = makeSuite()
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -670,44 +670,41 @@ final class MoodStoreTests: XCTestCase {
         store.setWeeklyScheduleEnabled(false)
         store.set(50)
 
-        clock.advance(100)
-        store.tickDecay()
-        XCTAssertEqual(store.value, 50, accuracy: 0.0001)
+        clock.advance(10 * 60)
+        store.tick()
+        XCTAssertEqual(store.value, 50, accuracy: 0.0001, "manual mode must not decay with time")
         XCTAssertTrue(store.interact())
         XCTAssertEqual(store.value, 56, accuracy: 0.0001)
 
-        clock.advance(119)
-        store.tickDecay()
-        XCTAssertEqual(store.value, 56, accuracy: 0.0001, "interaction restarts the 2-minute decay window")
-        clock.advance(1)
-        store.tickDecay()
-        XCTAssertEqual(store.value, 55, accuracy: 0.0001)
+        clock.advance(6 * 60 * 60)
+        store.tick()
+        XCTAssertEqual(store.value, 56, accuracy: 0.0001, "manual value persists for hours without input")
     }
 
-    func testManualDecayEveryTwoMinutesPreservesRemainder() {
+    func testManualMoodSelectionPersistsAcrossHoursAndReload() {
         let clock = TestClock(fixedDate())
         let (defaults, suite) = makeSuite()
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = MoodStore(defaults: defaults, now: { clock.now })
         store.setWeeklyScheduleEnabled(false)
-        store.set(50)
+        store.set(Mood.sad.midValue)
+        XCTAssertEqual(store.mood, .sad)
 
-        clock.advance(119)
-        store.tickDecay()
-        XCTAssertEqual(store.value, 50, accuracy: 0.0001)
-        clock.advance(1)
-        store.tickDecay()
-        XCTAssertEqual(store.value, 49, accuracy: 0.0001)
+        // Cross several real day boundaries: manual mode must NOT follow the weekday schedule.
+        clock.advance(3 * 24 * 60 * 60)
+        store.tick()
+        XCTAssertEqual(store.mood, .sad, "manual mood must not auto-switch with time or weekday")
+        XCTAssertEqual(store.value, Mood.sad.midValue, accuracy: 0.0001)
 
-        clock.advance(125)
-        store.tickDecay()
-        XCTAssertEqual(store.value, 48, accuracy: 0.0001)
-        clock.advance(115)
-        store.tickDecay()
-        XCTAssertEqual(store.value, 47, accuracy: 0.0001, "remainder seconds carry over to the next decay step")
+        let reloaded = MoodStore(defaults: defaults, now: { clock.now })
+        XCTAssertFalse(reloaded.weeklyScheduleEnabled)
+        XCTAssertEqual(reloaded.mood, .sad)
+        XCTAssertEqual(reloaded.value, Mood.sad.midValue, accuracy: 0.0001)
+        reloaded.tick()
+        XCTAssertEqual(reloaded.mood, .sad)
     }
 
-    func testDecayClampsAtZeroAndNotifiesOnMoodChange() {
+    func testManualTickNeverChangesMoodOrNotifies() {
         let clock = TestClock(fixedDate())
         let (defaults, suite) = makeSuite()
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -717,26 +714,14 @@ final class MoodStoreTests: XCTestCase {
         var changes: [(Mood, Mood)] = []
         store.onMoodChange = { changes.append(($0, $1)) }
 
-        // 11 decay steps take 50 -> 39 (40 is still Calm), crossing Calm -> Sad exactly once.
         clock.advance(120 * 11)
-        store.tickDecay()
-        XCTAssertEqual(store.value, 39, accuracy: 0.0001)
-        XCTAssertEqual(store.mood, .sad)
-        XCTAssertEqual(changes.count, 1)
-        XCTAssertEqual(changes.first?.0, .calm)
-        XCTAssertEqual(changes.first?.1, .sad)
-
-        store.set(3)
-        clock.advance(120 * 10)
-        store.tickDecay()
-        XCTAssertEqual(store.value, 0, accuracy: 0.0001, "decay never goes below 0")
-        XCTAssertEqual(store.mood, .verySad)
-        clock.advance(120 * 5)
-        store.tickDecay()
-        XCTAssertEqual(store.value, 0, accuracy: 0.0001)
+        store.tick()
+        XCTAssertEqual(store.value, 50, accuracy: 0.0001)
+        XCTAssertEqual(store.mood, .calm)
+        XCTAssertTrue(changes.isEmpty, "no automatic mood change notifications in manual mode")
     }
 
-    func testAutoModePausesDecayAndSwitchesAtDayBoundary() {
+    func testAutoModeKeepsValueUntilDayBoundaryAndStopsAfterManualSwitch() {
         let clock = TestClock(fixedDate(day: 16, hour: 12)) // Wednesday -> Calm
         let (defaults, suite) = makeSuite()
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -749,25 +734,28 @@ final class MoodStoreTests: XCTestCase {
         store.onMoodChange = { changes.append(($0, $1)) }
 
         clock.advance(10 * 60)
-        store.tickDecay()
-        XCTAssertEqual(store.value, 50, accuracy: 0.0001, "decay is paused in auto mode")
+        store.tick()
+        XCTAssertEqual(store.value, 50, accuracy: 0.0001, "value is unchanged in auto mode")
         XCTAssertTrue(changes.isEmpty)
 
         clock.advance(24 * 60 * 60) // Thursday -> Happy
-        store.tickDecay()
+        store.tick()
         XCTAssertEqual(store.mood, .happy)
         XCTAssertEqual(store.value, 70, accuracy: 0.0001)
         XCTAssertEqual(changes.count, 1)
         XCTAssertEqual(changes.first?.0, .calm)
         XCTAssertEqual(changes.first?.1, .happy)
 
-        // Switching back to manual resets the decay clock; time spent in auto mode is not deducted.
+        // Switching back to manual keeps the current value and stops weekday rollover.
         store.setWeeklyScheduleEnabled(false)
-        store.tickDecay()
+        store.tick()
         XCTAssertEqual(store.value, 70, accuracy: 0.0001)
         clock.advance(120)
-        store.tickDecay()
-        XCTAssertEqual(store.value, 69, accuracy: 0.0001)
+        store.tick()
+        XCTAssertEqual(store.value, 70, accuracy: 0.0001)
+        clock.advance(3 * 24 * 60 * 60)
+        store.tick()
+        XCTAssertEqual(store.mood, .happy, "manual mode no longer follows weekday rollover")
     }
 
     func testAutoModeInteractionStillReturnsTrueButDoesNotChangeValue() {
@@ -791,19 +779,19 @@ final class MoodStoreTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = MoodStore(defaults: defaults, now: { clock.now })
         store.setWeeklyScheduleEnabled(false)
-        store.set(50)
-        clock.advance(120)
-        store.tickDecay()
-        XCTAssertEqual(store.value, 49, accuracy: 0.0001)
+        store.set(30)
+        clock.advance(3 * 24 * 60 * 60)
+        store.tick()
+        XCTAssertEqual(store.value, 30, accuracy: 0.0001)
 
         let reloaded = MoodStore(defaults: defaults, now: { clock.now })
         XCTAssertFalse(reloaded.weeklyScheduleEnabled)
-        XCTAssertEqual(reloaded.value, 49, accuracy: 0.0001)
-        XCTAssertEqual(reloaded.mood, .calm)
+        XCTAssertEqual(reloaded.value, 30, accuracy: 0.0001)
+        XCTAssertEqual(reloaded.mood, .sad)
 
         clock.advance(120)
-        reloaded.tickDecay()
-        XCTAssertEqual(reloaded.value, 48, accuracy: 0.0001)
+        reloaded.tick()
+        XCTAssertEqual(reloaded.value, 30, accuracy: 0.0001, "manual selection survives reload without decay")
     }
 }
 

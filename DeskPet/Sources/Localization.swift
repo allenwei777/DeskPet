@@ -492,8 +492,8 @@ struct Strings {
     }
     var settingsManualMood: String { pick("手动切换心情", "Set mood manually") }
     var settingsManualMoodHint: String {
-        pick("关闭「每日自动情绪」后可手动切换五档心情。",
-             "Turn off Daily auto mood to switch between the five moods manually.")
+        pick("关闭「每日自动情绪」后可手动切换五档心情；选定后保持不变，点击小猫仍可增加情绪值。",
+             "Turn off Daily auto mood to pick any mood manually. Your choice stays until you change it or pet the cat.")
     }
     var settingsCoat: String { pick("毛色", "Coat") }
     var settingsCustomImages: String { pick("自定义宠物图片", "Custom pet images") }

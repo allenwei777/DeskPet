@@ -49,7 +49,6 @@ final class MoodStore {
 
     private enum Keys {
         static let value = "deskpet.mood.value"
-        static let lastDecay = "deskpet.mood.lastDecay"
         static let weeklyMode = "deskpet.mood.weeklyMode"
         static let scheduledDay = "deskpet.mood.scheduledDay"
     }
@@ -58,8 +57,6 @@ final class MoodStore {
     static let interactionBoost: Double = 6
     /// 连续点击冷却（秒），防连点刷情绪
     static let interactionCooldown: TimeInterval = 0.35
-    /// 时间衰减节奏：每 120 秒 -1（仅手动情绪模式，无人互动时慢慢回落）
-    static let decayInterval: TimeInterval = 120
 
     private let defaults: UserDefaults
     /// 可注入时钟，便于单元测试复算冷却与衰减
@@ -67,7 +64,6 @@ final class MoodStore {
 
     private(set) var value: Double = 50
     private(set) var mood: Mood = .calm
-    private var lastDecayDate = Date()
     private var lastInteractionAt: Date?
 
     /// 每日自动情绪开关（默认开）：按星期决定当天档位
@@ -85,11 +81,6 @@ final class MoodStore {
         if defaults.object(forKey: Keys.value) != nil {
             value = min(100, max(0, defaults.double(forKey: Keys.value)))
         }
-        if defaults.object(forKey: Keys.lastDecay) != nil {
-            let current = now()
-            lastDecayDate = Date(timeIntervalSinceReferenceDate: defaults.double(forKey: Keys.lastDecay))
-            if lastDecayDate > current { lastDecayDate = current }   // 防止时钟回拨
-        }
         if defaults.object(forKey: Keys.weeklyMode) != nil {
             weeklyScheduleEnabled = defaults.bool(forKey: Keys.weeklyMode)
         }
@@ -99,10 +90,8 @@ final class MoodStore {
         mood = Mood.from(value: value)
 
         if weeklyScheduleEnabled {
-            // 启动时直接落到今天的档位
+            // 启动时直接落到今天的档位；手动模式保持用户上次选定的情绪，不随时间自动衰减
             applyScheduledMood(notify: false)
-        } else {
-            tickDecay()   // 关掉期间流逝的时间也算衰减
         }
     }
 
@@ -120,7 +109,7 @@ final class MoodStore {
         return true
     }
 
-    /// 增减情绪值（点击互动 +、时间流逝 -）；每日自动情绪模式下不生效
+    /// 增减情绪值（仅点击互动 +6）；每日自动情绪模式下不生效
     func add(_ delta: Double) {
         guard !weeklyScheduleEnabled else { return }
         set(value + delta)
@@ -130,30 +119,18 @@ final class MoodStore {
         let old = mood
         value = min(100, max(0, newValue))
         mood = Mood.from(value: value)
-        lastDecayDate = now()
         save()
         if mood != old { onMoodChange?(old, mood) }
     }
 
-    /// 每秒调用：自动情绪模式下检查是否跨天；手动模式下做时间衰减
-    func tickDecay() {
+    /// 每秒调用：仅自动情绪模式检查是否跨天；手动模式下什么都不做，选定的情绪会一直保持
+    /// 到用户再次点击宠物或手动切换，不会因为时间流逝自动跳到别的档位。
+    func tick() {
+        guard weeklyScheduleEnabled else { return }
         let current = now()
-        if weeklyScheduleEnabled {
-            if Self.dayKey(for: current) != scheduledDayKey {
-                applyScheduledMood(notify: true)
-            }
-            return
+        if Self.dayKey(for: current) != scheduledDayKey {
+            applyScheduledMood(notify: true)
         }
-
-        let elapsed = current.timeIntervalSince(lastDecayDate)
-        guard elapsed >= Self.decayInterval else { return }
-        let steps = floor(elapsed / Self.decayInterval)
-        let old = mood
-        lastDecayDate = lastDecayDate.addingTimeInterval(steps * Self.decayInterval)
-        value = min(100, max(0, value - steps))
-        mood = Mood.from(value: value)
-        save()
-        if mood != old { onMoodChange?(old, mood) }
     }
 
     /// 开关每日自动情绪；开启时立刻切到今天的档位
@@ -164,8 +141,7 @@ final class MoodStore {
         if enabled {
             applyScheduledMood(notify: true)
         } else {
-            // 切回手动模式时重置衰减计时，避免把自动模式期间的时间一次性扣掉
-            lastDecayDate = now()
+            // 切回手动模式后保持当前档位，并停止按星期自动切换
             save()
         }
     }
@@ -189,6 +165,5 @@ final class MoodStore {
 
     private func save() {
         defaults.set(value, forKey: Keys.value)
-        defaults.set(lastDecayDate.timeIntervalSinceReferenceDate, forKey: Keys.lastDecay)
     }
 }

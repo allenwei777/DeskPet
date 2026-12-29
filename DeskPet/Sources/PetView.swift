@@ -259,7 +259,7 @@ final class PetView: NSView {
         moodTickAccumulator += dt
         if moodTickAccumulator >= 1 {
             moodTickAccumulator -= 1
-            moodStore.tickDecay()
+            moodStore.tick()
         }
         advanceNap()
         advancePomodoro()
