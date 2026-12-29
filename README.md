@@ -158,7 +158,7 @@ A quiet companion state that only runs after you opt in; it never changes your s
 ### Settle bounce and idle cadence
 
 - Dropping the cat away from an edge plays a 0.28s squash-and-settle bounce around its bottom center; the saved window origin is unchanged, and snapping to an edge / starting a crawl skips the bounce.
-- The animation timer runs at 30 fps while jumping, crawling, blinking, fading a bubble, celebrating, or bouncing; a quiet floating or dozing cat drops to 10 fps. Time-based mood decay, crawl position saves, and bubble fades stay accurate at either rate.
+- The animation timer runs at 30 fps while jumping, crawling, blinking, fading a bubble, celebrating, or bouncing; a quiet floating or dozing cat drops to 10 fps. Crawl position saves and bubble fades stay accurate at either rate.
 
 ### Accessibility and display changes
 
@@ -181,7 +181,7 @@ The mood value (0–100) maps to five levels:
 | Sad | 20–39 | Dim eyes without highlights, down-turned mouth, one tear, faint blush |
 | Very Sad | 0–19 | Closed eyes, two tears, crying mouth, no blush, low hop, slowest breathing |
 
-- **Manual mode**: clicking gives +6 (0.35s cooldown) and restarts the decay window; without interaction the value decays by 1 every 2 minutes.
+- **Manual mode**: clicking gives +6 (0.35s cooldown); otherwise the selected mood stays fixed — it does **not** decay or auto-switch over time or at midnight. Pick any of the five levels in **Settings → Mood & Appearance → Set mood manually**; your choice persists until you change it or pet the cat enough to cross a mood threshold.
 - **Daily auto-mood** (on by default) picks the mood by weekday:
 
 | Weekday | Mood |
@@ -194,7 +194,7 @@ The mood value (0–100) maps to five levels:
 | Saturday | Super Happy |
 | Sunday | Happy |
 
-- In auto mode, clicking still makes the cat hop and bubble, but does not change the value; decay is paused. At midnight the cat switches to the new day's mood and shows a bubble.
+- In auto mode, clicking still makes the cat hop and bubble, but does not change the value. At midnight the cat switches to the new day's mood and shows a bubble. Turning daily auto-mood off keeps the current mood and stops weekday switching completely; the manual mood selector never shows more than one checked item.
 - **Settings → Mood & Appearance → Daily auto mood (by weekday)** can be unchecked to return to manual mode; check it again to jump back to today's mood immediately. The manual mood selector on the same page is enabled only when daily auto mood is off.
 
 ### Homebrew Cask (optional)
